@@ -50,7 +50,7 @@ android {
 }
 
 dependencies {
-    implementation(files("libs/zxing-core-3.5.3.jar"))
+    implementation(files("libs/zxing-core-3.5.3.jar", "libs/re2j-1.8.jar"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(platform(libs.spatial.bom))

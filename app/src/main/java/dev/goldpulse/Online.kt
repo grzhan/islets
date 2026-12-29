@@ -39,6 +39,14 @@ internal fun remoteText(url:String,limit:Int=2*1024*1024)=download(url,limit).de
 internal data class Request(val key:String,val minutes:Int,val load:()->JSONObject)
 internal fun Pad.request():Request?=when(id) {
     41,42->conditions(id,d.n("city"))
+    53->rates()
+    61->rss(d.urls())
+    62->projects(d.repo(),d.n("tab"))
+    63->prices(d.tickers())
+    64->exchangeData()
+    65->calendarData()
+    69->football(d.n("league"))
+    70->television(d.follows())
     else->null
 }
 internal val onlineIds=setOf(41,42,53,61,62,63,64,65,69,70,80)

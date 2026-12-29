@@ -23,7 +23,8 @@ internal fun Pad.advance(ms:Long):Long {
         23,26,28,29,30->1000
         27->3000
         13->if(v.l("start")>0)50 else 250
-        1,6,9,14,16->1000
+        59->if(d.s("instant").isEmpty())1000 else 30000
+        1,6,9,14,16,64->1000
         else->30000
     }
 }

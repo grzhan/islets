@@ -37,6 +37,7 @@ class WidgetCheck:android.app.Instrumentation() {
                 widgets.forEachIndexed { i,w->check(w.id==i+1 && w.matches(w.title)) }
                 check(spec(2).matches("Todo"))
                 check(widgets.count{it.requirement=="电脑配合"}==3)
+                if(mode in listOf("internet","hosts","pc"))delay(1400)
                 when(mode) {
                     "library"->{
                         write("home",hubArt(app,now,true,palette))
@@ -65,6 +66,13 @@ class WidgetCheck:android.app.Instrumentation() {
                         s.request("ack",headers=h)
                         s.request("put","from-pico".toByteArray(),mapOf("X-Kind" to "text","X-Filename" to "note.txt"))
                     }
+                    "hosts"->{
+                        val checkList=listOf("www.ecb.europa.eu","www.nyse.com","www.sse.com.cn","www.federalreserve.gov","www.bea.gov","api.frankfurter.dev","api.github.com","www.ithome.com","api.openligadb.de","raw.githubusercontent.com","cdn.jsdelivr.net","api.tvmaze.com","push2.eastmoney.com","www.stats.gov.cn","www.artic.edu","api.artic.edu","images.metmuseum.org","collectionapi.metmuseum.org")
+                        val results=withContext(Dispatchers.IO){
+                            checkList.chunked(3).flatMap {batch->batch.map{h->async {h+" "+runCatching{java.net.InetAddress.getAllByName(h).size}.getOrDefault(-1)}}.awaitAll()}
+                        }
+                        File(folder,"hosts.txt").writeText(results.joinToString("\n"))
+                    }
                     "sky"->{
                         val date=java.time.LocalDate.of(2026,2,17)
                         check(lunarOf(date)==LunarDate(2026,1,1,false))
@@ -80,9 +88,14 @@ class WidgetCheck:android.app.Instrumentation() {
                             (start..end).filter{it in onlineIds}.map{i->async {
                                 val pad=Pad(s,spec(i))
                                 try {
+                                    if(i==70)pad.d.set("titles" to listOf("Severance"))
                                     val req=checkNotNull(pad.request())
                                     val data=withContext(Dispatchers.IO){req.load()}
                                     check(data.length()>0)
+                                    if(i==64)check(data.getJSONArray("cn").length()>0 && data.getJSONArray("us").length()>0)
+                                    if(i==65)check(data.optInt("sources")==4)
+                                    if(i==69)check(data.optInt("matched")>0 && data.list().any{it.optString("score").isNotBlank()} && data.list().any{it.optLong("ms")>now})
+                                    if(i==62)check(data.list().isNotEmpty())
                                     pad.d.set("feed" to data,"fWhen" to System.currentTimeMillis(),"fKey" to req.key)
                                     val face=Face(pad,System.currentTimeMillis(),palette).render()
                                     validate(face);write("source$i",face)

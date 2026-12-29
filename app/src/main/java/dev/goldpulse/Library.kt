@@ -202,5 +202,18 @@ internal fun Pad.example() {
         46->d.save(listOf("苹果","三文鱼","燕麦片").mapIndexed{i,t->obj("name" to t,"a" to i,"q" to i+1,"price" to (i+1)*7.2,"got" to (i==1))})
         47->d.save(listOf("牛奶","鸡蛋","黄油").mapIndexed{i,t->obj("name" to t,"date" to today.plusDays(1L+i*4).toString())})
         49->d.set("run" to 64000)
+        51->d.set("val" to "1024")
+        53->d.set("feed" to obj("date" to today.toString(),"rates" to obj("CNY" to 1,"USD" to .14,"EUR" to .13,"JPY" to 21,"HKD" to 1.09,"GBP" to .11,"AUD" to .21,"SGD" to .18,"KRW" to 192)))
+        54->d.set("people" to listOf("小林","阿禾","小舟"),"rows" to listOf(obj("name" to "晚饭","payer" to 0,"cents" to 22200,"mask" to 7),obj("name" to "电影","payer" to 1,"cents" to 8100,"mask" to 3)))
+        56->d.set("code" to "浮岛 · 让常用的东西触手可及")
+        61->d.set("feed" to feedRows(listOf("博物馆里的冬季新展","如何在城市里找到冬季星空","开发者周刊 · 第 42 期").mapIndexed{i,t->obj("title" to t,"from" to "示例订阅源","ms" to now-i*5600000L,"url" to "https://example.com")}))
+        62->d.set("feed" to feedRows(listOf("v2.4.0 · Stable","v2.4.0 · RC").mapIndexed{i,t->obj("title" to t,"at" to now-i*86100000L)}))
+        63->d.set("feed" to feedRows(listOf("上证指数","恒生指数","苹果").mapIndexed{i,t->obj("name" to t,"symbol" to listOf("1.000001","100.HSI","105.AAPL")[i],"time" to now-1200000,"price" to listOf(3520.0,22629.0,176.04)[i],"pct" to (1.44-i))}))
+        65->d.set("feed" to feedRows(listOf("中国消费者价格","美国 GDP","欧洲央行议息 · 预计").mapIndexed{i,t->obj("title" to t,"ms" to now+(i+1)*86400000L,"from" to listOf("国家统计局","BEA","ECB")[i],"area" to i+1)},"sources" to 4))
+        66->d.save(listOf("存款","基金","现金","其他").mapIndexed{i,t->obj("name" to t,"value" to listOf(31500,21600,9100,4800)[i])})
+        67->d.save(listOf("云存储","音乐会员","书影音").mapIndexed{i,t->obj("name" to t,"price" to (i+1)*12,"period" to i,"date" to today.plusDays(3L+i*10).toString())})
+        68->{for(i in 0..5)d.set("limit$i" to 1000);d.save(List(6){obj("day" to today.toString(),"cat" to it,"cost" to (it+1)*147)})}
+        69->d.set("feed" to feedRows(listOf(-1,1).map{i->obj("a" to "North FC","b" to if(i>0)"Island FC" else "City FC","ms" to now+i*86400000L,"score" to if(i>0)"" else "3 : 1","exact" to true)}))
+        70->d.set("feed" to feedRows(listOf("Once Upon a Tide","Winter Garden","Float").mapIndexed{i,t->obj("name" to t,"key" to t,"at" to now+(i+1)*86400000L,"episode" to "S1 E${i+2}")}))
     }
 }
