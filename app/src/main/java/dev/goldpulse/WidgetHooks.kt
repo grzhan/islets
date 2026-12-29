@@ -34,11 +34,12 @@ internal fun Pad.advance(ms:Long):Long {
     if(id in 28..30)store.pc.refresh()
     return when(id) {
         40->if(d.l("start")>0)60 else 30000
-        44,45,49->if(d.l("start")>0L)500 else 1000
-        71->1000
-        72,76,77,78,79->if(v.b("playing") || v.b("recording"))75 else 1000
+        44->if(d.l("end")>ms)1000 else 30000
+        45,49->if(d.l("start")>0L)500 else 30000
+        71->if(d.count("files")>1 && !d.b("locked"))1000 else 30000
+        72,76,77,78,79->if(v.b("playing") || v.b("recording") || ms-v.l("pressed") in 0..300)75 else 30000
         73->5000
-        74,75->if(d.b("frozen"))800 else 83
+        74,75->if(d.b("frozen"))30000 else 83
         81->if(ms-v.l("toss")<520)48 else 30000
         82->if(ms-v.l("happy")<3000)65 else 200
         84->if(d.l("until")>=ms)1000 else 30000
@@ -52,9 +53,12 @@ internal fun Pad.advance(ms:Long):Long {
         22->5000
         23,26,28,29,30->1000
         27->3000
-        13->if(v.l("start")>0)50 else 30000
+        13->prompterTick(ms)
         59->if(d.s("instant").isEmpty())1000 else 30000
-        1,6,9,14,16,64->1000
+        1,6->if(d.l("end")>0)1000 else 30000
+        9->if(d.l("start")>0)1000 else 30000
+        14->if(v.l("from")>0)500 else 30000
+        64->1000
         else->30000
     }
 }

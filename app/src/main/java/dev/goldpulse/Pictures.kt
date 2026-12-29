@@ -72,7 +72,7 @@ internal fun Pad.showPhoto(next:Int=d.n("photo")) {
         val out=withContext(Dispatchers.IO) {
             runCatching {imageFrom(ImageDecoder.createSource(app.contentResolver,Uri.parse(chosen)))}.getOrNull()
         }
-        photo=out;v.set("missing" to (out==null))
+        photo=out;v.set("missing" to (out==null));wake.trySend(Unit)
     }
 }
 internal fun Pad.album(uri:String) {
@@ -128,7 +128,7 @@ internal fun Face.photos() {
             d.set("files" to next)
             pad.showPhoto(next.indexOf(uri.toString()))
         }
-    },(if(locked)"已锁定" else "轮播中") to {d.toggle("locked");v.set("last" to now)},
+    },(if(locked)"已锁定" else "轮播中") to {d.toggle("locked");v.set("last" to System.currentTimeMillis())},
         "画框" to {d.cycle("frame",3)},"管理" to {
         pad.choose("照片管理",listOf("切换适应方式","轮播时间","上一张","下一张","移除当前照片")){i->
             when(i) {

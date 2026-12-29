@@ -28,7 +28,7 @@ internal suspend fun mediaChecks(app:IsletsApp,folder:File) {
     fun uri(file:File)=FileProvider.getUriForFile(app,"dev.goldpulse.qa.media",file).toString()
     try {
         val test=uri(photo)
-        frame.d.set("files" to listOf(test,test),"photo" to 0,"every" to 10)
+        frame.d.set("files" to listOf(test,test),"photo" to 0,"every" to 10,"locked" to false)
         frame.onVisible()
         frame.imageJob?.join()
         check(checkNotNull(frame.photo).width>32)
@@ -55,6 +55,10 @@ internal suspend fun mediaChecks(app:IsletsApp,folder:File) {
         album.close();frame.close()
         frame.d.set("files" to null,"photo" to null,"locked" to null,"every" to null)
         album.d.set("track" to null,"position" to null)
-        wave.delete();photo.delete()
+        // Instrumentation.finish ends this process immediately, before pending apply() writes can drain.
+        withContext(Dispatchers.IO){
+            check(app.getSharedPreferences("workshop",0).edit().remove("w71").remove("w77").commit())
+            wave.delete();photo.delete()
+        }
     }
 }

@@ -22,6 +22,7 @@ internal class Record(private val prefs:SharedPreferences?=null,private val key:
     fun l(k:String,d:Long=0L)=data.optLong(k,d)
     fun f(k:String,d:Double=0.0)=data.optDouble(k,d)
     fun b(k:String,d:Boolean=false)=data.optBoolean(k,d)
+    fun count(k:String="rows")=data.optJSONArray(k)?.length()?:0
     fun strings(k:String):List<String> {
         val a=data.optJSONArray(k)?:return emptyList()
         return List(a.length()){ a.optString(it) }

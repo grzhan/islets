@@ -29,6 +29,8 @@ private class PcException(val status:Int):IOException()
 internal class PcSession(val address:String,private val pin:String) {
     private val token=ByteArray(32).also{SecureRandom().nextBytes(it)}.hexText()
     private val socketFactory by lazy {
+        // Only this private-IP session uses the fresh, self-signed companion certificate.
+        // Require an out-of-band pin and a valid self-signature in addition to HTTPS host checking.
         val trust=object:X509TrustManager {
             override fun checkClientTrusted(chain:Array<out X509Certificate>?,type:String?)=throw CertificateException()
             override fun getAcceptedIssuers():Array<X509Certificate> = emptyArray()

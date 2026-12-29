@@ -112,7 +112,9 @@ internal class Pad(val store:Workshop,val item:WidgetSpec,val context:Context=st
     var photo by mutableStateOf<Bitmap?>(null)
     var release:(()->Unit)?=null
     var pause:(()->Unit)?=null
-    var pointers:((Int,Float,Float)->Unit)?=null
+    // Transient drawing and line layout caches belong to one window.
+    val pen by lazy { Sketch() }
+    val script by lazy { ScriptLayout() }
     private var messageJob:Job?=null
     fun toast(s:String) {
         notice=s

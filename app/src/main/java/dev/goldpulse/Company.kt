@@ -171,7 +171,7 @@ private fun Face.pet() {
     val needs=petNeeds(d,now)
     val rest=d.b("asleep")
     val age=ChronoUnit.DAYS.between(localDate(d.l("birth",now)),today).coerceAtLeast(0)
-    val focused=pad.store.record(1).focusLog().size
+    val focused=pad.store.record(1).count("log")
     val unlocked=max(d.n("earned"),focused)
     val happy=now-v.l("happy")<2700
     val body=col(petColors[d.n("skin")])

@@ -309,7 +309,7 @@ private fun Face.palette() {
     list.forEachIndexed{i,c->
         val x=20+i*89
         box(x,63,84,85,c,15)
-        val bright=Color.red(c)*299+Color.green(c)*587+Color.blue(c)*114>137000
+        val bright=Color.luminance(c)>0.179f
         middle(hexColor(c),131,14,if(bright)Color.BLACK else Color.WHITE,80,x+42)
         action("复制色值",x,63,84,85){
             pad.choose(hexColor(c),listOf("复制 HEX","复制 RGB","设为主色")){j->

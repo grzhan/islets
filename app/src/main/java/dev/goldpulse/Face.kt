@@ -140,7 +140,8 @@ internal class Face(val pad:Pad,val now:Long,palette:Palette,record:Boolean=true
         panelSurface()
         glow(55f,0f,260f,fade(accent,if(colors.dark)21 else 16))
         glyph(id,35f,33f,25f,accent)
-        label(item.title,57,40,243,21,ink,680)
+        val title=if(id==41)cities[d.n("city")].name+"降雨时间线" else item.title
+        label(title,57,40,243,21,ink,680)
         val favorite=item.key in pad.store.favorites
         star(385f,33f,11.5f,favorite)
         hit("star",if(favorite)"取消收藏" else "收藏",359,6,52,52)
@@ -181,7 +182,7 @@ internal fun Art.star(x:Float,y:Float,r:Float,active:Boolean) {
 }
 
 @Composable
-internal fun WidgetWindow(app:IsletsApp,item:WidgetSpec,m:Modifier,single:Boolean=false) {
+internal fun WidgetWindow(app:IsletsApp,item:WidgetSpec,modifier:Modifier,single:Boolean=false) {
     val context=LocalContext.current
     val store=app.workshop
     val pad=remember(context,item.id){ Pad(store,item,context) }
@@ -209,7 +210,7 @@ internal fun WidgetWindow(app:IsletsApp,item:WidgetSpec,m:Modifier,single:Boolea
         }finally { pad.pause?.invoke() }
     }
     val art by remember(pad) { derivedStateOf { Face(pad,tick,app.colors).render() } }
-    Box(m.size(WW.dp,WH.dp)) {
+    Box(modifier.size(WW.dp,WH.dp)) {
         CanvasPanel(art,Modifier,item.title) { key->
             val frame=art
             runCatching {frame.tap(key)}.onFailure {

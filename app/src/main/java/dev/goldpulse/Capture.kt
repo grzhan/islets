@@ -76,27 +76,46 @@ private fun Face.notes() {
         }},"＋ 新建" to {edit(true)})
 }
 
-private class Sketch {
+internal class Sketch {
     var points by mutableStateOf(emptyList<Int>())
+    private val paths=mutableMapOf<String,Path>()
+    fun strokes(list:List<JSONObject>):List<Pair<Int,Path>> {
+        if(paths.size>list.size+8)paths.clear()
+        return list.map { stroke->
+            val csv=stroke.getString("points")
+            val path=paths.getOrPut(csv){path(csv.split(',').map{it.toInt()})}
+            stroke.optInt("c") to path
+        }
+    }
+    fun path(points:List<Int>)=Path().apply {
+        if(points.size<2)return@apply
+        moveTo(points[0].toFloat(),points[1].toFloat())
+        if(points.size==2)rLineTo(.01f,0f)
+        for(i in 2 until points.size step 2)lineTo(points[i].toFloat(),points[i+1].toFloat())
+    }
 }
 private fun Face.whiteboard() {
     val strokes=d.rows()
     val pen=d.n("pen")
     val pigments=listOf(ink,colors.actionInk,colors.alertInk,colors.rising,colors.goldTint)
-    val sketch=pad.resource as? Sketch
+    val sketch=pad.pen
     box(15,61,450,220,soft)
     clip(15f,61f,450f,220f,18f)
     for(i in 0..20)for(j in 0..9)dot(30f+i*21,76f+j*21,1.25f,colors.divider)
-    fun draw(p:List<Int>,c:Int) {
-        for(i in p.indices step 2) {
-            val a=max(0,i-2)
-            line(p[a].toFloat(),p[a+1].toFloat(),p[i].toFloat(),p[i+1].toFloat(),pigments[c],3.8f)
-        }
+    val brush=Paint(Paint.ANTI_ALIAS_FLAG).apply{
+        style=Paint.Style.STROKE;strokeWidth=3.8f
+        strokeCap=Paint.Cap.ROUND;strokeJoin=Paint.Join.ROUND
     }
-    strokes.forEach { stroke->draw(stroke.getString("points").split(',').map{it.toInt()},stroke.optInt("c")) }
-    if(sketch!=null)draw(sketch.points,pen)
+    for((i,path) in sketch.strokes(strokes)){
+        brush.color=pigments[i]
+        g.drawPath(path,brush)
+    }
+    if(sketch.points.isNotEmpty()){
+        brush.color=pigments[pen]
+        g.drawPath(sketch.path(sketch.points),brush)
+    }
     g.restore()
-    if(strokes.isEmpty() && sketch?.points.isNullOrEmpty())middle("在这里画下你的想法",185,20,muted)
+    if(strokes.isEmpty() && sketch.points.isEmpty())middle("在这里画下你的想法",185,20,muted)
     for((i,c)in pigments.withIndex()){
         dot(42f+45*i,316f,11f,c)
         if(pen==i)dot(42f+45*i,316f,17f,c,2f)
@@ -107,7 +126,7 @@ private fun Face.whiteboard() {
 }
 @Composable
 internal fun DrawLayer(pad:Pad) {
-    val sketch=remember(pad) {Sketch().also {pad.resource=it}}
+    val sketch=pad.pen
     Box(Modifier.offset(15.dp,61.dp).size(450.dp,220.dp).pointerInput(pad){
         awaitEachGesture {
             val first=awaitFirstDown(requireUnconsumed=false)
@@ -131,11 +150,35 @@ internal fun DrawLayer(pad:Pad) {
         }
     })
 }
+internal class ScriptLayout {
+    private var key="" to 0
+    private var cached:List<String> = emptyList()
+    fun measure(text:String,size:Int):List<String> {
+        if(key.first!=text || key.second!=size) {
+            key=text to size
+            cached=wrapLines(text,411,size)
+        }
+        return cached
+    }
+}
+internal fun Record.scriptSize()=listOf(23,29,36,44)[n("size",1)]
+internal fun Record.scriptSpeed()=listOf(12,21,31,45,65)[n("speed",1)]
+internal fun Pad.prompterTick(ms:Long):Long {
+    val start=v.l("start")
+    if(start<=0)return 30000
+    val size=d.scriptSize()
+    val last=max(0,script.measure(d.s("body"),size).lastIndex)*(size+13)
+    if(v.n("top")+(ms-start)/1000f*d.scriptSpeed()>=last) {
+        v.set("start" to 0,"top" to last)
+        return 30000
+    }
+    return 50
+}
 private fun Face.prompter() {
     val text=d.s("body")
-    val size=listOf(23,29,36,44)[d.n("size",1)]
-    val lines=wrapLines(text,411,size)
-    val speed=listOf(12,21,31,45,65)[d.n("speed",1)]
+    val size=d.scriptSize()
+    val lines=pad.script.measure(text,size)
+    val speed=d.scriptSpeed()
     val start=v.l("start")
     val running=start>0
     val h=size+13
@@ -150,12 +193,15 @@ private fun Face.prompter() {
     clip(20f,61f,440f,221f,18f)
     box(20,61,440,221,fade(ink,13))
     box(20,134,440,h+7,fade(accent,34),6)
-    for((i,s) in lines.withIndex()) {
+    val visible=max(0,(offset/h).toInt()-3)..min(lines.lastIndex,(offset/h).toInt()+6)
+    for(i in visible) {
+        val s=lines[i]
         val y=139+size+h*i-offset
         if(y>60 && y<290+size)label(s,34,y.toInt(),412,size,if(abs(i*h-offset)<h*.55)accent else ink)
     }
     g.restore()
     fun toggle() {
+        if(lines.size==1){pad.toast("讲稿只有一行");return}
         if(running&&!done)stop()
         else v.set("start" to System.currentTimeMillis(),"top" to if(done)0 else offset.roundToInt())
     }
@@ -189,7 +235,7 @@ private class Voice(val pad:Pad) {
             r.setMaxDuration(600000)
             r.setOnInfoListener { _,what,_->if(what==MediaRecorder.MEDIA_RECORDER_INFO_MAX_DURATION_REACHED)finish() }
             r.prepare();r.start()
-            pad.v.set("from" to System.currentTimeMillis())
+            pad.v.set("from" to System.currentTimeMillis());pad.wake.trySend(Unit)
         } catch(_:Exception) {
             recorder?.release();recorder=null;output=null;file.delete()
             pad.toast("无法开始录音，请检查麦克风是否被占用")
@@ -242,10 +288,10 @@ private fun Face.recordings() {
         val title=t.optString("title")
         val file=t.optString("file")
         val y=65+j*56
-        row(y,title,duration(t.optLong("length")),if(playing==file)"停止" else "播放"){
+        row(y,title,(if(playing==file)"停止" else "播放")+"  ·  "+duration(t.optLong("length")),"更多"){
             if(playing==file)voice().stopPlayer() else voice().play(t)
         }
-        action("录音管理",20,y,276,50){
+        action("录音管理",336,y,124,50){
             pad.choose(title,listOf("播放","改名","删除")) {i->
                 when(i) {
                     0->voice().play(t)
@@ -326,7 +372,7 @@ private fun Face.flash() {
     }
     fun mark(known:Boolean){
         val level=if(known)min(6,r.optInt("level")+1)else 0
-        val next=now+listOf(10L,1440L,4320L,10080L,20160L,43200L,86400L)[level]*MINUTE
+        val next=System.currentTimeMillis()+listOf(10L,1440L,4320L,10080L,20160L,43200L,86400L)[level]*MINUTE
         d.save(rows.replacing(t.index,r.changed("level" to level,"due" to next)))
         v.set("answer" to false,"side" to 0)
         pad.toast("下次复习  "+localDate(next)+"  "+hhmm(next))

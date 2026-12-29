@@ -72,11 +72,80 @@ internal fun fullBehavior(app:IsletsApp) {
             p.syncTomato(d.l("end"));check(!d.b("break"))
         }
     }
+    test(3){
+        tap("＋ 添加时间块");type("09:00-10:20 晨会")
+        tap("＋ 添加时间块")
+        check(p.edit?.save?.invoke("10:00-11:30 设计")?.contains("已有") == true)
+        type("10:20-11:30 设计")
+        check(nextGap(566,d.rows())==Pair(690,1440))
+        check(nextGap(0,d.rows())==Pair(0,540))
+        check(nextGap(0,listOf(obj("from" to 0,"to" to 1440)))==null)
+    }
+    test(5){
+        tap("＋ 新任务");type("整理项目")
+        tap("管理任务");select(1);check(d.rows("project0").first().optInt("lane")==1)
+        tap("管理任务");select(2);check(d.rows("project0").first().optInt("lane")==2)
+    }
+    test(6){
+        tap("添加议题");type("现状");type("5")
+        tap("议程");select(0);type("计划");type("3")
+        tap("开始");check(d.l("end")>=now+300000L)
+        tap("暂停");tap("继续");tap("下一项");check(d.n("pos")==1 && d.l("end")>=now+180000L)
+        tap("结束");check(d.n("pos")==0 && d.l("end")==0L)
+    }
+    test(7) {
+        tap("添加习惯");type("阅读")
+        tap("管理");select(2);type("135")
+        tap("今天打卡");check(d.strings("habit0").contains(today.toString()))
+        tap("管理");select(0);type("喝水")
+        tap("管理");select(2);type("24")
+        tap("喝水  ▾");select(0)
+        tap("管理");select(3);confirm()
+        check(d.strings("names")==listOf("喝水") && d.strings("days0")==listOf("2","4") && d.strings("habit0").isEmpty())
+    }
+    test(8) {
+        tap("设置目标名称");type("小目标")
+        tap("＋ 里程碑");type("开始")
+        tap("○  开始");check(d.rows().single().getBoolean("done"))
+    }
+    test(9) {
+        tap("开始");tap("开始");tap("停止")
+        check(d.n("active")==-1 && d.count()==2 && p.advance(now)==30000L)
+    }
     test(11){
         tap("＋ 新便签");type("第一张\n第二行")
         tap("换色");check(d.rows().single().optInt("color")==1)
         tap("更多");select(0);check(d.rows().single().optBoolean("pin"))
         tap("编辑便签");type("好好睡觉");check(d.rows().single().getString("text")=="好好睡觉")
+    }
+    test(12){
+        p.example()
+        val paths=p.pen.strokes(d.rows())
+        check(paths.size==5 && paths.first().second===p.pen.strokes(d.rows()).first().second)
+        tap("撤销");check(d.count()==4)
+        tap("清空");confirm();check(d.count()==0)
+    }
+    test(13) {
+        tap("导入文字");type("第一行\n第二行\n第三行")
+        tap("滚动");check(p.advance(now+300)==50L)
+        check(p.advance(now+60000)==30000L && v.l("start")==0L)
+        tap("重播");tap("暂停");check(v.l("start")==0L)
+    }
+    test(16){
+        tap("制作闪卡");type("问题");type("答案")
+        tap("翻面");tap("再学一次");val a=d.rows().single().getLong("due")
+        tap("看答案");tap("记住了");check(d.rows().single().getLong("due")>a)
+    }
+    test(17){
+        tap("＋ 添加书籍");type("书名");type("310")
+        tap("摘录");type("今日阅读");tap("记录页码");type("77")
+        check(d.rows().single().getInt("pos")==77 && d.rows().single().getString("quote")=="今日阅读")
+    }
+    test(18){
+        repeat(3){tap("＋ 分支");type("分支 $it");tap("进入分支")}
+        check(d.count()==3)
+        tap("上一级");tap("编辑");select(2);confirm()
+        check(d.count()==1)
     }
     test(31){
         tap("＋ 添加");type("第一天");type("2024-02-29")

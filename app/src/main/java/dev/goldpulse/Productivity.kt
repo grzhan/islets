@@ -25,7 +25,6 @@ internal fun Pad.read(title:String,body:String) {
     show(0)
 }
 internal fun Pad.remove(title:String,run:()->Unit)=ask("确认删除？",title,"删除",run)
-internal fun WidgetSpec.storeKey()=when(id){4->2;10,83->1;else->id}
 
 private fun Record.workMins()=n("work",25).coerceIn(1,120)
 private fun Record.breakMins()=if(n("round")%4==0) n("long",15) else n("rest",5)
@@ -41,10 +40,10 @@ internal fun Pad.syncTomato(ms:Long) {
         val until=end+rest*MINUTE
         t.set("log" to log.takeLast(2000),"round" to round,"break" to (until>ms),
             "end" to if(until>ms)until else 0L,"left" to 0L)
-        if(id==1 && ms-end<5000) {beep();toast("完成一轮，休息 $rest 分钟")}
+        if(ms-end<5000 && (id==1 || store.active(spec(1)))) {beep();if(id==1)toast("完成一轮，休息 $rest 分钟")}
     } else {
         t.set("break" to false,"end" to 0L,"left" to 0L)
-        if(id==1 && ms-end<5000){beep();toast("休息结束，可以开始下一轮")}
+        if(ms-end<5000 && (id==1 || store.active(spec(1)))){beep();if(id==1)toast("休息结束，可以开始下一轮")}
     }
 }
 
@@ -100,7 +99,7 @@ private fun Face.tomato() {
         }
     },(if(rest)"跳过" else "重置") to {if(!rest && timed)pad.ask("重置本轮？","已完成的番茄会保留。"){reset()} else reset()},
         (if(active)"暂停" else if(timed)"继续" else "开始") to {
-            if(active)d.set("end" to 0L,"left" to left) else d.set("end" to (System.currentTimeMillis()+left),"left" to 0L)
+            if(active)d.set("end" to 0L,"left" to (end-System.currentTimeMillis()).coerceAtLeast(1L)) else d.set("end" to (System.currentTimeMillis()+left),"left" to 0L)
         })
 }
 private val priorities=listOf("立即做","安排时间","尽快委派","暂时搁置")
@@ -183,6 +182,15 @@ private fun Face.quadrants() {
     btn("＋ 添加",240,296,220,43,1){pad.newTask()}
 }
 
+internal fun nextGap(minute:Int,blocks:List<JSONObject>):Pair<Int,Int>? {
+    var start=minute
+    for(block in blocks.sortedBy { it.optInt("from") }) {
+        val from=block.optInt("from")
+        if(from>start)return start to from
+        start=max(start,block.optInt("to"))
+    }
+    return if(start<1440)start to 1440 else null
+}
 private fun Face.timeline() {
     val all=d.rows()
     val delta=d.n("delta").coerceIn(-3650,3650)
@@ -212,13 +220,12 @@ private fun Face.timeline() {
         }
     }
     val focus=rows.firstOrNull{curr in it.value.optInt("from") until it.value.optInt("to")}
-    val freeStart=if(delta==0)focus?.value?.optInt("to")?:curr else 0
-    val next=rows.firstOrNull {it.value.optInt("from")>=freeStart}?.value?.optInt("from")?:1440
+    val gap=nextGap(if(delta==0)curr else 0,rows.map { it.value })
     btn("‹",20,61,48,41,size=25){d.set("delta" to delta-1);v.set("page" to 0)}
     middle(if(delta==0)"今天" else date.toString(),88,17,ink,125,140)
     action("今天",70,61,140,41){d.set("delta" to 0);v.set("page" to 0)}
     btn("›",213,61,48,41,size=25){d.set("delta" to delta+1);v.set("page" to 0)}
-    label("空档  "+clock(freeStart)+" – "+clock(next),458,89,190,16,accent,590,right)
+    label(gap?.let{"空档  "+clock(it.first)+" – "+clock(it.second)}?:"没有剩余空档",458,89,190,16,accent,590,right)
     if(rows.isEmpty())middle("这天还没有安排",207,20,muted)
     rows.drop(page(rows.size,3)*3).take(3).forEachIndexed { j,(i,t)->
         val active=delta==0 && i==focus?.index
@@ -304,10 +311,10 @@ private fun Face.agenda() {
         }
     }},(if(current==rows.lastIndex)"结束" else "下一项") to {
         if(current==rows.lastIndex){reset(0);pad.toast("所有议题已完成")}
-        else {reset(current+1);if(end>0)d.set("end" to now+rows[current+1].optInt("min")*MINUTE)}
+        else {reset(current+1);if(end>0)d.set("end" to System.currentTimeMillis()+rows[current+1].optInt("min")*MINUTE)}
     },(if(end>0)"暂停" else if(d.b("paused"))"继续" else "开始") to {
-        if(end>0)d.set("end" to 0,"remain" to left,"paused" to true)
-        else d.set("end" to now+left,"paused" to false,"warn" to 0)
+        if(end>0)d.set("end" to 0,"remain" to end-System.currentTimeMillis(),"paused" to true)
+        else d.set("end" to System.currentTimeMillis()+left,"paused" to false,"warn" to 0)
     })
 }
 
@@ -340,10 +347,18 @@ private fun Face.habits() {
     label("过去 20 周",23,278,154,15,muted)
     val plan=if(days.size==7)"每天" else "每周"+days.sorted().joinToString(""){"一二三四五六日"[it-1].toString()}
     label(plan,454,278,260,16,accent,600,right)
-    buttons("管理" to {pad.choose("管理习惯",listOf("添加","改名","设置打卡日")){i->
+    buttons("管理" to {pad.choose("管理习惯",listOf("添加","改名","设置打卡日","删除习惯")){i->
         when(i){
             0->add()
             1->pad.input("习惯名称",habits[idx],24){d.set("names" to habits.replacing(idx,it))}
+            3->pad.remove(habits[idx]+" 和它的打卡记录"){
+                val entries=mutableListOf<Pair<String,Any?>>("names" to habits.removed(idx),"i" to max(0,idx-1))
+                for(prefix in listOf("habit","days")){
+                    for(j in idx until habits.lastIndex)entries.add(prefix+j to d.strings(prefix+(j+1)))
+                    entries.add(prefix+habits.lastIndex to null)
+                }
+                d.set(*entries.toTypedArray())
+            }
             else->{
                 pad.edit=Draft("打卡日，周一至周日用 1 到 7 表示",days.sorted().joinToString(""),7,hint="例如 12345") { str->
                     if(str.isEmpty() || str.any {it !in '1'..'7'})"请输入 1 到 7" else {d.set("days$idx" to str.toSet().map{it.toString()});null}
@@ -393,7 +408,7 @@ private fun Face.timesheet() {
     fun switch(i:Int) {
         val end=System.currentTimeMillis()
         val entries=if(active<0)history else history+obj("id" to active,"start" to start,"end" to end)
-        d.set("rows" to entries.takeLast(4000),"start" to end,"active" to i)
+        d.set("rows" to entries.takeLast(4000),"start" to (if(i<0)0L else end),"active" to i)
     }
     names.drop(p*4).take(4).forEachIndexed {j,name->
         val i=p*4+j;val y=64+j*56

@@ -190,7 +190,7 @@ internal class StreamPlayer(private val pad:Pad) {
                         }
                         ready=true
                         it.start()
-                        v.set("preparing" to false,"playing" to true)
+                        v.set("preparing" to false,"playing" to true);pad.wake.trySend(Unit)
                     }.onFailure{stop();pad.toast("无法播放")}
                 }
             }

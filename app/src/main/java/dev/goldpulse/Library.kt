@@ -158,13 +158,13 @@ internal fun libraryArt(shop:Workshop,theme:Palette=shop.app.colors):Art=Art(900
 }
 
 @Composable
-internal fun Library(app:IsletsApp,m:Modifier,restoring:Boolean) {
+internal fun Library(app:IsletsApp,modifier:Modifier,restoring:Boolean) {
     val nav=LocalSpatialNavigator.current
     val shop=app.workshop
     val gs=app.groups
     val host=app.hub
     val art by remember(shop) { derivedStateOf { libraryArt(shop) } }
-    Box(m.size(900.dp,568.dp)) {
+    Box(modifier.size(900.dp,568.dp)) {
         CanvasPanel(art,Modifier,"浮岛组件库"){key->
             if(restoring || !app.restored || gs.switching)return@CanvasPanel
             shop.message="";app.warning="";gs.note=""

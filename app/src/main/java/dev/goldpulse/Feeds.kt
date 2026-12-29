@@ -194,7 +194,7 @@ private fun Face.watchlist() {
             label(name,35,y+23,172,19,ink,640)
             label(k.substringAfter('.')+" · $at",35,y+46,198,14,muted)
             label(fmt(r.optDouble("price"),3),334,y+34,111,19,ink,580,right)
-            label((if(percent>0)"+" else "")+fmt(percent,2)+"%",445,y+34,102,18,if(percent>0)colors.alertInk else if(percent<0)colors.rising else muted,620,right)
+            label((if(percent>0)"+" else "")+fmt(percent,2)+"%",445,y+34,102,18,if(percent>0)colors.rising else if(percent<0)colors.alertInk else muted,620,right)
             action("报价时间",20,y,440,56){pad.read(name,"标识 $k\n北京时间 $at\n原市场计价，延迟随市场和授权变化，仅供参考。")}
         }
     }

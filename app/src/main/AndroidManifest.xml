@@ -1,9 +1,13 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
-    <uses-permission android:name="android.permission.BIND_APPWIDGET"/>
+    <!-- Android's AppWidgetHost contract requires this declaration. ExternalWidgets still requests
+         per-widget user consent via ACTION_APPWIDGET_BIND when bindAppWidgetIdIfAllowed returns false.
+         https://developer.android.com/develop/ui/views/appwidgets/host#binding -->
+    <uses-permission android:name="android.permission.BIND_APPWIDGET" tools:ignore="ProtectedPermissions"/>
     <queries>
         <intent><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent>
         <package android:name="com.ss.android.lark"/>
@@ -14,7 +18,8 @@
     </queries>
     <application android:name=".IsletsApp" android:label="浮岛"
         android:icon="@mipmap/ic_spatial_launcher" android:roundIcon="@mipmap/ic_spatial_launcher"
-        android:allowBackup="false" android:usesCleartextTraffic="false"
+        android:allowBackup="false" android:dataExtractionRules="@xml/local_data"
+        android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen">
         <service android:name=".TrayListener" android:label="浮岛媒体与消息"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
