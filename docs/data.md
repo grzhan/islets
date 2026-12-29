@@ -1,0 +1,44 @@
+# 使用条件和数据来源
+
+## 本机数据
+
+- 新组件的偏好、清单、日记、练习记录和游戏进度保存在应用的私有存储。语音文件在应用私有文件夹内，照片和音乐保留系统选择器返回的访问授权。原文件移走或授权撤回后，需要重新选择。卸载或清除应用数据会丢失本地记录。没有云同步。应用声明关闭备份，并为新版 Android 配置了[数据提取规则](https://developer.android.com/identity/data/autobackup)。
+- 组件库为新卡片建立单独的示例记录。预览不会启动麦克风、获取通知或发送指令。原有六张卡保留已有缩略图行为。浏览器离线图册中的联网内容和设备读数均为示例。
+- 计时器按时间戳保存状态。浮岛在卡片可见时运行刷新和提示，后台、休眠或进程退出时不保证准点响铃。完成一轮专注会记入历史，休息结束后等待你手动开始下一轮。
+- 设备电量来自 Android 系统报告，可能只反映计算主机或系统合并值。网络速度按两次系统字节计数的差值估算，包含其他应用。启动坞通过系统列举有启动入口的应用。
+- 工作区只记录浮岛内可控的内容。独立模式保存打开项，分组模式保存三个组的成员、行列、坐标、大小、层叠顺序与展开状态。PICO 负责系统窗口的空间位置。快照不会关闭、移动或启动投屏。
+- 时间胶囊按本机日历日期解封。便签、日记与胶囊均未设计成密码保管工具。六爻和故事牌用于娱乐和写作。
+
+## 授权与互联
+
+| 编号 | 访问范围 | 如何启用 |
+| --- | --- | --- |
+| 14 | 麦克风 | 点录音后确认。单段最长 10 分钟，窗口停止时停止录制。 |
+| 26、27 | Android 通知访问 | 从卡片打开系统设置，由你决定是否开放。系统授予的是通知访问能力，来源筛选在浮岛内进行。消息托盘只暂存选定应用的当前通知，默认隐藏标题和正文。媒体遥控功能依赖播放器的系统会话。 |
+| 71、77 | 通过系统文件选择器读取选定文件 | 选择照片或音频。浮岛没有请求遍历相册或全部文件的权限。 |
+| 28 至 30 | 配对的 Windows 电脑 | 见[浮岛互联](../companion/README.md)。快捷键需另外启用，文件由双方主动选择发送及接收。 |
+| 外部 Android 组件 | 原应用提供的 RemoteViews | 按 [Android 组件宿主文档](https://developer.android.com/develop/ui/views/appwidgets/host)声明绑定能力，经过系统授权或已有的绑定许可后添加。 |
+
+## 联网来源
+
+联网组件从头显直连服务，独立于电脑端工具。下表的间隔是卡片可见时的正常缓存周期，网络错误、设备休眠和第三方接口调整都可能影响更新。搜索、订阅和查询内容会发往相应的服务。请勿将登录信息、私有令牌放进订阅网址。
+
+| 编号 | 来源与用途 | 刷新与限制 |
+| --- | --- | --- |
+| 41、42、73、101 | [Open-Meteo 天气](https://open-meteo.com/en/docs)与 [CAMS / Open-Meteo 空气质量](https://open-meteo.com/en/docs/air-quality-api)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 署名 | 降雨约 30 分钟，空气约 45 分钟，上海窗景与天气约 15 分钟。使用预设城市坐标和模型数据，不申请定位。免费端点按[非商业条款](https://open-meteo.com/en/terms)使用。 |
+| 53 | [欧洲央行参考汇率](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml)，备用 [Frankfurter](https://frankfurter.dev/) | 按来源标明参考日期。 |
+| 61 | 默认 [IT 之家 RSS](https://www.ithome.com/rss/)，可自订 HTTPS RSS 或 Atom | 约 30 分钟，最多设 6 个订阅源，跳转到来源阅读。 |
+| 62 | [GitHub 官方接口](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) | 公开仓库，约 30 分钟，匿名请求有服务端频率限制。 |
+| 63、105、106 | [东方财富](https://quote.eastmoney.com/)自选，黄金优先 [CNBC GC.1](https://www.cnbc.com/quotes/@GC.1)，备用东方财富、Yahoo Finance。BTC 使用 [Alpaca](https://docs.alpaca.markets/docs/real-time-crypto-pricing-data) 的买卖中间价 | 自选约 3 分钟检查一次，报价本身可能延迟。黄金显示延迟信息，BTC 过期时提示。价格仅供参考。 |
+| 64 | [上交所](https://www.sse.com.cn/disclosure/dealinstruc/closed/)和[纽交所](https://www.nyse.com/markets/hours-calendars) | 约每日刷新。常规时段和已知节假日，断网时使用缓存或内置表，注意年份覆盖和临时休市。 |
+| 65 | [国家统计局](https://www.stats.gov.cn/sj/fbrc/bnxxfb/)、[BEA](https://www.bea.gov/news/schedule)、[FOMC](https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm) 和 [ECB](https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html) | 约 12 小时。部分会议由日历日期估算时间，留意预计标志与读取来源数。 |
+| 69 | [OpenFootball](https://github.com/openfootball/football.json) 赛程与 [Football-Data](https://www.football-data.co.uk/data.php) 赛果 | 约 2 小时，覆盖五个欧洲足球联赛。可能缺少开球时间、近期赛果或改期记录。 |
+| 70 | [TVmaze](https://www.tvmaze.com/api) 剧集信息，来源按其 CC BY-SA 条款署名 | 约 6 小时。搜索首个匹配项，未来排期与剧名匹配依赖来源。 |
+| 76 | 用户自行输入 HTTPS 网络音频流 | 由 Android MediaPlayer 处理，依赖直链、服务器、网络和编码格式。 |
+
+## 离线素材和开源代码
+
+- 图标路径来自 [Lucide](https://lucide.dev/license)，使用版本 0.468.0。QR 编码使用 [ZXing](https://github.com/zxing/zxing) 3.5.3。正则匹配使用 [RE2/J](https://github.com/google/re2j) 1.8。
+- 天体位置计算包含 [Astronomy Engine](https://github.com/cosinekitty/astronomy) 的 Kotlin 实现。星图使用 [d3-celestial](https://github.com/ofrohn/d3-celestial) 的精简数据，地图使用 [Natural Earth](https://www.naturalearthdata.com/) 的简化轮廓。图示适合日常参考。
+- 每日画廊的 30 张图片来自 [The Metropolitan Museum of Art 开放获取计划](https://www.metmuseum.org/about-the-met/policies-and-documents/open-access)，使用 CC0 作品。每件作品的馆藏链接和图片地址保留在 [gallery.json](../app/src/main/assets/gallery.json)，卡片可直接打开馆藏页。中文导览为应用撰写。
+- 许可文本见 [assets/licenses](../app/src/main/assets/licenses)。网络服务和第三方内容各自适用其原有许可，公开或商业发布前需另行核对使用范围。

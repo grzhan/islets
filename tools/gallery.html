@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>浮岛 · 100 个新组件</title>
+<link rel="icon" href="__ISLETS_ICON__">
+<style>
+:root {
+  color-scheme: light;
+  --bg:#f3f5f7; --paper:#fff; --ink:#212429; --sub:#565e67; --faint:#687381; --line:#dce2e7;
+  --blue:#1269bb; --pane:#eef2f6; --soft:#dfedff; --bright:#fff; --bar:#f3f5f7ed;
+  --tint:linear-gradient(132deg,#e3f7f6 0%,#e5efff 48%,#edf0fb 86%);
+}
+:root.dark {
+  color-scheme:dark;
+  --bg:#18191d; --paper:#26282e; --ink:#f4f6f9; --sub:#bdc3cf; --faint:#b0b9c7; --line:#3b3f47;
+  --blue:#92cfff; --pane:#34363e; --soft:#203d56; --bright:#191a1d; --bar:#18191df0;
+  --tint:linear-gradient(132deg,#203d40,#24324b 53%,#333246 95%);
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:120px}
+body{margin:0;color:var(--ink);background:var(--bg);font:15px/1.6 "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif}
+body:has(dialog[open]){overflow:hidden}
+button,input,select{color:inherit;letter-spacing:inherit;font:inherit}
+button{cursor:pointer;border:none;background:none;padding:0}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.container{max-width:1620px;width:93%;margin:auto}
+header,.flex,.row,.tabs,footer,.pills,.tools,.id,.head{display:flex;align-items:center}
+header,footer,.row,.head{justify-content:space-between}
+header{padding:23px 0 22px}
+.brand{font-weight:720;font-size:24px;letter-spacing:.07em;gap:11px}
+.brand img{border-radius:50%;width:42px;height:42px}
+.brand span{font:550 14px "Segoe UI";letter-spacing:.025em;color:var(--faint)}
+.pill,select{display:inline-flex;align-items:center;justify-content:center;min-height:40px;font-size:14px;padding:7px 17px;border-radius:22px;background:var(--paper);border:1px solid var(--line);font-weight:540;gap:7px}
+.pill:hover,select:hover{border-color:var(--faint)}
+.pill[aria-pressed=true],.pill.active{color:var(--bright);background:var(--ink);border-color:var(--ink)}
+#theme svg{width:17px;height:17px}
+.hero{background:var(--tint);padding:clamp(23px,3vw,47px);border-radius:32px;position:relative;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.hero .lead{flex-basis:60%;max-width:760px}
+.hero:before,.hero:after{position:absolute;content:"";width:53%;aspect-ratio:1.2;border-radius:50%;border:1px solid #ffffff72;z-index:-1;right:-3%;transform:rotate(-33deg)}
+.hero:after{right:-1%;transform:rotate(29deg)}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(34px,3.2vw,56px);line-height:1.32;letter-spacing:-.035em;margin:10px 0}
+p{color:var(--sub)}
+.hero p{font-size:16px}
+.small{color:var(--blue);font-size:13px;letter-spacing:.12em;font-weight:700}
+.numbers{display:grid;grid-template-columns:repeat(4,1fr);gap:clamp(8px,1.65vw,30px);padding:0 12px;text-align:center}
+.numbers b{color:var(--ink);font-size:clamp(26px,2.8vw,46px);font-weight:600;letter-spacing:-.03em;line-height:1.15}
+.numbers span{color:var(--sub);display:block;font-size:14px;margin-top:5px;white-space:nowrap}
+.numbers button{padding:6px;border-radius:14px}
+.numbers button:hover,.numbers button[aria-pressed=true]{background:#ffffff35}
+.tools{position:sticky;top:0;z-index:4;background:var(--bar);backdrop-filter:blur(14px);gap:12px;flex-wrap:wrap;padding:20px 0 12px}
+.search{min-width:180px;max-width:520px;flex:1 1 auto;position:relative}
+.search svg{position:absolute;left:17px;top:13px;color:var(--faint);pointer-events:none}
+input{width:100%;border:1px solid var(--line);border-radius:25px;background:var(--paper);padding:0 19px 0 46px;height:46px;font-size:15px}
+input::placeholder{color:var(--faint)}
+.tabs{margin-left:auto;border-radius:26px;background:var(--pane);padding:4px;border:1px solid var(--line)}
+.tabs button{height:36px;padding:0 19px;border-radius:20px;font-size:14px;color:var(--sub);white-space:nowrap}
+.tabs button[aria-pressed=true]{background:var(--paper);color:var(--ink);box-shadow:0 2px 6px #192b5010;font-weight:620}
+select{appearance:auto;padding:0 10px;height:44px;cursor:pointer}
+.pills{flex-wrap:wrap;gap:8px;padding:6px 0 20px;border-bottom:1px solid var(--line)}
+.pills .pill{min-height:36px;padding:5px 15px}
+.row{margin:22px 0 18px;gap:12px;flex-wrap:wrap}
+h2{font-size:21px;letter-spacing:-.03em}
+#count{font-weight:500;color:var(--faint);font-size:16px;margin-left:10px}
+.info{color:var(--sub);font-size:13px;line-height:1.6}
+#grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:27px 18px;padding-bottom:28px}
+.card{text-align:left;position:relative;min-width:0;border-radius:24px;display:flex;flex-direction:column;align-items:stretch;transition:transform .2s}
+.card:hover{transform:translateY(-4px)}
+.card:hover h3{color:var(--blue)}
+.card>img,#big{display:block;aspect-ratio:4/3;width:100%;border-radius:7% / 9%;background:var(--pane);box-shadow:0 7px 18px #2033510d;object-fit:contain}
+.head{gap:6px;margin:13px 4px 5px}
+.id{font:600 13px/1.6 "Segoe UI",sans-serif;color:var(--faint);font-variant-numeric:tabular-nums}
+h3{font-size:17px;margin-right:auto;letter-spacing:.015em;font-weight:650}
+.kind{font-size:12px;background:var(--paper);color:var(--sub);border:1px solid var(--line);line-height:1.6;padding:2px 9px;border-radius:20px;white-space:nowrap}
+.kind.extra{border-color:transparent;color:var(--blue);background:var(--soft)}
+.card p{font-size:14px;margin:0 4px;line-height:1.6;max-width:34em}
+#empty{text-align:center;padding:48px 0}
+#empty button{margin-top:16px}
+footer{padding:23px 0 40px;border-top:1px solid var(--line);gap:10px}
+dialog{background:var(--paper);color:var(--ink);width:min(970px,92vw);max-height:92dvh;padding:clamp(18px,2.2vw,32px);border:none;border-radius:32px;box-shadow:0 24px 110px #06080f46}
+dialog::backdrop{background:#0d172884;backdrop-filter:blur(9px)}
+#close{width:38px;height:38px;border-radius:30px;background:var(--pane);font-size:24px;line-height:1}
+dialog .row{margin:0 0 16px}
+.detail{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(255px,1fr);gap:29px;align-items:center}
+#name{font-size:30px;margin:8px 0}
+#usage{margin-top:20px;background:var(--pane);padding:15px 18px;border-radius:20px;font-size:15px;color:var(--ink);line-height:1.8}
+nav{margin-top:22px;display:flex;gap:9px;align-items:center;justify-content:space-between}
+nav .flex{gap:7px}
+#which{font-size:13px;color:var(--sub);min-width:55px;text-align:center;font-variant-numeric:tabular-nums}
+@media(max-width:1199px){#grid{grid-template-columns:repeat(3,minmax(0,1fr))}.hero p{font-size:15px}}
+@media(max-width:875px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}.hero{display:block}.numbers{margin:19px auto 0;padding:0;width:100%}.detail{grid-template-columns:1fr;gap:12px}dialog{max-width:550px}#name{font-size:24px}#usage{margin-top:12px}.hero:before,.hero:after{display:none}}
+@media(max-width:640px){.container{width:92%}.hero{padding:22px 18px;border-radius:25px}.numbers span,.info{font-size:12px}.numbers{gap:5px}.tools{gap:9px;padding-top:12px}.search{flex-basis:100%;max-width:none}.tabs button{padding:0 13px}.pill{font-size:13px;padding:6px 13px}.pills{flex-wrap:nowrap;overflow:auto;padding-bottom:12px}.pills button{flex-shrink:0}.pills .pill{min-height:32px;padding:4px 12px}.row{margin:16px 0 12px;gap:5px}#grid{gap:22px 12px}dialog nav{flex-wrap:wrap}header{padding:16px 0}h3{font-size:16px}.kind{font-size:11px}.detail img{max-height:42dvh}.card p{font-size:13px}.head{margin-top:9px}}
+@media(max-width:540px){#grid{grid-template-columns:1fr}#usage{font-size:14px}.hero p{font-size:14px}dialog{border-radius:23px}dialog .row{margin-top:0}dialog .pill{padding:5px 10px;min-height:36px}#which{min-width:46px}nav .flex{gap:4px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="container">
+<header><div class="flex brand"><img alt="" src="__ISLETS_ICON__">浮岛 <span>4.0.0</span></div>
+<button class="pill" id="theme" aria-label="切换外观"></button></header>
+<main>
+<section class="hero">
+ <div class="lead"><div class="small">PICO SPACE PRO　 /　 组件图册</div>
+ <h1>100 个新组件</h1>
+ <p>在浮岛的「组件库」输入编号，就能打开同一张卡。<br>加上原有的 6 个组件，现有 106 个内置组件。</p></div>
+ <div class="numbers" id="numbers" aria-label="按使用条件筛选"></div>
+</section>
+<section class="tools" aria-label="搜索与预览设置">
+ <label class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10" cy="10" r="7.8"/><path d="M16 16l5.5 5.5"/></svg>
+ <input type="search" autocomplete="off" id="query" aria-label="搜索组件" placeholder="搜名称、功能或编号，如番茄、Todo、82"></label>
+ <select id="kind" aria-label="使用条件"><option value="">全部条件</option><option>离线</option><option>联网</option><option>授权</option><option>电脑配合</option></select>
+ <div class="tabs"><button id="sample" aria-pressed="true">示例预览</button><button id="blank" aria-pressed="false">初始状态</button></div>
+</section>
+<div class="pills" id="cats" role="group" aria-label="组件分类"></div>
+<div class="row"><h2 aria-live="polite"><span id="scope">全部组件</span><span id="count"></span></h2>
+<p class="info">轻点卡片看用法　·　来自头显的静态预览，数据仅作示例</p></div>
+<section id="grid" aria-label="预览列表"></section>
+<div hidden id="empty"><h2>没找到匹配的组件</h2><button class="pill active" id="reset">清除筛选</button></div>
+</main>
+<footer><p class="info">浮岛 4.0.0　·　离线图册　·　点开卡片后可用 ← 和 → 翻页</p><button class="pill" id="back">回到顶部 ↑</button></footer>
+</div>
+<dialog id="modal" aria-labelledby="name">
+ <div class="row"><b class="small" id="tag"></b><button id="close" aria-label="关闭详情">×</button></div>
+ <div class="detail"><img id="big" alt=""><div><span class="kind extra" id="condition"></span><h2 id="name"></h2><p id="desc"></p><p id="usage"></p></div></div>
+ <nav><button class="pill" id="other">看初始状态</button><div class="flex"><button class="pill" id="prev">← 上一张</button><span id="which"></span><button class="pill" id="next">下一张 →</button></div></nav>
+</dialog>
+<script>
+'use strict'
+const data=__ISLETS_CATALOG__
+const el=id=>document.getElementById(id)
+const mode=el('kind'),input=el('query'),dialog=el('modal')
+let dark=matchMedia('(prefers-color-scheme: dark)').matches, sample=true, cat='', current=[], pos=0
+const words={'离线':'离线可用','联网':'需要联网','授权':'按需授权','电脑配合':'电脑配合'}
+const short=x=>String(x.id).padStart(2,'0')
+const key=()=> (dark?'dark':'day') + (sample?'':'-empty')
+function node(tag,txt,style){
+ const n=document.createElement(tag)
+ if(style)n.className=style
+ if(txt!=null)n.textContent=txt
+ return n
+}
+function makeFilters(){
+ for(const name of ['离线','联网','授权','电脑配合']){
+  const b=node('button')
+  b.dataset.kind=name
+  b.append(node('b',data.filter(x=>x.kind===name).length),node('span',words[name]))
+  b.onclick=()=>{mode.value=mode.value===name?'':name;search()}
+  el('numbers').append(b)
+ }
+ const names=Array.from(new Set(data.map(x=>x.category))).filter(c=>c!=='电脑互联')
+ for(const name of ['',...names,'电脑互联']){
+  const b=node('button',name||'全部','pill')
+  b.dataset.c=name
+  b.onclick=()=>{cat=name;search()}
+  el('cats').append(b)
+ }
+}
+function update(){
+ document.documentElement.classList.toggle('dark',dark)
+ const icon=dark?'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>':'<path d="M21 14A9.5 9.5 0 0 1 10 3 9.5 9.5 0 1 0 21 14Z"/>'
+ el('theme').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+icon+'</svg>'+(dark?'浅色预览':'深色预览')
+ el('sample').setAttribute('aria-pressed',sample)
+ el('blank').setAttribute('aria-pressed',!sample)
+ document.querySelectorAll('#grid img').forEach((img,i)=>{img.src=current[i].images[key()]})
+ if(dialog.open)detail(pos)
+}
+function detail(i){
+ if(current.length===0)return
+ pos=(i+current.length)%current.length
+ const r=current[pos]
+ el('big').src=r.images[key()]
+ el('big').alt=r.title+(sample?'示例':'初始状态')
+ el('name').textContent=r.title
+ el('condition').textContent=words[r.kind]
+ el('tag').textContent=short(r)+'　 /　 '+r.category+'　 ·　 '+(sample?'示例':'初始状态')
+ el('desc').textContent=r.desc
+ el('usage').textContent=r.tip
+ el('prev').disabled=el('next').disabled=current.length===1
+ el('which').textContent=(pos+1)+' / '+current.length
+ el('other').textContent=sample?'看初始状态':'看示例'
+ if(!dialog.open)dialog.showModal()
+ dialog.scrollTop=0
+}
+function search(){
+ const qs=input.value.trim().toLowerCase().split(/\s+/).filter(Boolean)
+ current=data.filter(x=>(!mode.value||x.kind===mode.value)&&(!cat||x.category===cat)&&
+  qs.every(q=>/^#?\d+$/.test(q)? x.id===Number(q.replace('#','')) :
+  [x.title,x.desc,x.category,x.kw,x.kind].join(' ').toLowerCase().includes(q)))
+ el('scope').textContent=qs.length?'搜索结果':cat||words[mode.value]||'全部组件'
+ el('count').textContent=current.length+' / 100'
+ el('empty').hidden=!!current.length
+ for(const b of el('cats').children)b.setAttribute('aria-pressed',b.dataset.c===cat)
+ for(const b of el('numbers').children)b.setAttribute('aria-pressed',b.dataset.kind===mode.value)
+ const grid=el('grid')
+ grid.replaceChildren()
+ const fragment=document.createDocumentFragment()
+ for(const [i,x] of current.entries()){
+  const b=node('button',null,'card'), img=new Image()
+  img.loading=i<8?'eager':'lazy'
+  img.decoding='async'
+  img.src=x.images[key()]
+  img.alt=''
+  b.setAttribute('aria-label',short(x)+' '+x.title+'，查看用法')
+  const head=node('div',null,'head')
+  head.append(node('span',short(x),'id'),node('h3',x.title),node('span',x.kind,'kind'+(x.kind==='离线'?'':' extra')))
+  b.append(img,head,node('p',x.desc))
+  b.onclick=()=>detail(i)
+  fragment.append(b)
+ }
+ grid.append(fragment)
+ if(el('cats').getBoundingClientRect().top<0)el('cats').scrollIntoView()
+}
+el('theme').onclick=()=>{dark=!dark;update()}
+el('sample').onclick=()=>{sample=true;update()}
+el('blank').onclick=()=>{sample=false;update()}
+el('other').onclick=()=>{sample=!sample;update()}
+el('back').onclick=()=>window.scrollTo(0,0)
+el('reset').onclick=()=>{cat='';mode.value='';input.value='';search()}
+el('next').onclick=()=>detail(pos+1)
+el('prev').onclick=()=>detail(pos-1)
+el('close').onclick=()=>dialog.close()
+dialog.onkeydown=e=>{if(e.key==='ArrowLeft')detail(pos-1);if(e.key==='ArrowRight')detail(pos+1)}
+dialog.onclick=e=>{const r=dialog.getBoundingClientRect();if(e.target===dialog&&(e.clientX<r.left||e.clientY<r.top||e.clientX>r.right||e.clientY>r.bottom))dialog.close()}
+mode.onchange=search
+input.oninput=search
+makeFilters()
+search()
+update()
+</script>
+</body>
+</html>
