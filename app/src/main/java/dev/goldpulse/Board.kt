@@ -40,6 +40,8 @@ private fun LiveCard(app:IsletsApp,c:Card) {
     if(s!=null) {
         val id=app.external.linked[s.key]?:return
         AndroidPanel(app,id,s,Modifier,c.w,c.h)
+    } else if(c.key.startsWith("w")) {
+        WidgetWindow(app,widgetsByKey.getValue(c.key),Modifier)
     } else when(val i=Island.valueOf(c.key)) {
         Island.Gold->Watch(app,Modifier)
         Island.Bitcoin->BitcoinWindow(app,Modifier)
@@ -101,7 +103,7 @@ internal fun Board(app:IsletsApp,r:Rail,m:Modifier) {
     var picker by remember(r,current) { mutableStateOf<Plan?>(null) }
     var selected by remember(picker) { mutableStateOf<Int?>(null) }
     var failed by remember(picker) { mutableStateOf(false) }
-    val editor=remember(r,membership,dim,current) { Editor(gs,r) }
+    val editor=remember(r,membership,dim,current,gs.revision) { Editor(gs,r) }
     val list=editor.tiles
     val count=list.size
     val editing=editor.editing
@@ -112,7 +114,7 @@ internal fun Board(app:IsletsApp,r:Rail,m:Modifier) {
         android.util.Log.i("Islets","Board ${r.name} ${dim.name} measured ${it.width}x${it.height}")
     }) {
         CanvasPanel(bar,Modifier,r.title) { k->
-            if(k=="home") { ext.androidPage=false;app.bringHub() }
+            if(k=="home") { app.workshop.browsing=false;ext.androidPage=false;app.bringHub() }
             else if(k=="layout")picker=current
             else editor.run(k,all)
         }

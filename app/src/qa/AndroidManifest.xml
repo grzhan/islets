@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application android:label="浮岛测试" tools:replace="android:label"/>
+    <instrumentation android:name="dev.goldpulse.WidgetCheck" android:targetPackage="dev.goldpulse.qa"/>
+</manifest>

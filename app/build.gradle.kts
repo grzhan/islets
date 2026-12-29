@@ -13,12 +13,20 @@ android {
         applicationId = "dev.goldpulse"
         minSdk = 35
         targetSdk = 35
-        versionCode = 13
-        versionName = "3.7.0"
+        versionCode = 14
+        versionName = "4.0.0"
+        if (project.hasProperty("isletsQa")) applicationIdSuffix = ".qa"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
         ndk { abiFilters.add("arm64-v8a") }
+    }
+
+    if (project.hasProperty("isletsQa")) {
+        sourceSets.getByName("debug").apply {
+            java.srcDir("src/qa/java")
+            manifest.srcFile("src/qa/AndroidManifest.xml")
+        }
     }
 
     buildTypes {
@@ -42,6 +50,7 @@ android {
 }
 
 dependencies {
+    implementation(files("libs/zxing-core-3.5.3.jar"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(platform(libs.spatial.bom))

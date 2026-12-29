@@ -13,9 +13,12 @@ internal fun weekday(d:LocalDate)="周"+"一二三四五六日"[d.dayOfWeek.valu
 internal fun moneyText(v:Double)=String.format(Locale.US,"%,.2f",v)
 internal data class Hit(val key:String,val label:String,val x:Int,val y:Int,val w:Int,val h:Int)
 
-internal class Art(val w:Int,val h:Int,val colors:Palette) {
-    val bmp=Bitmap.createBitmap(w*2,h*2,Bitmap.Config.ARGB_8888)
-    val g=Canvas(bmp).apply { scale(2f,2f) }
+internal open class Art(val w:Int,val h:Int,val colors:Palette,record:Boolean=false) {
+    // Animated widgets record display lists so a redraw doesn't allocate a 2x bitmap.
+    private val raster=if(record)null else Bitmap.createBitmap(w*2,h*2,Bitmap.Config.ARGB_8888)
+    val bmp get()=checkNotNull(raster)
+    val picture=if(record) Picture() else null
+    val g=picture?.beginRecording(w,h) ?: Canvas(bmp).apply { scale(2f,2f) }
     val targets=mutableListOf<Hit>()
     private val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
     private val face=Typeface.create("sans-serif",Typeface.NORMAL)

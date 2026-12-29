@@ -85,6 +85,7 @@ class IsletsApp : Application() {
         android.graphics.BitmapFactory.decodeResource(resources,R.mipmap.ic_spatial_launcher,
             android.graphics.BitmapFactory.Options().apply { inScaled=false;inSampleSize=4 })
     }
+    internal val workshop by lazy { Workshop(this) }
     internal val groups by lazy { Groups(this) }
     internal val external by lazy { ExternalWidgets(this) }
     internal val daily by lazy { Daily(this) }
@@ -128,6 +129,7 @@ class IsletsApp : Application() {
         Log.i("Islets","Stopped $i finished=$finished")
     }
     internal fun parkSingles(nav:SpatialNavigator) {
+        workshop.park(nav)
         pending.values.forEach { it.cancel() }
         pending.clear()
         selected.toList().forEach { i->
@@ -146,6 +148,10 @@ class IsletsApp : Application() {
         for(i in selected.toList()) if(i in selected && !active(i)) {
             open(nav,i)
             delay(380)
+        }
+        for(k in workshop.opened.toList()) {
+            if(k !in workshop.opened || groups.enabled)continue
+            widgetsByKey[k]?.let { workshop.open(nav,it); delay(350) }
         }
         for(s in external.sources.filter { it.key in external.opened }) {
             if(s.key in external.opened) {
@@ -203,6 +209,18 @@ class IsletsApp : Application() {
         external.reload()
         launch {
             DefaultWindowContainer { PicoTheme { Hub(this@IsletsApp,fixed(900,568)) } }
+            WindowContainer(
+                id=DESK,form=Form.Planar,defaultSize=WindowContainerSize(width=WW.dp,height=WH.dp),
+                resizeType=ContainerResizeType.ContentSize,enableMaterialBackground=false,
+                targetActivity=WorkshopActivity::class.java,
+                placement={
+                    val ref=containers.lastOrNull { it.id==DESK } ?: containers.firstOrNull { it.id=="Default" }
+                    if(ref==null) Placement.none() else Placement.placement(ref,Placement.Orientation.Right,Dp.Unspecified)
+                }
+            ) {
+                val id=bundle?.getInt("widgetId",0)?:0
+                if(id in 1..100) PicoTheme { WidgetWindow(this@IsletsApp,spec(id),fixed(WW,WH),single=true) }
+            }
             WindowContainer(
                 id=CARD,form=Form.Planar,defaultSize=WindowContainerSize(width=470.dp,height=297.dp),
                 resizeType=ContainerResizeType.ContentSize,enableMaterialBackground=false,

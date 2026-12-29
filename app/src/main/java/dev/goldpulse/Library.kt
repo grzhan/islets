@@ -1,0 +1,196 @@
+package dev.goldpulse
+
+import android.graphics.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.unit.dp
+import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
+import kotlin.math.*
+
+private fun Art.libraryButton(key:String,title:String,x:Int,y:Int,width:Int,selected:Boolean=false,h:Int=44,sz:Int=17) {
+    rect(x.toFloat(),y.toFloat(),width.toFloat(),h.toFloat(),h*.5f,if(selected)colors.selectedFill else colors.buttonFill)
+    fitText(title,x+width*.5f,y+h*.5f+sz*.35f,width-10f,sz.toFloat(),
+        if(selected)colors.onAccent else colors.primaryText,620,center)
+    hit(key,title,x,y,width,h)
+}
+private fun Art.libraryTile(shop:Workshop,w:WidgetSpec,x:Int,y:Int) {
+    val inUse=shop.inUse(w)
+    val owner=if(shop.app.groups.enabled)shop.app.groups.owner(w.key) else null
+    val accent=colors.accent(w.category)
+    g.save();g.translate(x.toFloat(),y.toFloat())
+    tint(0f,0f,278f,145f,23f,colors.tone("F4F5F6","3A3C42"),colors.tone("E8EAED","292C31"))
+    rect(1f,1f,276f,143f,22f,if(inUse)fade(accent,195) else colors.rim,if(inUse)1.8f else 1f)
+    rect(14f,13f,42f,42f,14f,fade(accent,29))
+    glyph(w.id,35f,34f,24f,accent)
+    fitText(w.title,66f,41f,157f,20f,colors.primaryText,670)
+    val saved=w.key in shop.favorites
+    star(249f,32f,11.5f,saved)
+    val lines=wrapLines(w.description,242,15)
+    for((j,s)in lines.take(2).withIndex())fitText(s,17f,77f+j*20,246f,15f,colors.secondaryText,510)
+    text(if(w.requirement=="离线")shelves[w.category] else w.requirement,17f,127f,14f,accent,610)
+    val title=when{
+        !shop.app.groups.enabled->if(inUse)"已打开" else "＋ 打开"
+        owner!=null->owner.title
+        else->"＋ 分组"
+    }
+    rect(170f,103f,96f,35f,18f,if(inUse)colors.selectedFill else colors.buttonFill)
+    text(title,218f,127f,16f,if(inUse)colors.onAccent else colors.primaryText,620,center)
+    g.restore()
+    hit("view/${w.id}",w.title,x,y,278,145)
+    hit("fav/${w.id}",if(saved)"取消收藏" else "收藏",x+221,y+3,54,54)
+    hit("use/${w.id}",if(inUse)"管理"+w.title else title+w.title,x+161,y+99,115,45)
+}
+
+internal fun libraryArt(shop:Workshop,theme:Palette=shop.app.colors):Art=Art(900,568,theme,true).apply {
+    val app=shop.app
+    val gr=app.groups
+    val detail=shop.detail
+    val msg=shop.message.ifEmpty { if(gr.enabled)gr.note else app.warning }
+    val mode=if(gr.enabled)"分组模式" else "独立模式"
+    hubSurface()
+    libraryButton("back",if(detail>0)"‹  组件库" else "‹  浮岛",21,18,110,false,48,18)
+    if(detail>0) {
+        val w=spec(detail)
+        val accent=colors.accent(w.category)
+        text(shelves[w.category],154f,49f,21f,colors.primaryText,650)
+        libraryButton("fav/$detail",if(w.key in shop.favorites)"已收藏" else "收藏",630,18,114,w.key in shop.favorites,48)
+        libraryButton("hide","收起",755,18,122,false,48)
+        tint(20f,86f,536f,448f,27f,colors.tone("ACFFFFFF","39000000"),colors.tone("66FFFFFF","17000000"))
+        val old=w.legacy
+        if(old!=null) {
+            val main=hubArt(app,System.currentTimeMillis(),true,theme)
+            val i=old.ordinal
+            val x=26+i%3*288;val y=96+i/3*231
+            g.drawBitmap(main.bmp,Rect(x*2,y*2,(x+272)*2,(y+154)*2),RectF(54f,161f,522f,426f),Paint(Paint.FILTER_BITMAP_FLAG))
+        } else {
+            val sample=Pad(Workshop(app,true),w)
+            sample.example()
+            val preview=Face(sample,System.currentTimeMillis(),theme).render()
+            g.save();g.translate(48f,111f);g.drawPicture(preview.picture!!);g.restore()
+            sample.close()
+        }
+        text(if(old==null)"示例预览" else "缩略预览",288f,509f,16f,colors.secondaryText,550,center)
+        rect(588f,100f,67f,67f,22f,fade(accent,32))
+        glyph(w.id,621.5f,133.5f,38f,accent)
+        fitText(w.title,588f,213f,286f,27f,colors.primaryText,740)
+        text(w.requirement+"    /    "+mode,588f,248f,16f,accent,610)
+        wrapLines(w.description,279,19).take(4).forEachIndexed { i,s->
+            fitText(s,588f,292f+i*28,282f,19f,colors.secondaryText)
+        }
+        if(gr.enabled) {
+            val owner=gr.owner(w.key)
+            text(if(owner==null)"添加到分组" else "已在"+owner.title+"，再点一次移出",588f,431f,16f,colors.primaryText,530)
+            for(r in Rail.entries)libraryButton("assign/${r.ordinal}",r.title,584+r.ordinal*100,452,93,owner==r,55)
+        } else {
+            val on=shop.inUse(w)
+            libraryButton("use/$detail",if(on)"关闭窗口" else "＋  打开独立窗口",582,450,293,!on,57,19)
+        }
+        fitText(msg,587f,540f,291f,15f,colors.alertInk)
+    } else {
+        val list=shop.collect()
+        val query=shop.query
+        text("组件库",151f,51f,26f,colors.primaryText,710)
+        text(widgets.size.toString(),242f,50f,17f,colors.secondaryText,620)
+        rect(290f,18f,269f,48f,24f,colors.buttonFill)
+        dot(316f,40f,7.5f,colors.secondaryText,2f)
+        line(322f,46f,328f,52f,colors.secondaryText,2.4f)
+        fitText(query.ifEmpty {"搜索名称、功能或编号"},341f,48f,if(query.isEmpty())203f else 163f,16f,colors.secondaryText)
+        hit("search","搜索组件",290,18,269,48)
+        if(query.isNotBlank()) {
+            text("×",534f,50f,25f,colors.primaryText,550,center)
+            hit("reset","重置搜索",508,18,51,48)
+        }
+        libraryButton("filter/-2","收藏  "+shop.favorites.size,571,18,119,shop.shelf==-2 && query.isBlank(),48)
+        libraryButton("filter/-3","已使用  "+widgets.count(shop::inUse),701,18,176,shop.shelf==-3 && query.isBlank(),48)
+        val tabs=listOf(-1,-4)+shelves.indices.toList()
+        tabs.forEachIndexed { i,n->
+            val first=i<7
+            val step=if(first)124 else 145
+            val x=20+(if(first)i else i-7)*step
+            val s=when(n){-1->"精选";-4->"全部";else->shelves[n]}
+            libraryButton("filter/$n",s,x,if(first)80 else 129,step-8,shop.shelf==n && query.isBlank(),42,16)
+        }
+        val pages=max(1,(list.size+5)/6)
+        val page=shop.page.coerceIn(0,pages-1)
+        for((i,w) in list.drop(page*6).take(6).withIndex())libraryTile(shop,w,20+i%3*291,183+i/3*155)
+        if(list.isEmpty()){
+            text(when {query.isNotEmpty()->"没找到匹配的组件";shop.shelf==-2->"点卡片右上角的星标收藏";else->"当前模式还没有使用组件"},
+                450f,302f,24f,colors.primaryText,640,center)
+            libraryButton("filter/-4","浏览全部",372,336,156,true)
+        }
+        fitText(msg.ifEmpty { "$mode    /    ${list.size} 个组件     点卡片看详情" },25f,535f,446f,16.5f,
+            if(msg.isEmpty())colors.secondaryText else colors.alertInk,560)
+        if(pages>1) {
+            libraryButton("prev","上一页",540,499,114,false,48)
+            text("${page+1} / $pages",707f,530f,18f,colors.primaryText,650,center)
+            libraryButton("next","下一页",761,499,116,false,48)
+        }
+    }
+    frame();picture!!.endRecording()
+}
+
+@Composable
+internal fun Library(app:IsletsApp,m:Modifier,restoring:Boolean) {
+    val nav=LocalSpatialNavigator.current
+    val shop=app.workshop
+    val gs=app.groups
+    val host=app.hub
+    val art by remember(shop) { derivedStateOf { libraryArt(shop) } }
+    Box(m.size(900.dp,568.dp)) {
+        CanvasPanel(art,Modifier,"浮岛组件库"){key->
+            if(restoring || !app.restored || gs.switching)return@CanvasPanel
+            shop.message="";app.warning="";gs.note=""
+            val n=key.substringAfter('/').toIntOrNull()?:0
+            when(key.substringBefore('/')) {
+                "back"->if(shop.detail==0)shop.browsing=false else shop.detail=0
+                "hide"->host?.finish()
+                "search"->shop.search=true
+                "reset"->shop.filter(-4)
+                "view"->shop.detail=n
+                "fav"->shop.favorite(spec(n))
+                "use"->if(gs.enabled)shop.detail=n else shop.toggle(nav,spec(n))
+                "assign"->gs.assign(nav,spec(shop.detail).key,Rail.entries[n])
+                "filter"->shop.filter(n)
+                "next","prev"->{
+                    val pages=max(1,(shop.collect().size+5)/6)
+                    shop.page=Math.floorMod(shop.page.coerceIn(0,pages-1)+if(key=="next")1 else -1,pages)
+                }
+            }
+        }
+        if(shop.search) {
+            val draft=remember { Draft("搜索组件",shop.query,40,hint="例如 番茄、Todo 或 82"){ shop.filter(-4,it.trim());null } }
+            InputBox(draft,app.colors){shop.search=false}
+        }
+    }
+}
+
+// Isolated sample records for previews. Never read or change the user's records.
+internal fun Pad.example() {
+    check(store.sandbox)
+    val now=System.currentTimeMillis()
+    val today=localDate(now)
+    val tasks=listOf("确定本周设计方案","整理工作笔记","预约周五会议","阅读产品周报")
+    when(id) {
+        1->d.set("task" to tasks[0],"end" to now+1050000,"round" to 2,
+            "log" to List(2){obj("end" to now,"mins" to 25)})
+        2,4->store.record(2).save(tasks.mapIndexed{i,t->obj("id" to i.toString(),"text" to t,"q" to i,"due" to today.plusDays(i-1L).toString())})
+        3->d.save(tasks.take(3).mapIndexed{i,t->obj("date" to today.toString(),"text" to t,"from" to 540+i*90,"to" to 590+i*90)})
+        5->d.save(tasks.mapIndexed{i,t->obj("lane" to i%3,"text" to t)},"project0")
+        6->d.save(listOf(obj("title" to "评审设计方案","min" to 12),obj("title" to "下一步","min" to 5)))
+        7->d.set("names" to listOf("阅读半小时"),"habit0" to (0..130).filter{it%7<5 && it%11<9}.map{today.minusDays(it.toLong()).toString()})
+        8->d.set("goal" to "独立开发应用","rows" to listOf("原型","设计","发布").mapIndexed { i,t->obj("name" to t,"done" to (i<2)) })
+        9->d.set("active" to 1,"start" to now-3300000)
+        10->store.record(1).set("log" to (0..14).map{obj("end" to now-it*2800000L,"mins" to 25)})
+        11->d.save(listOf(obj("text" to "关于周末的小事\n\n去江边吹吹风。\n回来的路上带一束花。","color" to 0,"pin" to true)))
+        13->d.set("body" to "欢迎来到浮岛。\n在你身边的空间里，放上几张最常用的卡片。\n留一点位置给你的想象。")
+        15->d.save(listOf(obj("text" to "收到，我来看一下。"),obj("text" to "会议结束后我会发出纪要。")))
+        16->d.save(listOf(obj("q" to "「Serendipity」是什么意思？","answer" to "意外发现美好事物的幸运。")))
+        17->d.save(listOf(obj("name" to "山海经","pos" to 62,"total" to 212,"quote" to "探索古人眼中神奇的山川与万物。")))
+        18->d.set("root" to "旅行计划","rows" to listOf("路线","交通","住宿","美食","行李","预算").mapIndexed {i,name->obj("id" to i.toString(),"title" to name)})
+        20->d.set("entry$today" to "走出地铁时，正好碰见今天最后一抹夕阳。","dates" to listOf(today.toString()))
+        21->v.set("pct" to 78,"plugged" to false)
+        22->v.set("mem" to 16000000000L,"free" to 9548394433L,"size" to 256000000000L,"usable" to 193000000000L,"up" to 29400000)
+        23->v.set("kind" to "Wi-Fi","down" to 13902082,"up" to 452720,"valid" to true,"rows" to List(40){obj("down" to 15+10*kotlin.math.sin(it*.45)+it%6)})
+    }
+}

@@ -193,7 +193,7 @@ internal class ExternalWidgets(val app:IsletsApp) {
             Log.i("IsletsHost","Opening id=$id")
         }.onFailure { message="打开失败，请重试";Log.w("IsletsHost","Open failed ${it.javaClass.simpleName}") }
     }
-    private fun close(nav:SpatialNavigator,s:Source):Boolean {
+    fun close(nav:SpatialNavigator,s:Source):Boolean {
         val id=linked[s.key]?:return true
         return runCatching {
             nav.closeWindowContainer(id=CARD,tag="widget-$id")
@@ -215,7 +215,7 @@ internal class ExternalWidgets(val app:IsletsApp) {
         if(busy)return
         toRemove=null;message=""
         when {
-            app.groups.enabled && s.key in linked->{androidPage=false;app.groups.page=(app.groups.orderedCards().indexOfFirst { it.key==s.key }.coerceAtLeast(0))/6}
+            app.groups.enabled && s.key in linked->{app.workshop.browsing=false;androidPage=false;app.groups.page=(app.groups.orderedCards().indexOfFirst { it.key==s.key }.coerceAtLeast(0))/6}
             s.key in opened->close(nav,s)
             linked.containsKey(s.key)->show(nav,s)
             else->begin(activity,s)

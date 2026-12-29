@@ -25,7 +25,8 @@ internal data class Card(val key:String,val title:String,val w:Int,val h:Int,val
     val ratio get()=h.toFloat()/w
 }
 internal fun IsletsApp.cards() = Island.entries.map { Card(it.name,it.title,it.w,it.h) } +
-    external.sources.filter { it.key in external.linked }.map { Card(it.key,it.name,it.width+28,it.height+81,it) }
+    external.sources.filter { it.key in external.linked }.map { Card(it.key,it.name,it.width+28,it.height+81,it) } +
+    widgets.take(100).map { Card(it.key,it.title,WW,WH) }
 
 internal data class Tile(val key:String,val x:Float,val y:Float,val width:Float) {
     fun height(c:Card)=width*c.ratio
@@ -331,7 +332,12 @@ internal class Groups(private val app:IsletsApp,storage:String="groups") {
         if(!visible(r))open(nav,r)
     }
     fun orderedCards()=app.cards().sortedBy { c->
-        if(app.selected.any { it.name==c.key } || c.key in app.external.opened)0 else 1
+        when {
+            owner(c.key)!=null -> 0
+            app.selected.any { it.name==c.key } || c.key in app.external.opened || c.key in app.workshop.opened -> 1
+            c.key in app.workshop.favorites || c.source!=null -> 2
+            else -> 3
+        }
     }
     fun addSource(nav:SpatialNavigator,s:Source) {
         if(owner(s.key)!=null)return
@@ -341,7 +347,7 @@ internal class Groups(private val app:IsletsApp,storage:String="groups") {
     fun initialize() {
         if(initialized)return
         val all=app.cards().associateBy { it.key }
-        val keys=app.selected.map { it.name }+app.external.opened
+        val keys=app.selected.map { it.name }+app.external.opened+app.workshop.opened
         val chosen=keys.mapNotNull { all[it] }
         val lists=Rail.entries.associateWith { mutableListOf<Card>() }
         for(c in chosen.sortedBy { when(it.key) { "Gold"->0;"Bitcoin"->1;else->2 } }) {
@@ -357,6 +363,76 @@ internal class Groups(private val app:IsletsApp,storage:String="groups") {
         }
         initialized=true
         prefs.edit().putBoolean("initialized",true).apply()
+    }
+    var revision by mutableIntStateOf(0)
+        private set
+
+    fun snapshot(title:String):JSONObject {
+        val snap=obj("name" to title,"group" to enabled)
+        if(!enabled) {
+            snap.put("keys",JSONArray(app.selected.map { it.name }+app.external.opened+app.workshop.opened))
+            return snap
+        }
+        for(r in Rail.entries) {
+            snap.put(r.name,obj("size" to size(r).name,"show" to visible(r),
+                "plan" to JSONObject(encodePlan(plan(r))),"tiles" to JSONArray(encode(tiles(r)))))
+        }
+        return snap
+    }
+
+    // Restore only after the entire scene validates, including all bound external widgets.
+    fun restoreSnapshot(nav:SpatialNavigator,snap:JSONObject):String {
+        if(switching || !app.restored)return "请等待窗口恢复"
+        if(enabled!=snap.optBoolean("group"))return if(enabled)"请切回独立模式" else "请先进入分组模式"
+        val all=app.cards().associateBy { it.key }
+        if(!enabled) {
+            val keys=snap.getJSONArray("keys")
+            val desired=List(keys.length()){keys.getString(it)}.toSet()+spec(25).key
+            if(desired.any {it !in all})return "有组件未绑定，请检查"
+            val active=app.selected.map {it.name}.toSet()+app.workshop.opened+app.external.opened
+            switching=true
+            app.scope.launch {
+                try {
+                    for(k in active-desired) {
+                        val w=widgetsByKey[k]
+                        if(w!=null)app.workshop.toggle(nav,w) else all[k]?.source?.let{app.external.close(nav,it)}
+                    }
+                    for(k in desired-active) {
+                        kotlinx.coroutines.delay(320)
+                        val w=widgetsByKey[k]
+                        if(w!=null)app.workshop.toggle(nav,w) else all[k]?.source?.let{app.external.show(nav,it)}
+                    }
+                } finally {switching=false}
+            }
+            return "正在切换工作区"
+        }
+        val used=mutableSetOf<String>()
+        val parts=Rail.entries.map { r->
+            val o=snap.getJSONObject(r.name)
+            val dim=BoardSize.valueOf(o.getString("size"))
+            val p=o.getJSONObject("plan")
+            val grid=Grid(p.getInt("rows"),p.getInt("cols"))
+            val a=p.getJSONArray("slots")
+            val order=Plan(grid,List(a.length()){a.getString(it)})
+            if(order.keys.size>LIMIT || grid !in templates(order.keys.size) || grid.capacity!=a.length())return "布局不兼容"
+            if(order.keys.any {it !in all || !used.add(it)})return "有组件未绑定或重复"
+            val tiles=o.getJSONArray("tiles")
+            val positions=List(tiles.length()){
+                val t=tiles.getJSONObject(it)
+                val k=t.getString("key")
+                Tile(k,t.getDouble("x").toFloat(),t.getDouble("y").toFloat(),t.getDouble("w").toFloat()).fit(dim,all.getValue(k))
+            }
+            if(positions.map{it.key}.sorted()!=order.keys.sorted())return "布局数据不完整"
+            Triple(order,dim,positions)
+        }
+        for(r in Rail.entries) {
+            val (order,dim,tiles)=parts[r.ordinal]
+            install(r,order,dim,tiles)
+            val show=tiles.isNotEmpty() && snap.getJSONObject(r.name).getBoolean("show")
+            if(show)open(nav,r) else if(visible(r))close(nav,r)
+        }
+        revision++
+        return "已恢复组内布局"
     }
     fun switch(nav:SpatialNavigator) {
         if(switching || !app.restored)return
@@ -379,7 +455,7 @@ internal class Groups(private val app:IsletsApp,storage:String="groups") {
         }
     }
 }
-abstract class GroupActivity internal constructor(internal val rail:Rail):SpatialLaunchActivity() {
+abstract class GroupActivity internal constructor(internal val rail:Rail):WidgetHostActivity() {
     private val groups get()=(application as IsletsApp).groups
     override fun onStart() { super.onStart();groups.start(this) }
     override fun onStop() { groups.stop(this);super.onStop() }

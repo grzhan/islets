@@ -1,6 +1,10 @@
 package dev.goldpulse
 
 import android.content.Context
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import android.graphics.Bitmap
 import android.media.AudioManager
 import android.media.ToneGenerator
@@ -139,7 +143,17 @@ internal class Daily(val app:IsletsApp) {
 @Composable
 internal fun CanvasPanel(art:Art,m:Modifier,name:String,action:(String)->Unit) {
     Box(m.size(art.w.dp,art.h.dp)) {
-        Image(remember(art){art.bmp.asImageBitmap()},contentDescription=name,
+        if(art.picture!=null) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize().semantics { contentDescription=name }) {
+                drawIntoCanvas { canvas->
+                    val nc=canvas.nativeCanvas
+                    nc.save()
+                    nc.scale(size.width/art.w,size.height/art.h)
+                    nc.drawPicture(art.picture)
+                    nc.restore()
+                }
+            }
+        } else Image(remember(art){art.bmp.asImageBitmap()},contentDescription=name,
             modifier=Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)
         for(h in art.targets) Box(Modifier.offset(h.x.dp,h.y.dp).size(h.w.dp,h.h.dp)
             .clickable(onClickLabel=h.label) { action(h.key) })

@@ -91,21 +91,19 @@ internal fun Art.hubHeader(app:IsletsApp,grouped:Boolean,ready:Boolean=true) {
         text(label,x+width*.5f+offset,56f,17f,ink,620,center)
         hit(key,label,x,20,width,58)
     }
-    button("android","Android 组件",323,155,-9f)
-    arrow(455f,49f,1,ink)
+    rect(316f,23f,138f,52f,26f,colors.selectedFill)
+    glyph(25,340f,49f,20f,colors.onAccent)
+    text("组件库",385f,55f,17f,colors.onAccent,640,center)
+    text(widgets.size.toString(),431f,55f,13.5f,colors.onAccent,620,center)
+    hit("library","组件库",316,20,138,58)
+    button("android","Android 组件",463,134)
     if(!ready || app.groups.switching || app.warning.isNotEmpty()) {
-        text(app.warning.ifEmpty { "正在打开组件…" }.take(10),563f,55f,15f,ink,580,center)
+        text(app.warning.ifEmpty { "正在打开组件…" }.take(10),660f,55f,12f,ink,580,center)
     } else {
-        button("groups",if(grouped)"独立模式" else "分组模式",488,150,16f)
-        rect(513f,39f,10f,20f,3f,ink,1.8f)
-        rect(528f,39f,10f,9f,2f,ink,1.8f)
-        rect(528f,52f,10f,7f,2f,ink,1.8f)
+        button("groups",if(grouped)"独立模式" else "分组模式",606,108)
     }
-    button("appearance","外观",648,112,14f)
-    dot(678f,49f,10f,ink,1.9f)
-    g.drawArc(668f,39f,688f,59f,90f,180f,true,Paint(Paint.ANTI_ALIAS_FLAG).apply { color=ink })
-    button("hide","收起",770,104,-10f)
-    line(841f,46f,847f,52f,ink,2.2f);line(847f,52f,853f,46f,ink,2.2f)
+    button("appearance","外观",723,72)
+    button("hide","收起",804,72)
 }
 
 internal fun Art.appearanceMenu(mode:Appearance,systemDark:Boolean) {
@@ -277,6 +275,10 @@ internal fun Hub(app:IsletsApp,m:Modifier) {
         }
         ext.requested=null
     }
+    if(app.workshop.browsing && !ext.androidPage) {
+        Library(app,m,restoring)
+        return
+    }
     val art by remember { derivedStateOf {
         val a=when {
             ext.androidPage -> catalog(app)
@@ -290,6 +292,7 @@ internal fun Hub(app:IsletsApp,m:Modifier) {
         if(groups.switching || restoring || !app.restored) return@CanvasPanel
         app.warning=""
         when(k) {
+            "library"->{app.workshop.browsing=true;app.workshop.message="";groups.note=""}
             "appearance"->menu=true
             "dismiss"->menu=false
             "theme/System","theme/Light","theme/Dark"->{
