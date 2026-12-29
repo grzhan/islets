@@ -147,6 +147,7 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
     var speed by mutableIntStateOf(1)
     val weather:Int get() {
         val manual=d.n("weather")
+        if(manual==5)return 3
         if(manual in 1..4)return manual
         return when(app.daily.weather?.code){
             0,1->1
@@ -155,7 +156,8 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
             else->2
         }
     }
-    val thunder get()=d.n("weather")==0 && (app.daily.weather?.code?:0)>=95
+    val thunder get()=d.n("weather")==5 || d.n("weather")==0 && (app.daily.weather?.code?:0)>=95
+    val weatherNight get()=if(d.n("weather")==0)app.daily.weather?.day==false else d.b("night")
     fun nextVariant(){
         playing=true
         eventTime=-60f
@@ -172,7 +174,7 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
         when(id) {
             111->{d.set("heat" to ((d.n("heat",1)+1)%3));sound?.soundChanged()}
             114->d.set("angle" to (d.n("angle")+45)%360)
-            115->d.cycle("weather",5)
+            115->d.cycle("weather",weatherModes.size)
             116->d.cycle("planet",9)
             117->if(d.b("asleep"))d.set("asleep" to false)
             118->d.toggle("night")
@@ -295,14 +297,14 @@ internal fun MiniatureWindow(app:IsletsApp,id:Int,modifier:Modifier){
 }
 
 private val worlds=listOf("太阳系","水星","金星","地球","火星","木星","土星","天王星","海王星")
-private val weatherModes=listOf("自动","晴天","多云","下雨","下雪")
+private val weatherModes=listOf("自动","晴天","多云","下雨","下雪","雷雨")
 private fun MiniatureSession.title():String=when(id){
     113->listOf("夏绿","秋枫","春樱")[variant]
     115->{
         val day=app.daily
         val w=day.weather
-        val mode=d.n("weather").coerceIn(0,4)
-        if(mode!=0) "预览 · "+weatherModes[mode]
+        val mode=d.n("weather").coerceIn(weatherModes.indices)
+        if(mode!=0) "天气预览"
         else if(w==null)"等待天气"
         else day.city.name.take(6)+" · "+w.temp+"°"+if(w.stale(System.currentTimeMillis()/1000L))" 缓存" else ""
     }
@@ -341,9 +343,11 @@ private fun ToyControls(toy:MiniatureSession,close:()->Unit){
                         Control(if(d.b("moon",true))"隐月" else "月球"){d.set("moon" to !d.b("moon",true));toy.draw(toy.clock)}
                     }
                     115->{
-                        Control(weatherModes[d.n("weather").coerceIn(0,4)]+" ›"){toy.mainAction()}
-                        if(d.n("weather")!=0)Control("跟随"){d.set("weather" to 0);toy.playing=true}
-                        else Control("刷新"){toy.app.daily.refresh(force=true);toy.playing=true}
+                        Control(weatherModes[d.n("weather").coerceIn(weatherModes.indices)]+" ›"){toy.mainAction()}
+                        if(d.n("weather")!=0){
+                            Control(if(toy.weatherNight)"白天" else "夜晚"){d.toggle("night");toy.draw(toy.clock)}
+                            Control("跟随"){d.set("weather" to 0);toy.playing=true}
+                        }else Control("刷新"){toy.app.daily.refresh(force=true);toy.playing=true}
                     }
                     116->{
                         Control("下一颗"){toy.mainAction()}

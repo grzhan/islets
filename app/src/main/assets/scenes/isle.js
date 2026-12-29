@@ -55,32 +55,6 @@ scenes[118]=function(k){
    return hue
  }
  Object.assign(land.userData,{night:'Moonlit',relight:twilight});
- // Cache only the alternate color stream in the browser preview. Native
- // glTF has two atlases and a matching Moonlit node prepared by the baker.
- let previous=false,pairs;
- function changeLight(night){
-   if(night===previous)return;
-   if(!pairs){
-     root.updateMatrixWorld(true);
-     const p=vec(),n=vec(),c=color(0xffffff);
-     pairs=[];
-     for(const part of [land,mill,treetop])part.traverse(m=>{
-       if(!m.isMesh)return;
-       const g=m.geometry,src=g.attributes;
-       const day=src.color,dusk=day.clone();
-       const normal=new T.Matrix3().getNormalMatrix(m.matrixWorld);
-       for(let i=0;i<day.count;i++){
-         p.fromBufferAttribute(src.position,i).applyMatrix4(m.matrixWorld);
-         n.fromBufferAttribute(src.normal,i).applyNormalMatrix(normal);
-         const col=twilight(p,n,c.fromBufferAttribute(day,i),m.material.userData.finish);
-         dusk.setXYZ(i,col.r,col.g,col.b)
-       }
-       pairs.push({g,day,dusk})
-     })
-   }
-   for(const {g,day,dusk} of pairs)g.setAttribute('color',night?dusk:day);
-   previous=night
- }
  // Wind-eroded basalt. Successive strata do not share the same outline.
  function radius(a){return 1.522+.062*sin(4*a+.611)+.039*sin(9*a+1.317)+.018*cos(13*a)}
  const rz=.83;
@@ -783,6 +757,7 @@ scenes[118]=function(k){
    }
  }
 
+ const changeLight=k.previewLight([land,mill,treetop]);
  return {
    fps:24,tap(){s.night=!s.night},
    draw(t){

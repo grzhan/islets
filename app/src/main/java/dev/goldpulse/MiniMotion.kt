@@ -229,26 +229,43 @@ internal class MiniMotion(private val root:Entity) {
     }
     private fun bottle(toy:MiniatureSession,t:Float) {
         val mode=toy.weather
-        val night=toy.d.n("weather")==0 && toy.app.daily.weather?.day==false
+        val night=toy.weatherNight
         val rain=mode==3
         val snow=mode==4
+        show("Headland",!night);show("MoonBay",night)
         show("Sun",mode in 1..2 && !night)
         show("Night",night && mode in 1..2)
-        show("Cloud",mode!=1)
-        show("Drops",rain);show("Flurry",snow);show("Snowcap",snow)
+        show("Cloud",mode!=1);show("FairCloud",!rain);show("RainCloud",rain)
+        show("Drops",rain);show("Flurry",snow)
+        show("Snowcap",snow&&!night);show("MoonIce",snow&&night)
         show("Bolt",rain && toy.thunder && t%6.4f in .125f.. .324f)
         rotate("Sun",z=t*15f%360f)
-        at("Cloud",sin(t*.88f)*.136f,2.16f+.061f*sin(t*1.93f),.036f)
-        if(rain||snow)for(i in 0 until 20){
+        rotate("Beacon",y=t*67.609f%360f)
+        at("Boat",.472f,.615f+.012f*sin(t*2.68f),.51f)
+        rotate("Boat",x=4.297f*sin(t*2.19f),y=-65.775f+10.772f*sin(t*.91f),z=4.87f*cos(2.38f*t))
+        size("Wake",.907f+.161f*cos(2.16f*t))
+        val high=rain || snow
+        at("Cloud",(if(high)0f else .273f)+.108f*sin(.88f*t),(if(high)2.301f else 2.22f)+.038f*sin(t*1.93f),.119f)
+        size("Cloud",if(high)1.141f else .854f)
+        if(high)for(i in 0 until 20){
             val a=i*2.396f
-            val u=(t*(if(snow).312f else 1.422f)+i*.519f)%1f
-            val drift=if(snow).127f*sin(4*u+i+t) else -.124f*u
+            val u=(t*(if(snow).287f else 1.038f)+i*.4937f)%1f
+            val drift=if(snow).107f*sin(4*u+i+t) else -.129f*u
             val name=if(snow)"Snow$i" else "Rain$i"
-            at(name,(.364f+(i%3)*.156f)*sin(a)+drift,2.096f-1.57f*u,.65f*cos(a))
-            if(snow)rotate(name,z=t*63f+i*37f)
+            val end=.664f+.043f*cos(a+.321f)
+            at(name,(.361f+(i%3)*.146f)*sin(a)+drift,2.113f-(2.113f-end)*u,.613f*cos(a)+.141f)
+            size(name,.36f+(if(snow).933f else .732f)*sin(PI.toFloat()*u).coerceAtLeast(0f).pow(.481f))
+            if(snow)rotate(name,x=17.762f*cos(i+t),y=34.95f*sin(a+t),z=(t*62.453f+i*37.071f)%360f)
         }
-        rotate("WeatherVane",y=sin(.79f*t)*53f)
+        if(rain)for(i in 0 until 6){
+            val u=(t*1.336f+i*.612f)%1f
+            val r=.124f+.961f*u
+            at("Splash$i",-.294f+i*.207f,.612f,.781f-.116f*sin(i*1.723f)-.021f*i)
+            size("Splash$i",r,.027f+sin(PI.toFloat()*u).coerceAtLeast(0f).pow(.67f),r)
+        }
+        rotate("WeatherVane",y=sin(.79f*t)*52.884f)
     }
+
     private fun system(toy:MiniatureSession,t:Float) {
         val chosen=toy.d.n("planet")
         val tilt=toy.d.b("tilt")

@@ -92,10 +92,19 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
                     check(!visible("LunarOrbit") && !visible("Clouds"))
                 }
                 115->{
-                    for(n in 1..4){
-                        toy.d.set("weather" to n);animate(.6f)
-                        check(visible("Drops")==(n==3)&&visible("Snowcap")==(n==4))
+                    for(n in 1..5)for(night in listOf(false,true)){
+                        toy.d.set("weather" to n,"night" to night)
+                        toy.draw(.21f)
+                        val rain=n==3||n==5
+                        check(visible("Drops")==rain && visible("RainCloud")==rain)
+                        check(visible("MoonBay")==night && visible("Headland")!=night)
+                        check(visible("Snowcap")==(!night && n==4)&&visible("MoonIce")== (night&&n==4))
+                        check(visible("Bolt")== (n==5))
+                        check(visible("Sun")== (!night&&n<3)&&visible("Night")== (night&&n<3))
+                        toy.draw(.63f)
+                        check(!visible("Bolt"))
                     }
+
                 }
                 116->for(n in 0..8){
                     toy.d.set("planet" to n);animate(.5f)

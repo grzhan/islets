@@ -217,6 +217,36 @@ function studio(T,id,volume,initial={}) {
     return m
   }
 
+  function previewLight(parts){
+    // Cache only the alternate color stream in the browser preview. Native
+    // glTF has two atlases and a matching alternate node prepared by the baker.
+    let previous=false,pairs;
+    function changeLight(night){
+      if(night===previous)return;
+      if(!pairs){
+        root.updateMatrixWorld(true);
+        const p=vec(),n=vec(),c=color(0xffffff);
+        pairs=[];
+        for(const part of parts)part.traverse(m=>{
+          if(!m.isMesh)return;
+          const g=m.geometry,src=g.attributes;
+          const day=src.color,dusk=day.clone();
+          const normal=new T.Matrix3().getNormalMatrix(m.matrixWorld);
+          for(let i=0;i<day.count;i++){
+            p.fromBufferAttribute(src.position,i).applyMatrix4(m.matrixWorld);
+            n.fromBufferAttribute(src.normal,i).applyNormalMatrix(normal);
+            const col=part.userData.relight(p,n,c.fromBufferAttribute(day,i),m.material.userData.finish);
+            dusk.setXYZ(i,col.r,col.g,col.b)
+          }
+          pairs.push({g,day,dusk})
+        })
+      }
+      for(const {g,day,dusk} of pairs)g.setAttribute('color',night?dusk:day);
+      previous=night
+    }
+    return changeLight
+  }
+
   function dir(col,intensity,x,y,z){
     const l=new T.DirectionalLight(col,intensity);l.position.set(x,y,z);scene.add(l);return l
   }
@@ -313,7 +343,7 @@ function studio(T,id,volume,initial={}) {
     }
     for(const child of node.children.slice())if(child.isGroup && !child.name && !child.children.length)node.remove(child)
   }
-  const kit={T,scene,root,camera,volume,state,view,id,rnd,PI,tau,sin,cos,abs,pow,sqrt,max,min,clamp,vec,color,rgb,group,material,mesh,oval,box,cyl,ring,stick,arc,patch,rock,turn,smoothJoin,sweep,cluster,aura,dir,lights,shader,plain,backdrop,shade,orbit};
+  const kit={T,scene,root,camera,volume,state,view,id,rnd,PI,tau,sin,cos,abs,pow,sqrt,max,min,clamp,vec,color,rgb,group,material,mesh,oval,box,cyl,ring,stick,arc,patch,rock,turn,smoothJoin,sweep,cluster,aura,previewLight,dir,lights,shader,plain,backdrop,shade,orbit};
   const controller=scenes[id](kit)||{};
   scene.updateMatrixWorld(true);
   batch(root);
