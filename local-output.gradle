@@ -1,0 +1,7 @@
+gradle.beforeProject { p ->
+    if (p.rootProject.name == 'Islets') {
+        p.layout.buildDirectory.set(new File("E:/PicoDev/build/Islets", p == p.rootProject ? "root" : p.name))
+    }
+}
+
+
