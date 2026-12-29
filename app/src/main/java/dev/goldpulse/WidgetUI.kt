@@ -34,7 +34,8 @@ internal val accentPairs=listOf(
     "AC411E" to "FFAC81","166F70" to "77DFDB","175CA7" to "8CC9FF",
     "5A4EA5" to "C5B5FF","27704A" to "8BDBAD","8A5B0B" to "FFD27E",
     "1E5FA0" to "8EC5FF","89478E" to "EDA8F2","A63B58" to "FFABC1",
-    "38647B" to "96D7F8","44559F" to "BCC9FF")
+    "38647B" to "96D7F8","44559F" to "BCC9FF",
+    "286951" to "8BE0CA")
 internal fun Palette.accent(category:Int):Int {
     val (day,night)=accentPairs[category]
     return tone(day,night)

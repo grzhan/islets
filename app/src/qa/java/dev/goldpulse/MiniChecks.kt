@@ -1,0 +1,138 @@
+package dev.goldpulse
+
+import android.app.*
+import android.os.Bundle
+import android.util.Log
+import com.pico.spatial.core.ecs.TransformComponent
+import com.pico.spatial.ui.platform.containers.openWindowContainer
+import kotlinx.coroutines.*
+import java.io.File
+
+internal fun miniPrepare(app:IsletsApp,start:Int,end:Int,grouped:Boolean){
+    check(app.packageName.endsWith(".qa") && start in 111..118 && end in start..118)
+    check(app.getSharedPreferences("groups",0).edit().clear().putBoolean("mode",grouped)
+        .putBoolean("initialized",true).putBoolean("showTop",false).commit())
+    check(app.getSharedPreferences("islands",0).edit().putStringSet("open",emptySet()).commit())
+    check(app.getSharedPreferences("workshop",0).edit().clear().commit())
+    check(app.getSharedPreferences("miniatures",0).edit().clear()
+        .putStringSet("open",(start..end).map{it.toString()}.toSet()).commit())
+}
+
+internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
+    check(app.packageName.endsWith(".qa") && start in 111..118 && end in start..118)
+    val ids=start..end
+    val report=File(folder,"mini$start.txt").apply {writeText("")}
+    fun log(msg:String){report.appendText(msg+"\n");Log.i("WidgetCheck",msg)}
+    val windows=mutableListOf<Activity>()
+    val callback=object:Application.ActivityLifecycleCallbacks {
+        override fun onActivityCreated(a:Activity,b:Bundle?){windows.add(a);log("create "+a.javaClass.simpleName)}
+        override fun onActivityStarted(a:Activity){}
+        override fun onActivityResumed(a:Activity){}
+        override fun onActivityStopped(a:Activity){}
+        override fun onActivityPaused(a:Activity){}
+        override fun onActivitySaveInstanceState(a:Activity,b:Bundle){}
+        override fun onActivityDestroyed(a:Activity){windows.remove(a)}
+    }
+    val toys=app.miniatures
+    app.registerActivityLifecycleCallbacks(callback)
+    try{
+        log("open=${toys.opened} grouped=${app.groups.enabled}")
+        check(toys.opened==ids.toSet())
+        val before=Rail.entries.map{app.groups.tiles(it)}
+        app.bringHub()
+        delay(1750)
+        if(toys.sessions.isEmpty() && !app.restored){
+            log("Hub in background, requesting QA containers directly")
+            for(n in ids){
+                app.openWindowContainer(MINI,spec(n).tag,Bundle().apply{ putInt("miniature",n) })
+                delay(420)
+            }
+        }
+        withTimeout(76000){
+            while(!ids.all{toys.sessions[it]?.let{t->t.ready||t.summary.isNotBlank()}==true})delay(133)
+        }
+        delay(1200)
+        for(i in ids){
+            val session=checkNotNull(toys.sessions[i])
+            log("$i ${session.summary} active=${toys.active(i)} frames=${session.frames}")
+            val rig=checkNotNull(session.rig)
+            val part=when(i){
+                111->"Flame0";112->"Swimmer0";113->"Crown0";114->"Globe"
+                115->"Bottle";116->"Orbit3";117->"Body";else->"Mill"
+            }
+            val node=rig.findEntity(part)
+            if(node==null)log("missing $part, got "+rig.getChildren().map{it.getName()})
+            val t=checkNotNull(node).components[TransformComponent::class.java]
+            log("joint $part pos=${t?.position} angle=${t?.eulerAngles} enabled=${node.selfEnabled}")
+            check(session.ready && session.attachment!=null)
+            if(!toys.active(i)){
+                val host=windows.filterIsInstance<MiniatureActivity>().firstOrNull{it.item==i}
+                log("background ${host?.lifecycle?.currentState}, testing motion directly")
+                for(n in 1..9){session.draw(n*.148f);delay(30)}
+            }
+            log("pose ${t?.position} angle=${t?.eulerAngles} scale=${t?.scaleVector}")
+            check(session.frames>1)
+        }
+        for(i in ids){
+            val toy=checkNotNull(toys.sessions[i])
+            fun part(name:String)=checkNotNull(toy.rig?.findEntity(name)){"$i $name"}
+            fun visible(name:String)=part(name).selfEnabled
+            fun animate(age:Float){toy.draw(toy.eventTime+age)}
+            val old=toy.clock
+            toy.mainAction(if(i==117)1 else 0)
+            animate(.54f)
+            when(i) {
+                111->check(toy.d.n("heat")==2)
+                112->{check(visible("Feed1"));animate(8f);check(!visible("Feed1"))}
+                113->{check(visible("Rain"));animate(5f);check(!visible("Rain"))}
+                114->{
+                    check(visible("LunarOrbit")&&visible("Clouds"))
+                    toy.d.set("clouds" to false,"moon" to false)
+                    animate(4f)
+                    check(!visible("LunarOrbit") && !visible("Clouds"))
+                }
+                115->{
+                    for(n in 1..4){
+                        toy.d.set("weather" to n);animate(.6f)
+                        check(visible("Drops")==(n==3)&&visible("Snowcap")==(n==4))
+                    }
+                }
+                116->for(n in 0..8){
+                    toy.d.set("planet" to n);animate(.5f)
+                    check((0..7).count{visible("Mark$it")}==if(n==0)0 else 1)
+                }
+                117->{check(visible("Snack"));animate(1.4f);check(!visible("Snack"))}
+                118->check(visible("Lanterns")&&!visible("SunFlag"))
+            }
+            toy.clock=old+4f
+            if(i==117 || i==113) {
+                val count=if(i==117)5 else 3
+                val first=toy.variant
+                repeat(count){
+                    val oldRig=toy.rig
+                    val next=(toy.variant+1)%count
+                    toy.nextVariant()
+                    withTimeout(34000){while(!toy.ready || toy.rig===oldRig || toy.variantLoaded!=next)delay(86)}
+                    delay(120)
+                    check(toy.attachment!=null && toy.rig!=null)
+                    val name=if(i==117)"Body" else "Crown0"
+                    part(name)
+                    toy.draw(.76f);log("$i switched to $next")
+                }
+                check(toy.variant==first)
+            }
+            if(toys.active(i)){
+                toy.playing=false;delay(260)
+                val count=toy.frames;delay(178);check(toy.frames==count)
+                toy.playing=true;delay(450);if(toys.active(i))check(toy.frames>count)
+            }
+            log("$i actions OK")
+        }
+        check(before==Rail.entries.map{app.groups.tiles(it)})
+        log("PASS")
+    }finally{
+        app.unregisterActivityLifecycleCallbacks(callback)
+        windows.toList().asReversed().forEach {if(it.packageName==app.packageName)it.finish()}
+        delay(580)
+    }
+}

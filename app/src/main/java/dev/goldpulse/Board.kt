@@ -21,7 +21,7 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.*
 
 // Keep the widget's original coordinate space for RemoteViews and Compose hit targets.
-private fun Modifier.inTile(t:Tile,c:Card)=layout { measurable,_ ->
+internal fun Modifier.inTile(t:Tile,c:Card)=layout { measurable,_ ->
     val fullW=c.w.dp.roundToPx()
     val fullH=c.h.dp.roundToPx()
     val view=measurable.measure(Constraints.fixed(fullW,fullH))

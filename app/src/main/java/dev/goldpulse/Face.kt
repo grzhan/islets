@@ -25,6 +25,7 @@ internal class Face(val pad:Pad,val now:Long,palette:Palette,record:Boolean=true
     val today:LocalDate=localDate(now)
     val day=today.toString()
     val actions=linkedMapOf<String,()->Unit>()
+    var scene:SceneCard?=null
     val contentBottom=290
     fun action(title:String,x:Int,y:Int,w:Int,h:Int,block:()->Unit) {
         val k="tap"+actions.size
@@ -158,7 +159,10 @@ internal class Face(val pad:Pad,val now:Long,palette:Palette,record:Boolean=true
             in 71..80->ambience()
             in 81..90->company()
             in 91..100->games()
+            109->moneyTree()
+            110->fishTank()
         }
+        finalize3D()
         overlay()
         frame()
         picture?.endRecording()
@@ -227,6 +231,7 @@ internal fun WidgetWindow(app:IsletsApp,item:WidgetSpec,modifier:Modifier,single
             tick=System.currentTimeMillis()
             pad.wake.trySend(Unit)
         }
+        art.scene?.let { ScenePanel(pad,it,active) }
         if(pad.question==null && pad.pick==null) {
             InteractiveLayer(pad,art)
         }

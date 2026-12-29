@@ -107,7 +107,6 @@ private fun Face.oracle() {
 }
 private val looks=listOf("本色","海风围巾","小花冠","星星发卡","岛主帽")
 private val rewards=listOf(0,1,3,6,10)
-private val petColors=listOf("81DCCB","FFBB8D","9CBAFD","DBAFFB")
 internal data class Creature(val food:Int,val play:Int,val sleep:Int)
 internal fun petNeeds(r:Record,ms:Long):Creature {
     val hours=(ms-r.l("at",ms)).coerceAtLeast(0)/3600000.0
@@ -116,83 +115,88 @@ internal fun petNeeds(r:Record,ms:Long):Creature {
         (r.n("play",72)-(hours*2).toInt()).coerceIn(0,100),
         (r.n("sleep",80)+(hours*if(rest)16 else -3).toInt()).coerceIn(0,100))
 }
-private fun Face.spirit(x:Float,y:Float,body:Int,rest:Boolean,hat:Int,t:Double,happy:Boolean) {
-    val bounce=(if(rest)2 else 5)*sin(t*2.4)
-    val stroke=col("23374B")
-    val cream=col("FFF7D9")
-    g.save();g.translate(x,y)
-    val p=Paint(Paint.ANTI_ALIAS_FLAG)
-    fun oval(cx:Float,cy:Float,w:Float,h:Float,c:Int){
-        p.color=c;g.drawOval(cx-w,cy-h,cx+w,cy+h,p)
-    }
-    oval(0f,68f,73f,12f,col("2D163047"))
-    g.translate(0f,bounce.toFloat())
-    if(happy)g.translate(0f,-abs(11*sin(t*8)).toFloat())
-    if(rest)g.scale(1.04f,.89f)
-    // A pebble-shaped little island with tidal fins, two sprouting leaves and a foam belly.
-    for(i in listOf(-1,1)){
-        g.save();g.scale(i.toFloat(),1f);g.rotate(if(happy)-34f else -6f,55f,14f)
-        oval(64f,18f,24f,13f,body)
-        g.restore()
-        oval(32f*i,57f,17f,11f,col("416A7E"))
-    }
-    oval(0f,9f,69f,58f,body);oval(0f,20f,55f,42f,cream)
-    oval(-27f,-30f,16f,6f,col("70FFFFFF"))
-    g.save();g.rotate((sin(t*2)*6).toFloat(),0f,-43f)
-    line(0f,-41f,0f,-61f,col("2B9C77"),5f)
-    for(i in listOf(-1,1)){
-        g.save();g.rotate(i*33f,0f,-62f);oval(i*13f,-62f,16f,8f,col(if(i==1)"47AC65" else "76C65C"));g.restore()
-    }
-    g.restore()
-    for(i in listOf(-1,1)){
-        if(rest || t%4.23<.16)arc(i*23f,0f,8f,15f,150f,stroke,3f)
-        else {
-            oval(i*23f,4f,5.5f,8f,stroke)
-            dot(i*23f-1,1f,2.1f,Color.WHITE)
-        }
-        oval(i*35f,18f,9f,5f,col("FFAB9B"))
-    }
-    if(happy)oval(0f,19f,7f,7f,col("D67762"))else arc(0f,13f,7f,16f,148f,stroke,2.8f)
-    when(hat){
-        1->{arc(0f,-9f,59f,34f,112f,col("EB7256"),11f);line(37f,39f,58f,60f,col("CF4E49"),12f)}
-        2->for(k in -2..2){
-            val x1=20f*k;val y1=-35f+3*k*k
-            for(i in 0..5)dot(x1+cos(i*PI/3).toFloat()*7,y1+sin(i*PI/3).toFloat()*7,4.6f,col("FFF7ED"))
-            dot(x1,y1,5f,col("F4BD3D"))
-        }
-        3->{star(45f,-30f,20f,true);dot(45f,-30f,6f,col("FFCC42"))}
-        4->{tint(-39f,-69f,78f,33f,11f,col("405287"),col("23344C"));line(-44f,-37f,44f,-37f,col("313864"),10f);line(-35f,-47f,35f,-47f,col("E9BA61"),6f)}
-    }
-    if(rest)text("z Z",59f,-41f,20f,accent,660)
-    g.restore()
+internal val pets=listOf("潮芽","云团兔","柑橘猫","星点鸮","糯糯龙")
+internal val coat=listOf(0,3,1,2,0)
+private val greetings=listOf("在等海风","在听云说话","想晒太阳","在数星星","想去探险")
+private val petAbout=listOf(
+    "头顶小芽会随风晃动。它最喜欢海边和刚摘下的莓果。",
+    "一双长耳朵能听见云朵飘过，睡觉时喜欢轻轻歪头。",
+    "带着一条奶油尾巴，总把午后的阳光留给自己。",
+    "夜里才有精神的小小观察员，最喜欢收集闪亮的东西。",
+    "扇着一对薄荷色小翅膀，每天都想试试能飞多高。"
+)
+
+// w82 remains the active pet. Existing installations already have this slot.
+// Focus rewards are shared. Care clocks, adopted names and outfits are not.
+internal fun Record.switchPet(next:Int) {
+    val old=n("species").coerceIn(pets.indices)
+    if(old==next || next !in pets.indices)return
+    val previous=obj("name" to s("name"),"skin" to n("skin",coat[old]),"hat" to n("hat"),
+        "asleep" to b("asleep"),"at" to l("at"),"birth" to l("birth"),"food" to n("food",75),
+        "play" to n("play",72),"sleep" to n("sleep",80))
+    val target=sub("pet$next")
+    val fields=previous.keys().asSequence().map { key->key to target?.opt(key) }.toList().toTypedArray()
+    set("pet$old" to previous,"pet$next" to null,"species" to next,*fields)
 }
+
+private fun Face.selectPet(current:Int) {
+    btn("返回",270,12,81,42,0,16){v.set("selectPet" to false)}
+    for((i,kind) in pets.withIndex()){
+        val x=20+i%3*149
+        val y=63+i/3*142
+        val name=if(i==current)d.s("name") else d.sub("pet$i")?.optString("name").orEmpty()
+        box(x,y,141,133,if(i==current)fade(accent,46) else soft,19)
+        sceneImage(pad.app,82,i,x+5,y+5,131,94,15)
+        middle(name.ifBlank{kind},y+122,16,if(i==current)accent else ink,124,x+70,650)
+        if(i==current){
+            dot(x+121f,y+19f,9f,accent)
+            dot(x+121f,y+19f,4f,colors.onAccent)
+        }
+        action(kind,x,y,141,133){
+            d.switchPet(i)
+            v.set("selectPet" to false,"happy" to null,"meal" to null)
+        }
+    }
+    box(318,205,141,133,soft,19)
+    middle("伙伴小屋",244,18,ink,120,388)
+    middle("每只都可以领养",278,15,muted,129,388)
+    middle("分别保存进度",305,15,muted,129,388)
+}
+
 private fun Face.pet() {
+    val species=d.n("species").coerceIn(pets.indices)
+    if(v.b("selectPet")){selectPet(species);return}
     val name=d.s("name")
     val needs=petNeeds(d,now)
     val rest=d.b("asleep")
     val age=ChronoUnit.DAYS.between(localDate(d.l("birth",now)),today).coerceAtLeast(0)
     val focused=pad.store.record(1).count("log")
     val unlocked=max(d.n("earned"),focused)
-    val happy=now-v.l("happy")<2700
-    val body=col(petColors[d.n("skin")])
-    box(20,62,213,216,fade(body,68),33)
-    glow(126f,168f,112f,fade(body,100))
-    spirit(126f,163f,body,rest,d.n("hat"),now%600000/1000.0,happy)
-    middle(if(name.isEmpty())"潮芽" else "$name · 第 ${age+1} 天",264,16,ink,191,126)
+    val happy=now-v.l("happy") in 0..2700
+    val skin=d.n("skin",coat[species]).coerceIn(0,3)
+    val hat=d.n("hat").coerceIn(0,4)
+    btn("换伙伴",171,12,93,42,0,16){v.set("selectPet" to true,"enlarged" to false)}
+    val state=obj("species" to species,"skin" to skin,"hat" to hat,"asleep" to rest,
+        "event" to v.l("happy"),"eventKind" to if(v.b("meal"))1 else 2)
+    view3D("互动",state,species,"$species-$skin-$hat",20,62,213,184){_,_->
+        if(rest)pad.toast("它正在休息")else v.set("happy" to System.currentTimeMillis(),"meal" to false)
+    }
+    middle(if(name.isEmpty())pets[species] else "$name · 第 ${age+1} 天",273,16,ink,201,126)
     fun color(){pad.choose("外观",listOf("海盐青","柑橘橙","天空蓝","丁香紫")){d.set("skin" to it)}}
     if(name.isEmpty()){
-        label("一只潮芽",254,112,194,24,ink,670)
-        lines("住在海边的小岛上。喂食、陪玩，让它安心睡一觉。",152,187,17,4,255)
+        label(pets[species],254,102,194,25,ink,670)
+        lines(petAbout[species],140,193,17,4,255)
+        label("轻点互动 · 拖动转身",255,260,196,15,muted)
         buttons("换个颜色" to {color()},"领养" to {
-            pad.input("给它一个名字","团团",10){t->
+            pad.input("给它一个名字",listOf("团团","绵绵","橘子","点点","小糯")[species],10){t->
                 val ms=System.currentTimeMillis()
-                d.set("name" to t,"at" to ms,"birth" to ms,"earned" to focused)
-                v.set("happy" to ms)
+                d.set("name" to t,"at" to ms,"birth" to ms,"earned" to unlocked)
+                v.set("happy" to ms,"meal" to false)
             }
         })
         return
     }
-    label(when{rest->"嘘，睡着了";happy->"好开心！";needs.food<30->"有点饿";needs.sleep<30->"打了个哈欠";needs.play<30->"来陪我玩";else->"在等海风"},255,91,197,19,ink,630)
+    label(when{rest->"嘘，睡着了";happy->"好开心！";needs.food<30->"有点饿";needs.sleep<30->"打了个哈欠";needs.play<30->"来陪我玩";else->greetings[species]},255,91,197,19,ink,630)
     listOf("饱腹" to needs.food,"快乐" to needs.play,"精力" to needs.sleep).forEachIndexed{i,(title,n)->
         val y=122+i*44
         label(title,256,y,71,16,muted)
@@ -204,12 +208,11 @@ private fun Face.pet() {
         val ms=System.currentTimeMillis()
         d.set("food" to (needs.food+meal).coerceIn(0,100),"play" to (needs.play+game).coerceIn(0,100),
             "sleep" to (needs.sleep-if(game>0)8 else 0).coerceIn(0,100),"at" to ms,"asleep" to sleeping,"earned" to unlocked)
-        if(!sleeping)v.set("happy" to ms)
+        if(!sleeping)v.set("happy" to ms,"meal" to (meal>0))
     }
-    action("互动",20,62,211,216){if(rest)pad.toast("它正在休息")else v.set("happy" to System.currentTimeMillis())}
     buttons("喂食" to {if(rest)pad.toast("先叫醒它")else act(meal=24)},"陪玩" to {if(rest || needs.sleep<8)pad.toast("让它先休息一会儿")else act(-4,22)},
         (if(rest)"叫醒" else "哄睡") to {act(sleeping=!rest)},"装扮" to {
-            pad.choose("潮芽的衣橱",looks.mapIndexed{i,t->if(rewards[i]<=unlocked)t else "$t · ${rewards[i]} 个番茄"}+listOf("换颜色","改名")){
+            pad.choose("${name}的衣橱",looks.mapIndexed{i,t->if(rewards[i]<=unlocked)t else "$t · ${rewards[i]} 个番茄"}+listOf("换颜色","改名")){
                 when{
                     it==looks.size->color()
                     it>looks.size->pad.input("改名",name,10){s->d.set("name" to s)}
@@ -218,6 +221,45 @@ private fun Face.pet() {
                 }
             }
         })
+}
+
+internal fun Record.moisture(now:Long):Int {
+    if(l("watered")==0L)return 62
+    return (n("water",62)-((now-l("watered")).coerceAtLeast(0)/3600000.0*1.4).toInt()).coerceIn(0,100)
+}
+
+internal fun Record.waterTree(now:Long) {
+    val day=localDate(now).toString()
+    val next=(moisture(now)+28).coerceAtMost(100)
+    val history=strings("days")
+    val fresh=day !in history
+    set("watered" to now,"water" to next,"days" to (history+day).distinct().takeLast(40),
+        "growth" to (n("growth")+if(fresh)1 else 0).coerceAtMost(6),
+        "total" to (n("total")+1),"care" to (n("care")+if(fresh)1 else 0))
+}
+
+internal fun Face.moneyTree() {
+    val pot=d.n("pot").coerceIn(0,3)
+    val growth=d.n("growth")
+    val moisture=d.moisture(now)
+    fun water(){
+        val ms=System.currentTimeMillis()
+        d.waterTree(ms)
+        v.set("spray" to ms)
+    }
+    view3D("浇水",obj("water" to moisture,"growth" to growth,"pot" to pot,"event" to v.l("spray")),
+        pot,"pot$pot",20,62,232,218){_,_->water()}
+    label(when{moisture<28->"有点渴了";growth==6->"枝繁叶茂";day in d.strings("days")->"喝饱了水";else->"小树向阳"},272,98,181,23,ink,670)
+    label("土壤湿度  $moisture%",272,137,181,17,muted)
+    progressBar(272,148,173,moisture/100.0,colors.tone("097F76","73E3BC"),8)
+    label("新芽  $growth / 6",272,191,181,17,ink)
+    for(i in 0..5)box(272+i*30,204,23,8,if(i<growth)accent else soft,4)
+    label(if(growth==6)"累计照料 ${d.n("care")} 天" else "每天首次浇水长新芽",272,254,185,15,muted)
+    buttons("换花盆" to {pad.choose("釉色",listOf("翡翠青","暖瓷白","朱砂红","霁蓝")){d.set("pot" to it)}},
+        "照料记录" to {
+            val stamp=if(d.l("watered")==0L)"还没有浇过水" else "上次浇水  ${localDate(d.l("watered"))}  ${hhmm(d.l("watered"))}"
+            pad.toast("$stamp  ·  共 ${d.n("total")} 次")
+        },"浇水" to {water()})
 }
 
 private val flora=listOf("FFE17B","FF9E99","CFB0FF","8AD7FC","EAF5E5","FFA56F","B7EDA2")

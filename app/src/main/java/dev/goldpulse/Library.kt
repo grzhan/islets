@@ -33,14 +33,16 @@ private fun Art.libraryTile(shop:Workshop,w:WidgetSpec,x:Int,y:Int,showPreview:B
     tint(0f,0f,278f,145f,23f,colors.tone("F4F5F6","3A3C42"),colors.tone("E8EAED","292C31"))
     rect(1f,1f,276f,143f,22f,if(inUse)fade(accent,195) else colors.rim,if(inUse)1.8f else 1f)
     if(showPreview) {
-        if(w.legacy!=null){
+        if(w.volume){
+            sceneImage(shop.app,w.id,0,10,15,150,115,15)
+        }else if(w.legacy!=null){
             val i=w.id-101
             val left=thumbX(i);val top=thumbY(i)
             clip(10f,18f,150f,109f,12f)
             g.drawBitmap(legacy(),Rect(left*2,top*2,(left+THUMB_W)*2,(top+THUMB_H)*2),RectF(10f,18f,160f,127f),Paint(Paint.FILTER_BITMAP_FLAG))
             g.restore()
         }else demo(shop,w,10,16,150)
-        fitText(w.requirement,171f,37f,60f,14f,accent,610)
+        fitText(if(w.volume)"立体窗口" else if(w.id in sceneIds)"3D" else w.requirement,171f,37f,60f,14f,accent,610)
         val name=wrapLines(w.title,100,17)
         name.take(2).forEachIndexed { i,s->fitText(s,170f,if(name.size==1)76f else 64f+i*21,102f,17.5f,colors.primaryText,660) }
     }else {
@@ -55,6 +57,7 @@ private fun Art.libraryTile(shop:Workshop,w:WidgetSpec,x:Int,y:Int,showPreview:B
     val saved=w.key in shop.favorites
     star(249f,32f,11.5f,saved)
     val title=when{
+        w.volume->if(inUse)"收起" else "＋ 摆放"
         !shop.app.groups.enabled->if(inUse)"已打开" else "＋ 打开"
         owner!=null->owner.title
         else->"＋ 分组"
@@ -84,7 +87,9 @@ internal fun libraryArt(shop:Workshop,theme:Palette=shop.app.colors):Art=Art(900
         libraryButton("hide","收起",755,18,122,false,48)
         tint(20f,86f,536f,448f,27f,colors.tone("ACFFFFFF","39000000"),colors.tone("66FFFFFF","17000000"))
         val old=w.legacy
-        if(old?.isTape==true) {
+        if(w.volume){
+            sceneImage(app,w.id,0,43,103,490,382,23)
+        }else if(old?.isTape==true) {
             val shelf=app.market(old)
             val image=tapePicker(theme,shelf,0,0,"",shelf.defaults)
             g.save();g.translate(39f,117f);g.scale(.78f,.78f)
@@ -106,6 +111,7 @@ internal fun libraryArt(shop:Workshop,theme:Palette=shop.app.colors):Art=Art(900
             demo(shop,w,48,111,WW)
         }
         val caption=when {
+            w.volume->"立体窗口   ·   可从不同方向观赏"
             old==null->"示例预览"
             old.isTape->"可选标的  ·  共 "+listings(old).size+" 个预置"
             old==Island.Clock->"九款表盘"
@@ -115,11 +121,15 @@ internal fun libraryArt(shop:Workshop,theme:Palette=shop.app.colors):Art=Art(900
         rect(588f,100f,67f,67f,22f,fade(accent,32))
         glyph(w.id,621.5f,133.5f,38f,accent)
         fitText(w.title,588f,213f,286f,27f,colors.primaryText,740)
-        text(w.requirement+"    /    "+mode,588f,248f,16f,accent,610)
+        text(w.requirement+"    /    "+if(w.volume)"立体窗口" else mode,588f,248f,16f,accent,610)
         wrapLines(w.description,279,19).take(4).forEachIndexed { i,s->
             fitText(s,588f,292f+i*28,282f,19f,colors.secondaryText)
         }
-        if(gr.enabled) {
+        if(w.volume){
+            val placed=shop.inUse(w)
+            text("独立摆放，不占分组位置",588f,429f,16f,colors.secondaryText,540)
+            libraryButton("use/$detail",if(placed)"收起摆件" else "＋  摆放到空间",582,450,293,!placed,57,19)
+        }else if(gr.enabled) {
             val owner=gr.owner(w.key)
             text(if(owner==null)"添加到分组" else "已在"+owner.title+"，再点一次移出",588f,431f,16f,colors.primaryText,530)
             for(r in Rail.entries)libraryButton("assign/${r.ordinal}",r.title,584+r.ordinal*100,452,93,owner==r,55)
@@ -147,14 +157,14 @@ internal fun libraryArt(shop:Workshop,theme:Palette=shop.app.colors):Art=Art(900
         val tabs=listOf(-1,-4)+shelves.indices.toList()
         tabs.forEachIndexed { i,n->
             val first=i<7
-            val step=if(first)124 else 145
+            val step=124
             val x=20+(if(first)i else i-7)*step
             val s=when(n){-1->"精选";-4->"全部";else->shelves[n]}
             libraryButton("filter/$n",s,x,if(first)80 else 129,step-8,shop.shelf==n && query.isBlank(),42,16)
         }
         val pages=max(1,(list.size+5)/6)
         val page=shop.page.coerceIn(0,pages-1)
-        val preview=shop.memory.b("showPreview",shop.shelf==-1 && query.isBlank())
+        val preview=shop.memory.b("showPreview",(shop.shelf==-1 || shop.shelf==11) && query.isBlank())
         val old by lazy { hubArt(app,System.currentTimeMillis(),true,theme).bmp }
         for((i,w) in list.drop(page*6).take(6).withIndex())libraryTile(shop,w,20+i%3*291,183+i/3*155,preview){old}
         if(list.isEmpty()){
@@ -192,11 +202,11 @@ internal fun Library(app:IsletsApp,modifier:Modifier,restoring:Boolean) {
                 "back"->if(shop.detail==0)shop.browsing=false else shop.detail=0
                 "hide"->host?.finish()
                 "search"->shop.search=true
-                "preview"->shop.memory.set("showPreview" to !shop.memory.b("showPreview",shop.shelf==-1 && shop.query.isBlank()))
+                "preview"->shop.memory.set("showPreview" to !shop.memory.b("showPreview",(shop.shelf==-1 || shop.shelf==11) && shop.query.isBlank()))
                 "reset"->shop.filter(-4)
                 "view"->shop.detail=n
                 "fav"->shop.favorite(spec(n))
-                "use"->if(gs.enabled)shop.detail=n else shop.toggle(nav,spec(n))
+                "use"->if(gs.enabled && !spec(n).volume)shop.detail=n else shop.toggle(nav,spec(n))
                 "assign"->gs.assign(nav,spec(shop.detail).key,Rail.entries[n])
                 "filter"->shop.filter(n)
                 "next","prev"->{

@@ -26,7 +26,7 @@ internal data class Card(val key:String,val title:String,val w:Int,val h:Int,val
 }
 internal fun IsletsApp.cards() = Island.entries.map { Card(it.name,it.title,it.w,it.h) } +
     external.sources.filter { it.key in external.linked }.map { Card(it.key,it.name,it.width+28,it.height+81,it) } +
-    widgets.take(100).map { Card(it.key,it.title,WW,WH) }
+    widgets.filter { it.panel }.map { Card(it.key,it.title,WW,WH) }
 
 internal data class Tile(val key:String,val x:Float,val y:Float,val width:Float) {
     fun height(c:Card)=width*c.ratio

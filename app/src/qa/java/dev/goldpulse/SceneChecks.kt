@@ -1,0 +1,249 @@
+package dev.goldpulse
+
+import android.app.Presentation
+import android.graphics.*
+import android.hardware.display.DisplayManager
+import android.media.ImageReader
+import android.os.*
+import android.view.*
+import android.webkit.WebView
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.*
+import androidx.savedstate.*
+import kotlinx.coroutines.*
+import org.json.JSONObject
+import java.io.File
+
+private class SceneLifecycle:LifecycleOwner,SavedStateRegistryOwner {
+    private val state=SavedStateRegistryController.create(this)
+    override val savedStateRegistry get()=state.savedStateRegistry
+    override val lifecycle=LifecycleRegistry(this)
+    init {state.performAttach();state.performRestore(null)}
+}
+
+private fun View.pages():List<WebView> = when(this) {
+    is WebView->listOf(this)
+    is ViewGroup->(0 until childCount).flatMap{getChildAt(it).pages()}
+    else->emptyList()
+}
+private suspend fun WebView.inspect(script:String="JSON.stringify(window.renderState||{})"):JSONObject {
+    val result=CompletableDeferred<String>()
+    evaluateJavascript(script){result.complete(it)}
+    val encoded=withTimeout(3500){result.await()}
+    return if(encoded.startsWith('"'))JSONObject(org.json.JSONArray("[$encoded]").getString(0)) else JSONObject()
+}
+
+// A private, own-content-only display. The reader sees just the QA widgets,
+// including Chromium compositor layers missed by a software bitmap of a View.
+internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Palette) {
+    check(app.packageName.endsWith(".qa"))
+    val many=test==2 || test==3
+    val width=if(many)1424 else 1040
+    val height=if(many)1088 else 800
+    val report=File(folder,"scenes$test.txt").apply {writeText("")}
+    fun log(s:String){report.appendText(s+"\n");android.util.Log.i("WidgetCheck",s.take(235))}
+    val reader=ImageReader.newInstance(width,height,PixelFormat.RGBA_8888,3)
+    val display=checkNotNull(app.getSystemService(DisplayManager::class.java)
+        .createVirtualDisplay("Islets scenes QA",width,height,320,reader.surface,
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION or DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY))
+    val dialog=Presentation(app,display.display,android.R.style.Theme_Material_NoActionBar_Fullscreen)
+    val win=checkNotNull(dialog.window)
+    val life=SceneLifecycle()
+    val content=ComposeView(dialog.context)
+    val store=Workshop(app,true)
+    val all=sceneIds.associateWith{Pad(store,spec(it),dialog.context)}
+    var show by mutableStateOf(listOf<Int>())
+    var tileWidth by mutableIntStateOf(if(many)328 else 480)
+    var active by mutableStateOf(true)
+    var revision by mutableIntStateOf(0)
+    var last:Bitmap?=null
+    var capture=false
+    suspend fun snap(name:String){
+        capture=true
+        revision++
+        delay(220)
+        capture=false
+        val b=checkNotNull(last)
+        val r=Bitmap.createBitmap(b,0,0,width,height)
+        withContext(Dispatchers.IO){
+            File(folder,"$name.png").outputStream().use {r.compress(Bitmap.CompressFormat.PNG,100,it)}
+        }
+        if(r!==b)r.recycle()
+    }
+    fun face(i:Int)=Face(all.getValue(i),System.currentTimeMillis(),palette).render()
+    fun tap(id:Int,title:String){
+        val a=face(id)
+        val h=a.targets.firstOrNull{it.label==title}?:error("$id $title ${a.targets.map{it.label}}")
+        a.tap(h.key);revision++
+    }
+    suspend fun touch(px:Float,py:Float,dx:Float=0f,dy:Float=0f) {
+        val at=SystemClock.uptimeMillis()
+        fun send(kind:Int,x:Float,y:Float){
+            val e=MotionEvent.obtain(at,SystemClock.uptimeMillis(),kind,40f+x*tileWidth/240f,40f+y*tileWidth/240f,0)
+            e.source=InputDevice.SOURCE_TOUCHSCREEN
+            try {win.decorView.dispatchTouchEvent(e)}finally{e.recycle()}
+        }
+        send(MotionEvent.ACTION_DOWN,px,py);delay(48)
+        if(dx!=0f || dy!=0f)for(i in 1..10){
+            send(MotionEvent.ACTION_MOVE,px+dx*i/10f,py+dy*i/10f);delay(22)
+        }
+        send(MotionEvent.ACTION_UP,px+dx,py+dy)
+        delay(232)
+    }
+    suspend fun ready() {
+        delay(310)
+        var states=listOf<JSONObject>()
+        for(i in 1..74){
+            val pages=content.pages()
+            if(pages.size==show.size){
+                states=pages.map{it.inspect()}
+                if(states.all{it.optBoolean("ok")&&it.getJSONArray("errors").length()==0}){
+                    check(pages.all{it.isHardwareAccelerated})
+                    log("$show "+states.joinToString {it.optString("backend")+"/"+it.optJSONArray("size")+
+                        " ready "+it.optInt("first")+"ms "+it.optString("fallback").take(116)})
+                    return
+                }
+            }
+            delay(150)
+        }
+        error("Loading $show got ${content.pages().size} $states")
+    }
+    suspend fun sample(seconds:Int){
+        val pages=content.pages()
+        val before=pages.map{it.inspect()}
+        delay(seconds*1000L)
+        val after=pages.map{it.inspect()}
+        for(i in after.indices){
+            val a=after[i];val b=before[i]
+            val frames=a.getInt("frames")-b.getInt("frames")
+            check(a.optBoolean("ok") && a.optInt("lost")==0 && a.getJSONArray("errors").length()==0)
+            log("${show[i]} frames/s "+frames.toFloat()/seconds+" draws "+a.optInt("calls")+" triangles "+a.optInt("triangles"))
+            if(show[i]>37)check(frames>=seconds*4)
+        }
+    }
+    try {
+        win.addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+        win.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.rgb(31,38,42)))
+        win.decorView.setViewTreeLifecycleOwner(life)
+        win.decorView.setViewTreeSavedStateRegistryOwner(life)
+        life.lifecycle.currentState=Lifecycle.State.RESUMED
+        val bg=androidx.compose.ui.graphics.Color(if(palette.dark)0xff242626 else 0xffccd1d3)
+        content.setContent {
+            Box(Modifier.fillMaxSize().background(bg)){
+                show.forEachIndexed {i,id->key(id){
+                    val pad=all.getValue(id)
+                    val t=Tile("w$id",20f+(i%2)*344,20f+(i/2)*262,tileWidth.toFloat())
+                    val card=Card("w$id",pad.item.title,WW,WH)
+                    val art=remember(pad,revision){derivedStateOf{face(id)}}.value
+                    Box(Modifier.offset(t.x.dp,t.y.dp).inTile(t,card)){
+                        CanvasPanel(art,Modifier,pad.item.title){art.tap(it);revision++}
+                        art.scene?.let{ScenePanel(pad,it,active)}
+                        if(pad.pick==null)InteractiveLayer(pad,art)
+                    }
+                }}
+            }
+        }
+        reader.setOnImageAvailableListener({r->
+            r.acquireLatestImage()?.use { frame->
+                if(capture){
+                    val p=frame.planes[0]
+                    val b=last?:Bitmap.createBitmap(p.rowStride/p.pixelStride,frame.height,Bitmap.Config.ARGB_8888)
+                    b.copyPixelsFromBuffer(p.buffer);last=b
+                }
+            }
+        },Handler(Looper.getMainLooper()))
+        dialog.setContentView(content,ViewGroup.LayoutParams(-1,-1))
+        dialog.show()
+        val pet=all.getValue(82)
+        val now=System.currentTimeMillis()
+        pet.d.set("name" to "小芽","birth" to now-3*86_400_000L,"at" to now,"hat" to 1,"earned" to 10)
+        pet.d.switchPet(2)
+        check(pet.d.s("name")=="")
+        pet.d.set("name" to "橘子","birth" to now,"at" to now,"hat" to 3,"play" to 88)
+        pet.d.switchPet(0)
+        check(pet.d.s("name")=="小芽"&&pet.d.n("hat")==1)
+        pet.d.switchPet(2)
+        check(pet.d.s("name")=="橘子"&&pet.d.n("play")==88)
+        val water=Record()
+        water.waterTree(now);water.waterTree(now)
+        check(water.n("growth")==1&&water.n("total")==2&&water.moisture(now)==100)
+        water.waterTree(now+86_400_000L)
+        check(water.n("growth")==2&&water.moisture(now+86_400_000L)<100)
+        all.getValue(37).d.set("dome" to true)
+        all.getValue(74).d.set("count" to if(many)5 else 9)
+        if(many){
+            show=if(test==2) listOf(82,75,74,109) else listOf(110,36,37,82)
+            ready();delay(880);sample(5)
+            if(test==2){
+                val before=content.pages().first().inspect().optInt("touches")
+                touch(130f,137f,68f,18f)
+                check(content.pages().first().inspect().optInt("touches")>before){"Scaled drag"}
+                touch(135f,117f)
+                check(pet.v.l("happy")>0){"Scaled tap"}
+            }
+            snap("groupScene$test")
+        }else{
+
+            for(id in listOf(82,74,75,109,110,36,37).filter{test<4 || it==test}){
+                show=listOf(id);ready();delay(410)
+                val pad=all.getValue(id)
+                if(id==74 || id==75)sample(3)
+                snap("scene$id")
+                val page=content.pages().single()
+                val x=if(id==36||id==37||id==82||id==109)111f else 202f
+                touch(x,152f,60f,12f)
+                check(page.inspect().optInt("touches")>0){"$id drag"}
+                touch(x,173f)
+                when(id){
+                    74,110->{
+                        check(pad.v.l("feed")>0)
+                        tap(id,"暂停");delay(760)
+                        val frames=page.inspect().getInt("frames")
+                        delay(380)
+                        check(page.inspect().getInt("frames")==frames)
+                        tap(id,"继续")
+                    }
+                    109->{check(pad.d.n("growth")==1);delay(470);snap("watering")}
+                    75->check(pad.d.n("heat")==2)
+                    37->{tap(id,"俯视");delay(390);check(content.pages().isEmpty());continue}
+                    36->{tap(id,"后一天");delay(360)}
+                    82->{
+                        check(pad.v.l("happy")>0)
+                        tap(id,"喂食");check(pad.d.n("food")==99)
+                        tap(id,"哄睡");delay(420);snap("sleeping")
+                        tap(id,"叫醒")
+                        tap(id,"换伙伴");delay(320);snap("house")
+                        tap(id,"云团兔");ready();snap("newPet")
+                    }
+                }
+                tap(id,"放大");delay(620)
+                val large=content.pages().single()
+                check(large.inspect().getBoolean("ok"))
+                snap("large$id")
+                tap(id,"还原")
+            }
+        }
+        active=false
+        delay(760)
+        val pages=content.pages()
+        val suspended=pages.map{it.inspect().optInt("frames")}
+        delay(520)
+        check(pages.map{it.inspect().optInt("frames")}==suspended)
+        active=true
+        delay(630)
+        pages.forEachIndexed {i,w->if(show[i]>37)check(w.inspect().optInt("frames")>suspended[i])}
+        log("PASS")
+    }finally{
+        reader.setOnImageAvailableListener(null,null)
+        dialog.dismiss()
+        content.disposeComposition()
+        all.values.forEach {it.close()}
+        life.lifecycle.currentState=Lifecycle.State.DESTROYED
+        display.release();reader.close();last?.recycle()
+    }
+}

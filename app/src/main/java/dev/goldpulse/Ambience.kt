@@ -85,104 +85,39 @@ private fun Face.skyWindow() {
     buttons(listOf("自动昼夜","白天","夜晚")[time] to {d.cycle("mode",3)},
         listOf("跟随天气","晴空","雨天")[forced] to {d.cycle("sky",3)},(if(d.b("minimal"))"显示时间" else "纯风景") to {d.toggle("minimal")})
 }
-private fun Face.fishTank() {
-    val t=if(d.b("frozen"))d.f("still") else now%3600000/1000.0
-    val age=(now-v.l("feed"))/1000.0
-    val target=v.f("x",225.0)
-    val count=d.n("count",5)
-    val mode=d.n("decor")
-    clip(20f,62f,440f,220f,22f)
-    tint(20f,62f,440f,220f,0f,col("408E9E"),col("073957"))
-    glow(90f,64f,240f,col("8659F6E8"))
-    for(i in 0..3){
-        val x=74+i*67f
-        poly(col("106BFFFF"),x,62f,x+25f,62f,x-25,281f,x-90f,281f)
+internal fun Face.fishTank() {
+    val dragon=id==110
+    val count=d.n("count",5).coerceIn(3,9)
+    val decor=d.n("decor").coerceIn(0,2)
+    val frozen=d.b("frozen")
+    fun feed(x:Float) {
+        if(d.b("frozen"))d.set("frozen" to false)
+        v.set("feed" to System.currentTimeMillis(),"x" to x.coerceIn(.05f,.95f).toDouble())
     }
-    for(i in 1..29) {
-        val x=22f+(i*127)%432+3*sin(i+t).toFloat()
-        val y=279-((i*79+t*(13+i%4*4))%224).toFloat()
-        dot(x,y,1.1f+i%3,col("59DDFBFF"),.9f)
-    }
-    for(i in 0..42)dot(18+i*11f,284f+(i*37%11),13f+i%4,col(if(i%2==0)"326171" else "447B79"))
-    if(mode!=2)for(i in 0..18){
-        val x=26f+i*16%93+if(i>9)326 else 0
-        val a=10*sin(t*1.3+i).toFloat()
-        val high=26+i*47%84
-        val path=Path().apply {
-            moveTo(x,287f);quadTo(x-16,251f,x+a,276f-high);quadTo(x-4+a,233f,x+8f,287f);close()
-        }
-        g.drawPath(path,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=col(if(i%2==0)"379D85" else "185D60")})
-    }
-    if(mode!=1)for(i in 1..6) {
-        val x=311f+i*18
-        dot(x,275f-i%3*9f,16f+i%4*7,col(if(i%2==0)"245571" else "547985"))
-        arc(x,275f-i%3*9f,13f+i%4*7,210f,71f,col("505DBAD0"),3f)
-    }
-    for(i in 0 until count){
-        val phase=t*(.38+i%3*.07)+i*2.31
-        val homeX=240+sin(phase)*(143+i%4*9)
-        val homeY=163+cos(phase*.63+2*i)*66
-        val mix=if(age in .0..7.0 && !d.b("frozen"))min(1.0,age/(1.4+i*.17))*min(1.0,(7-age)*.39) else 0.0
-        val x=(homeX*(1-mix)+(target+sin(i*1.62)*33)*mix).toFloat()
-        val y=(homeY*(1-mix)+(83+min(136.0,age*34)+cos(2.2*i)*21)*mix).toFloat()
-        val dir=if(if(mix>.2)target>x else cos(phase)>0)1f else -1f
-        val scale=.72f+(i%4)*.14f
-        val c=listOf("FF9665","FFE284","E3F9F7","67DBD6","FFE2B6")[i%5]
-        g.save();g.translate(x,y);g.scale(dir*scale,scale)
-        g.rotate((sin(t*3+i)*8).toFloat())
-        val tail=(sin(t*7+i)*5).toFloat()
-        poly(col(c),-12f,0f,-31f,-12f+tail,-27f,tail,-31f,13f+tail)
-        val oval=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=col(c)}
-        g.drawOval(-17f,-10f,20f,10f,oval)
-        arc(2f,-1f,8f,101f,156f,col("94FFFFFF"),4f)
-        dot(12f,-2f,2.7f,col("173450"));dot(13f,-3f,.95f,Color.WHITE)
-        g.restore()
-    }
-    if(age in 0.0..4.0)for(i in 0..6)dot((target+cos(i*2.5)*i*5).toFloat(),(71+age*34+i*4).toFloat(),2.6f,col("FFC174"))
-    g.restore()
-    fun feedAt(x:Int){if(d.b("frozen"))d.set("frozen" to false);v.set("feed" to System.currentTimeMillis(),"x" to x)}
-    for(i in 0..7)action("投喂",20+i*55,63,55,218){feedAt(48+i*55)}
-    buttons("布景" to {d.cycle("decor",3)},"鱼群" to {pad.choose("鱼的数量",listOf("三条","五条","七条","九条")){d.set("count" to 3+it*2)}},
-        (if(d.b("frozen"))"继续" else "暂停") to {d.set("still" to t,"frozen" to !d.b("frozen"))},"投喂" to {feedAt((82..395).random())})
+    val state=obj("count" to count,"decor" to decor,"frozen" to frozen,"slow" to d.b("slow"),
+        "close" to d.b("close"),"event" to v.l("feed"),"x" to v.f("x",.5))
+    view3D("投喂",state,decor,if(dragon)"" else "tank$decor"){x,_->feed(x)}
+    val pause=(if(frozen)"继续" else "暂停") to {d.toggle("frozen")}
+    val meal="投喂" to {feed((21..79).random()/100f)}
+    if(dragon){
+        if(!v.b("enlarged"))btn(if(d.b("close"))"全景" else "近看",184,12,80,42,0,16){d.toggle("close")}
+        buttons(listOf("深海光","琥珀光","月光")[decor] to {d.cycle("decor",3)},
+            (if(d.b("slow"))"常速" else "慢游") to {d.toggle("slow")},pause,meal)
+    }else buttons("布景" to {d.cycle("decor",3)},
+        "鱼群 $count" to {pad.choose("鱼的数量",listOf("三条","五条","七条","九条")){d.set("count" to 3+it*2)}},
+        pause,meal)
 }
+
 private fun Face.hearth() {
-    val t=if(d.b("frozen"))0.0 else now%600000L/1000.0
-    val level=d.n("heat",1)
-    val fire=level+1
-    val speaker=v.b("playing")
-    clip(20f,63f,440f,217f,22f)
-    tint(20f,63f,440f,217f,0f,col("201924"),col("351E25"))
-    val amount=(1+.13*sin(6*t)+.08*sin(13*t)).toFloat()
-    glow(239f,210f,100f+(29f+level*26)*amount,col("CAF95626"))
-    for(i in 0..16){
-        val h=(t*(34+i*39%48)+i*51)%(90+level*39)
-        dot((230+sin(i*4.3)*96+sin(t*3+i*8)*13).toFloat(),(240-h).toFloat(),1f+i%3*.68f,fade(col("FFD378"),(255-h).toInt()))
+    val heat=d.n("heat",1).coerceIn(0,2)
+    fun stoke(){
+        d.set("heat" to ((heat+1)%3))
+        pad.soundChanged()
     }
-    for(layer in 0..2)for(i in 0..8) {
-        val x=126f+i*28f
-        val h=(51+level*25+sin(5*t+2*i)*18+cos(t*7+i)*11+33*(1-abs(4-i)/4.0))*(1-.27*layer)
-        val bend=(sin(t*4+4*i)*19+cos(t*7+i)*10).toFloat()
-        val top=(244-h).toFloat()
-        val path=Path().apply{
-            moveTo(x-26,246f)
-            cubicTo(x-51,210f,x+6,top+42,x+bend,top)
-            cubicTo(x+11+bend,top+28,x+49,205f,x+24,246f);close()
-        }
-        g.drawPath(path,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=col(listOf("C5FF6128","E8FFA632","FBEDE894")[layer])})
-    }
-    for(i in 0..2){
-        g.save();g.translate(239f+(i-1)*62,244f+if(i==1)12 else 0)
-        g.rotate((i-1)*(12+level*3f))
-        tint(-83f,-12f,166f,25f,11f,col("9E5034"),col("442329"))
-        for(j in 0..7)line(-73f+j*19,-6f+j%4*4,-58f+j*19,-8f+j%4*4,col("5CD66B37"),2f)
-        dot(79f,0f,12f,col("C47B50"));dot(79f,0f,6f,col("805133"),2f)
-        g.restore()
-    }
-    g.restore()
-    fun heat(i:Int){d.set("heat" to i);pad.soundChanged()}
-    action("拨动木柴",20,62,440,217){heat(fire%3)}
-    buttons(("火势 "+listOf("微","中","旺")[level]) to {heat(fire%3)},
-        (if(d.b("frozen"))"继续画面" else "静止画面") to {d.toggle("frozen")},(if(speaker)"静音" else "打开柴火声") to {pad.sound(!speaker)})
+    view3D("拨动木柴",obj("heat" to heat,"frozen" to d.b("frozen")),heat){_,_->stoke()}
+    buttons(("火势 "+listOf("微","中","旺")[heat]) to {stoke()},
+        (if(d.b("frozen"))"继续画面" else "静止画面") to {d.toggle("frozen")},
+        (if(v.b("playing"))"静音" else "打开柴火声") to {pad.sound(!v.b("playing"))})
 }
 
 private fun Face.radio() {

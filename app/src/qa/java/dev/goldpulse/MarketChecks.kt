@@ -81,7 +81,7 @@ internal suspend fun tapeLive(app:IsletsApp,folder:File,first:Int,last:Int,theme
 
 internal suspend fun marketChecks(app:IsletsApp,p:Palette,write:(String,Art)->Unit) {
     check(allInstruments.size==72 && allInstruments.distinctBy{it.key}.size==72)
-    check(widgets.takeLast(8).map{it.legacy}==Island.entries)
+    check(widgets.slice(100..107).map{it.legacy}==Island.entries)
     check(restoreSelection(setOf("Gold","Bitcoin","UsMarket","ChinaMarket")).size==4)
     check(findListings(Island.UsMarket,".IXIC").first().index)
     check(findListings(Island.UsMarket,"F").first().code=="F")

@@ -59,7 +59,7 @@ internal class Workshop(val app:IsletsApp,val sandbox:Boolean=false) {
     // A workspace can move its own switcher into another window. Keep undo across that move.
     val previousSpaces=mutableMapOf<Boolean,JSONObject>()
     val pc by lazy { PcLink(this) }
-    var opened by mutableStateOf(memory.strings("open").mapNotNull(widgetsByKey::get).filter { it.legacy==null }.map{it.key}.toSet())
+    var opened by mutableStateOf(memory.strings("open").mapNotNull(widgetsByKey::get).filter { it.panel }.map{it.key}.toSet())
         private set
     var favorites by mutableStateOf(memory.strings("favorites").toSet())
         private set
@@ -84,7 +84,7 @@ internal class Workshop(val app:IsletsApp,val sandbox:Boolean=false) {
         favorites=if(w.key in favorites) favorites-w.key else favorites+w.key
         memory.set("favorites" to favorites.toList())
     }
-    fun inUse(w:WidgetSpec)=if(app.groups.enabled)app.groups.owner(w.key)!=null
+    fun inUse(w:WidgetSpec)=if(w.volume)w.id in app.miniatures.opened else if(app.groups.enabled)app.groups.owner(w.key)!=null
         else if(w.legacy!=null)w.legacy in app.selected else w.key in opened
     fun collect():List<WidgetSpec> = when {
         query.isNotBlank()->widgets.filter { it.matches(query) }
@@ -92,6 +92,7 @@ internal class Workshop(val app:IsletsApp,val sandbox:Boolean=false) {
         shelf==-2->favorites.mapNotNull(widgetsByKey::get)
         shelf==-3->widgets.filter(::inUse)
         shelf==-4->widgets
+        shelf==8->widgets.filter{it.category==shelf}.sortedByDescending{it.id in sceneIds}
         shelf==6->widgets.filter{it.category==shelf}.sortedByDescending{it.legacy?.isTape==true}
         else->widgets.filter { it.category==shelf }
     }
@@ -104,7 +105,7 @@ internal class Workshop(val app:IsletsApp,val sandbox:Boolean=false) {
         app.bringHub()
     }
     fun started(a:WorkshopActivity,id:Int) {
-        if(id !in 1..100 || app.groups.enabled)return
+        if(widgets.getOrNull(id-1)?.panel!=true || app.groups.enabled)return
         pending.remove(id)?.cancel()
         live[id]=WeakReference(a)
         running[id]=true
@@ -128,7 +129,7 @@ internal class Workshop(val app:IsletsApp,val sandbox:Boolean=false) {
         }
     }
     fun open(nav:SpatialNavigator,w:WidgetSpec) {
-        if(app.groups.enabled || w.id in pending || active(w))return
+        if(!w.panel || app.groups.enabled || w.id in pending || active(w))return
         val previous=w.key in opened
         rememberOpen(w.key,true)
         pending[w.id]=app.scope.launch {
@@ -150,6 +151,7 @@ internal class Workshop(val app:IsletsApp,val sandbox:Boolean=false) {
     }
     fun toggle(nav:SpatialNavigator,w:WidgetSpec) {
         message=""
+        if(w.volume){app.miniatures.toggle(nav,w.id);return}
         val old=w.legacy
         if(old!=null) { app.toggle(nav,old);return }
         if(w.key !in opened) {open(nav,w);return}

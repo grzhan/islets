@@ -1,0 +1,21 @@
+Lunar albedo and elevation
+
+CGI Moon Kit, NASA's Scientific Visualization Studio
+Ernie Wright, NASA/Goddard Space Flight Center
+LRO WAC imagery from NASA/GSFC/Arizona State University
+LOLA terrain data from NASA/GSFC/MIT
+https://svs.gsfc.nasa.gov/4720/
+
+Source maps lroc_color_2k.jpg and ldem_3_8bit.jpg.
+Islets shades this idealized north-up globe using the computed illuminated fraction.
+The surface view is illustrative and does not model libration or a local horizon angle.
+
+Earth surface
+
+Blue Marble Next Generation, NASA Earth Observatory, NASA Goddard Space Flight Center.
+https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/
+https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-base/july/world.200407.3x5400x2700.jpg
+
+The July 2004 base map is downsampled for the device. The translucent clouds are
+generated separately by Islets. The orbits and proportions are illustrative.
+NASA does not sponsor or endorse this application.

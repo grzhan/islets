@@ -1,0 +1,376 @@
+package dev.goldpulse
+
+import android.os.Bundle
+import android.util.Log
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import com.pico.spatial.core.container.SpatialViewContent
+import com.pico.spatial.core.ecs.CollisionComponent
+import com.pico.spatial.core.ecs.resource.ShapeResource
+import com.pico.spatial.core.ecs.Entity
+import com.pico.spatial.core.ecs.TransformComponent
+import com.pico.spatial.core.ecs.ViewCoordinateSpace
+import androidx.compose.ui.input.pointer.pointerInput
+import com.pico.spatial.ui.foundation.gesture.TargetEntity
+import com.pico.spatial.ui.foundation.gesture.detectSpatialTapGesture
+import com.pico.spatial.core.math.Vector3
+import com.pico.spatial.ui.foundation.content.SpatialView
+import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
+import com.pico.spatial.ui.platform.containers.SpatialNavigator
+import com.pico.spatial.ui.platform.stub.SpatialLaunchActivity
+import kotlinx.coroutines.*
+import java.lang.ref.WeakReference
+import kotlin.math.*
+
+internal const val MINI="Miniature"
+private const val BAR_3D="actions"
+
+// The spatial system owns each container's world pose. Only the open set and
+// object-level preferences are persisted by Islets, separately from rails.
+internal class Miniatures(val app:IsletsApp) {
+    private val prefs=app.getSharedPreferences("miniatures",0)
+    var opened by mutableStateOf(prefs.getStringSet("open",emptySet()).orEmpty().mapNotNull {it.toIntOrNull()?.takeIf{n->n in 111..118}}.toSet())
+        private set
+    private val hosts=mutableMapOf<Int,WeakReference<MiniatureActivity>>()
+    private val pending=mutableMapOf<Int,Job>()
+    private val live=mutableStateMapOf<Int,Boolean>()
+    internal val sessions=mutableMapOf<Int,MiniatureSession>()
+    val activeCount get()=live.size
+    fun active(id:Int)=live[id]==true
+    private fun rememberOpen(id:Int,on:Boolean) {
+        val next=if(on)opened+id else opened-id
+        if(next==opened)return
+        opened=next
+        prefs.edit().putStringSet("open",next.map{it.toString()}.toSet()).apply()
+    }
+    fun started(host:MiniatureActivity) {
+        val id=host.item
+        if(id !in 111..118)return
+        pending.remove(id)?.cancel()
+        hosts[id]=WeakReference(host)
+        live[id]=true
+        rememberOpen(id,true)
+    }
+    fun stopped(host:MiniatureActivity) {
+        val id=host.item
+        if(hosts[id]?.get()!==host)return
+        live.remove(id)
+        if(host.isFinishing || host.isDestroyed || host.isChangingConfigurations)hosts.remove(id)
+        if(host.isFinishing && !host.isChangingConfigurations)rememberOpen(id,false)
+    }
+    suspend fun restore(nav:SpatialNavigator) {
+        for(id in opened.sorted()) if(id in opened && !active(id)){
+            open(nav,id)
+            delay(440L)
+        }
+    }
+    fun open(nav:SpatialNavigator,id:Int){
+        if(id !in 111..118 || id in pending || active(id))return
+        pending[id]=app.scope.launch {
+            delay(13000)
+            pending.remove(id)
+            if(hosts[id]?.get()==null){
+                rememberOpen(id,false)
+                app.workshop.message=spec(id).title+" 未能摆放，请检查窗口数量"
+            }
+        }
+        rememberOpen(id,true)
+        runCatching {
+            nav.openWindowContainer(id=MINI,tag=spec(id).tag,bundle=Bundle().apply{putInt("miniature",id)})
+        }.onFailure {
+            pending.remove(id)?.cancel();rememberOpen(id,false)
+            app.workshop.message="摆件未能打开，请重试"
+            Log.w("Islets","Volume open $id",it)
+        }
+    }
+    fun toggle(nav:SpatialNavigator,id:Int) {
+        if(id !in opened){open(nav,id);return}
+        pending.remove(id)?.cancel()
+        runCatching {nav.closeWindowContainer(id=MINI,tag=spec(id).tag)}.onSuccess {
+            rememberOpen(id,false)
+        }.onFailure {
+            hosts[id]?.get()?.finish()
+            rememberOpen(id,false)
+        }
+    }
+}
+
+class MiniatureActivity:SpatialLaunchActivity() {
+    internal var item=0
+    private val toys get()=(application as IsletsApp).miniatures
+    override fun onStart(){super.onStart();toys.started(this)}
+    override fun onStop(){toys.stopped(this);super.onStop()}
+    override fun onDestroy(){toys.stopped(this);super.onDestroy()}
+}
+
+private fun Entity.transformOf()=checkNotNull(components[TransformComponent::class.java])
+
+internal class MiniatureSession(val app:IsletsApp,val id:Int) {
+    val d=app.workshop.record(id)
+    var status by mutableStateOf("准备中")
+    var reload by mutableIntStateOf(0)
+    var ready by mutableStateOf(false)
+    var playing by mutableStateOf(true)
+    var closed=false
+    var rig by mutableStateOf<Entity?>(null)
+    var frames=0
+    var attachment:Entity?=null
+    var variantLoaded=-1
+    var summary=""
+    val variant get()=when(id){
+        113->d.n("season").coerceIn(0,2)
+        117->d.n("species").coerceIn(0,4)
+        else->0
+    }
+    var eventTime=-60f
+    var eventKind=0
+    var clock=0f
+    var previousTick=0L
+    var motion:MiniMotion?=null
+    val sound=if(id==111)Pad(app.workshop,spec(id)) else null
+    var compact by mutableStateOf(false)
+    var speed by mutableIntStateOf(1)
+    val weather:Int get() {
+        val manual=d.n("weather")
+        if(manual in 1..4)return manual
+        return when(app.daily.weather?.code){
+            0,1->1
+            in 71..77,85,86->4
+            in 51..67,in 80..82,in 95..99->3
+            else->2
+        }
+    }
+    val thunder get()=d.n("weather")==0 && (app.daily.weather?.code?:0)>=95
+    fun nextVariant(){
+        playing=true
+        eventTime=-60f
+        when(id){
+            113->d.cycle("season",3)
+            117->d.set("species" to ((variant+1)%5),"asleep" to false)
+        }
+    }
+    fun mainAction(kind:Int=0) {
+        if(!ready)return
+        playing=true
+        eventKind=kind
+        eventTime=clock
+        when(id) {
+            111->{d.set("heat" to ((d.n("heat",1)+1)%3));sound?.soundChanged()}
+            114->d.set("angle" to (d.n("angle")+45)%360)
+            115->d.cycle("weather",5)
+            116->d.cycle("planet",9)
+            117->if(d.b("asleep"))d.set("asleep" to false)
+            118->d.toggle("night")
+        }
+    }
+    fun tick(ms:Long) {
+        val seconds=if(previousTick>0L)(ms-previousTick).coerceIn(0,117)*.001f else 0f
+        previousTick=ms
+        if(playing)clock+=seconds*(if(speed==2)2.43f else if(speed==0).44f else 1f)
+        draw(clock)
+    }
+    fun draw(t:Float) {
+        val driver=motion?:return
+        driver.draw(this,t)
+        frames++
+    }
+    fun drop(){
+        ready=false;rig=null;motion=null;attachment=null;previousTick=0
+    }
+
+    suspend fun load(content:SpatialViewContent,panel:Entity?,density:Float,variant:Int){
+        ready=false
+        status="准备中"
+        try {
+            val local=content.localSpatialCoordinateSpace
+            val size=content.convertSize(Vector3(620f*density,584f*density,550f*density),ViewCoordinateSpace.Local,local)
+            val span=min(abs(size.x),min(abs(size.y),abs(size.z)))
+            Log.i("Islets","Volume $id local size $size density $density panel ${panel!=null}")
+            attachment=panel
+            panel?.transformOf()?.setPosition(Vector3(0f,-.419f*span,.302f*span))
+            if(panel!=null)content.addEntity(panel)
+            val name="models/${id}_$variant.glb"
+            val next=Entity.loadSuspend("asset://$name")
+            if(closed || !currentCoroutineContext().isActive){next.destroy();return}
+            val bounds=next.getVisualBounds(next,true,false)
+            val spanLocal=bounds.size
+            val center=bounds.center
+            val height=max(spanLocal.y,.05f)
+            val factor=min(.88f*span/max(spanLocal.x,spanLocal.z).coerceAtLeast(.05f),.727f*span/height)
+            next.transformOf().apply {
+                setScaleVector(Vector3(factor,factor,factor))
+                setPosition(Vector3(-factor*center.x,.046f*span-factor*center.y,-factor*center.z))
+            }
+            val target=ShapeResource.createBox(spanLocal).offsetByTranslation(center)
+            next.components.set(CollisionComponent(listOf(target),com.pico.spatial.core.ecs.resource.PhysicsMaterialResource(.5f,.4f,.1f)))
+            content.addEntity(next)
+            rig=next
+            motion=MiniMotion(next)
+            draw(0f)
+            variantLoaded=variant
+            summary="size=$size mesh=$spanLocal center=$center scale=$factor joints=${next.getChildrenCount()} panel=${panel!=null}"
+            Log.i("Islets","Volume ready $id $summary")
+            status="";ready=true
+        }catch(e:CancellationException){throw e}
+        catch(e:Exception){
+            status="加载失败"
+            summary=e.toString().take(311)
+            Log.e("Islets","Volume $id load",e)
+        }
+    }
+}
+
+@Composable
+internal fun MiniatureWindow(app:IsletsApp,id:Int,modifier:Modifier){
+    val toys=app.miniatures
+    val ctx=LocalContext.current
+    val nav=LocalSpatialNavigator.current
+    val density=LocalDensity.current.density
+    val host=ctx.findHost<MiniatureActivity>()
+    val session=remember(ctx,id){MiniatureSession(app,id)}
+    DisposableEffect(session,host){
+        toys.sessions[id]=session
+        if(host!=null){
+            host.item=id
+            if(host.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))toys.started(host)
+        }
+        onDispose {
+            if(toys.sessions[id]===session)toys.sessions.remove(id)
+            session.closed=true
+            if(session.sound?.v?.b("playing")==true)session.sound.sound(false)
+            session.sound?.close()
+            session.drop()
+        }
+    }
+    val variant=session.variant
+    key(variant,session.reload) {
+        DisposableEffect(session,variant,session.reload){onDispose{session.drop()}}
+        val model=session.rig
+        SpatialView(
+            modifier=modifier.pointerInput(model){
+                if(model!=null)detectSpatialTapGesture(ctx,TargetEntity.hit(model)){session.mainAction()}
+            },
+            initial={content,attachments->
+                session.load(content,attachments.entity(id=BAR_3D),density,variant)
+            },
+            attachments={
+                AttachmentPanel(id=BAR_3D){
+                    ToyControls(session){toys.toggle(nav,id)}
+                }
+            }
+        )
+    }
+    val visible=toys.active(id)
+    LaunchedEffect(session,visible,session.ready,session.playing,variant){
+        if(!visible && session.sound?.v?.b("playing")==true)session.sound.sound(false)
+        session.previousTick=0
+        if(session.ready && visible && session.playing && variant==session.variantLoaded){
+            while(isActive && !session.closed && session.ready){
+                session.tick(android.os.SystemClock.uptimeMillis())
+                delay(when { toys.activeCount>4->74L;toys.activeCount>2->56L;else->42L })
+            }
+        }
+    }
+    if(id==115)LaunchedEffect(visible,app.daily.city.id,session.d.n("weather")){
+        if(visible && session.d.n("weather")==0)while(isActive){
+            app.daily.refresh()
+            delay(15*60*1000L)
+        }
+    }
+}
+
+private val worlds=listOf("太阳系","水星","金星","地球","火星","木星","土星","天王星","海王星")
+private val weatherModes=listOf("自动","晴天","多云","下雨","下雪")
+private fun MiniatureSession.title():String=when(id){
+    113->listOf("夏绿","秋枫","春樱")[variant]
+    115->{
+        val day=app.daily
+        val w=day.weather
+        val mode=d.n("weather").coerceIn(0,4)
+        if(mode!=0) "预览 · "+weatherModes[mode]
+        else if(w==null)"等待天气"
+        else day.city.name.take(6)+" · "+w.temp+"°"+if(w.stale(System.currentTimeMillis()/1000L))" 缓存" else ""
+    }
+    116->worlds[d.n("planet").coerceIn(0,8)]
+    117->pets[variant]
+    else->spec(id).title
+}
+
+@Composable
+private fun ToyControls(toy:MiniatureSession,close:()->Unit){
+    val d=toy.d
+    val dark=toy.app.colors.dark
+    val panel=if(dark)Color(0xed222528) else Color(0xedf4f5f7)
+    val ink=if(dark)Color.White else Color(0xff26282b)
+    Row(Modifier.clip(RoundedCornerShape(36.dp)).background(panel).padding(6.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+        if(!toy.compact || !toy.ready){
+            BasicText(toy.status.ifEmpty{toy.title()},Modifier.padding(horizontal=8.dp),
+                style=TextStyle(color=ink,fontSize=16.sp,fontWeight=FontWeight.SemiBold),maxLines=1)
+            if(toy.status=="加载失败")Control("重试"){toy.reload++}
+            if(toy.ready) {
+                when(toy.id) {
+                    111->{
+                        Control("火势 "+listOf("微","中","旺")[d.n("heat",1)]){toy.mainAction()}
+                        val pad=checkNotNull(toy.sound)
+                        Control(if(pad.v.b("playing"))"静音" else "柴火声"){pad.sound(!pad.v.b("playing"))}
+                    }
+                    112->Control("投喂"){toy.mainAction()}
+                    113->{
+                        Control("换季"){toy.nextVariant()}
+                        Control("洒水"){toy.mainAction()}
+                    }
+                    114->{
+                        Control("转动"){toy.mainAction()}
+                        Control(if(d.b("clouds",true))"去云" else "云层"){d.set("clouds" to !d.b("clouds",true));toy.draw(toy.clock)}
+                        Control(if(d.b("moon",true))"隐月" else "月球"){d.set("moon" to !d.b("moon",true));toy.draw(toy.clock)}
+                    }
+                    115->{
+                        Control(weatherModes[d.n("weather").coerceIn(0,4)]+" ›"){toy.mainAction()}
+                        if(d.n("weather")!=0)Control("跟随"){d.set("weather" to 0);toy.playing=true}
+                        else Control("刷新"){toy.app.daily.refresh(force=true);toy.playing=true}
+                    }
+                    116->{
+                        Control("下一颗"){toy.mainAction()}
+                        Control(if(d.b("tilt"))"平放" else "倾斜"){d.toggle("tilt");toy.draw(toy.clock)}
+                    }
+                    117->{
+                        Control("换伙伴"){toy.nextVariant()}
+                        Control("喂食"){toy.mainAction(1)}
+                        Control(if(d.b("asleep"))"唤醒" else "哄睡"){d.toggle("asleep");toy.playing=true}
+                    }
+                    118->Control(if(d.b("night"))"白天" else "夜晚"){toy.mainAction()}
+                }
+                if(toy.id in listOf(112,116,118))Control(listOf("慢速","常速","快速")[toy.speed]){
+                    toy.speed=(toy.speed+1)%3;toy.playing=true
+                }
+                Control(if(toy.playing)"暂停" else "继续"){toy.playing=!toy.playing}
+            }
+            Control("收起",close)
+        }
+        if(toy.ready)Control(if(toy.compact)"•••" else "−"){toy.compact=!toy.compact}
+    }
+}
+
+@Composable
+private fun Control(label:String,onClick:()->Unit){
+    Box(Modifier.clip(RoundedCornerShape(24.dp)).background(Color(0xff49505a))
+        .clickable(onClick=onClick).height(46.dp).padding(horizontal=16.dp),contentAlignment=Alignment.Center) {
+        BasicText(label,style=TextStyle(color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Medium))
+    }
+}

@@ -209,7 +209,7 @@ internal class StreamPlayer(private val pad:Pad) {
 }
 internal fun Pad.soundPlan(begin:Long=SystemClock.elapsedRealtime()):SoundPlan=when(id){
     72->SoundPlan(d.n("ocean",50),d.n("rain",25),d.n("wind",10),start=begin)
-    75->SoundPlan(crackle=28+d.n("heat",1)*26,start=begin)
+    75,111->SoundPlan(crackle=28+d.n("heat",1)*26,start=begin)
     78->SoundPlan(bpm=d.n("bpm",100),beats=d.n("beats",4),accent=d.b("accent",true),start=begin)
     else->SoundPlan(notes=d.rows().map {it.optInt("at") to it.optInt("note")},length=d.n("len"),start=begin)
 }

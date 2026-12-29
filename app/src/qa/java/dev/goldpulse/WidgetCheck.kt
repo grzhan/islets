@@ -33,12 +33,15 @@ class WidgetCheck:android.app.Instrumentation() {
             var last="starting"
             try {
                 val s=Workshop(app,true)
-                check(widgets.size==108 && widgetsByKey.size==108)
+                check(widgets.size==118 && widgetsByKey.size==118)
                 widgets.forEachIndexed { i,w->check(w.id==i+1 && w.matches(w.title)) }
                 check(spec(2).matches("Todo"))
                 check(widgets.count{it.requirement=="电脑配合"}==3)
                 if(mode in listOf("internet","hosts","pc","tapelive","marketbackup","overview"))delay(1400)
                 when(mode) {
+                    "scenes"->sceneChecks(app,folder,start,palette)
+                    "miniPrepare"->miniPrepare(app,start,end,dark)
+                    "mini"->miniCheck(app,folder,start,end)
                     "library"->{
                         write("home",hubArt(app,now,true,palette))
                         write("library",libraryArt(s,palette))

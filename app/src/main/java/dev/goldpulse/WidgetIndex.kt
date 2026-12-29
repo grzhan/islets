@@ -8,14 +8,16 @@ internal data class WidgetSpec(
     val requirement:String="离线", val keywords:String=""
 ) {
     val legacy get()=Island.entries.getOrNull(id-101)
+    val volume get()=id in 111..118
+    val panel get()=legacy==null && !volume
     val key get()=legacy?.name?:"w$id"
     val tag get()="workshop-$id"
     fun matches(q:String)=q.trim().split(" ").all {
         it.isEmpty() || id==it.toIntOrNull() ||
-        "$title $description $keywords ${shelves[category]}".contains(it,true)
+        "$title $description $keywords ${shelves[category]} ${if(volume || id in sceneIds)"3D 立体" else ""}".contains(it,true)
     }
 }
-internal val shelves=listOf("专注计划","记录学习","空间工具","时间天文","日常生活","实用工具","资讯市场","影音氛围","陪伴奇趣","桌边游戏","电脑互联")
+internal val shelves=listOf("专注计划","记录学习","空间工具","时间天文","日常生活","实用工具","资讯市场","影音氛围","陪伴奇趣","桌边游戏","电脑互联","空间摆件")
 internal val widgets=listOf(
     WidgetSpec(1,"番茄钟","选中待办开始专注，每轮结束短休，四轮后长休",0, "离线", "pomodoro 番茄 工作"),
     WidgetSpec(2,"待办清单","随手加任务、设截止日期、勾选完成，逾期项置顶",0, "离线", "todolist todo task 清单"),
@@ -52,8 +54,8 @@ internal val widgets=listOf(
     WidgetSpec(33,"跨时区约会","拖动时间线，对比多个城市的作息，找出共同空档",3, "离线", "时差"),
     WidgetSpec(34,"农历与节气","显示农历日期、节气和传统节日，支持公历农历互查",3, "离线", "阴历"),
     WidgetSpec(35,"日出日落","按所选城市绘制太阳轨迹，标出摄影黄金时段",3),
-    WidgetSpec(36,"月相仪","显示今天的月面亮暗、月龄和距离满月的天数",3),
-    WidgetSpec(37,"星空盘","按城市、时间和方位画出可见星座，拖动预览今晚星空",3),
+    WidgetSpec(36,"月相仪","按日期照亮月球，拖动观察月面，轻点看环形山和月海",3),
+    WidgetSpec(37,"星空盘","用俯视星图看全局，切到仰望后可环视星座，按城市和时间预览",3),
     WidgetSpec(38,"地球昼夜图","把白昼和黑夜画在世界地图上，标出关注的城市",3),
     WidgetSpec(39,"年度进度","一年一天一格，标出今天、本月和剩余周末",3),
     WidgetSpec(40,"多圈秒表","记录每圈用时、最快圈和相邻两圈的差值",3),
@@ -90,15 +92,15 @@ internal val widgets=listOf(
     WidgetSpec(71,"空间相框","选择本机照片轮播，可锁定某张并切换画框",7, "授权", "照片 album"),
     WidgetSpec(72,"白噪音混音台","分别调节海浪、雨声和风声，保存常用组合",7, "离线", "雨声"),
     WidgetSpec(73,"城市风景窗","随天气卡切换城市，也能单独选择景色与昼夜",7, "联网", "窗外的上海 天气 风景"),
-    WidgetSpec(74,"桌面水族箱","小鱼会追逐投下的饲料，可布置水草和礁石",7),
-    WidgetSpec(75,"篝火壁炉","拨动木柴改变火势、光亮和噼啪声，支持静音",7),
+    WidgetSpec(74,"桌面水族箱","在三种水景中养 3 至 9 条热带鱼，点水面投喂，拖动换视角",7),
+    WidgetSpec(75,"壁炉篝火","拱形炉膛、流动火焰和烛光，轻点拨火，可单独开关柴火声",7),
     WidgetSpec(76,"在线电台","收藏网络音频流，在卡片上换台和停止播放",7, "联网"),
     WidgetSpec(77,"黑胶唱机","选取本地音乐，封面随播放旋转，拨唱臂跳转进度",7, "授权", "音乐"),
     WidgetSpec(78,"节拍器","点按测速度，设置拍号、重音和闪光提示",7),
     WidgetSpec(79,"迷你合成器","点琴键试音，把短旋律录成循环乐句",7),
     WidgetSpec(80,"每日画廊","离线轮换 30 幅公版作品，放大局部或读中文导览",7, "离线"),
     WidgetSpec(81,"六爻算卦","模拟三枚铜钱起卦，逐爻显示本卦和变卦，供娱乐",8, "离线", "周易 易经 占卜"),
-    WidgetSpec(82,"电子宠物","领养原创小岛生物，喂食、玩耍、哄睡，完成番茄钟可解锁装饰",8, "离线", "拓麻哥子 养成 宠物"),
+    WidgetSpec(82,"电子宠物","领养五种小岛生物，给每只起名、喂食和换装，完成番茄钟可解锁装饰",8, "离线", "拓麻哥子 养成 宠物"),
     WidgetSpec(83,"专注花园","每完成一轮番茄钟就种下一株植物，逐周长成花园",8),
     WidgetSpec(84,"旅行信箱","让小小邮差出发，过一段时间带回原创明信片和故事",8),
     WidgetSpec(85,"电子木鱼","敲击触发音效和涟漪，记录连击，可切换静音",8),
@@ -125,8 +127,18 @@ internal val widgets=listOf(
     WidgetSpec(106,"加密货币","切换 BTC、ETH 等 12 个美元现货交易对，查看中间价与蜡烛图",6, "联网", "比特币 bitcoin 加密资产 以太坊 SOL XRP DOGE ADA LTC BCH LINK DOT AVAX UNI 狗狗币"),
     WidgetSpec(107,"美股行情","跟踪纳斯达克、标普和道琼斯指数，支持按代码查看美股和 ETF",6,"联网","纳指 美股行情 股票 Nasdaq IXIC NDX SPX 道指 纽约 美股大盘 AAPL NVDA 特斯拉 英伟达"),
     WidgetSpec(108,"中国股市","跟踪上证、深证、创业板、沪深 300、恒生等指数，支持沪深港股票代码",6,"联网","A股 港股 沪指 科创板 科创50 中国股票 大盘 行情 恒指 中国股市"),
+    WidgetSpec(109,"发财树","给编辫小树浇水，收集新芽，转动欣赏枝头的铜钱和陶盆",8,keywords="绿植 盆栽 浇花 养成"),
+    WidgetSpec(110,"银龙鱼","近看银鳞和长须，切换水下光线、慢游或投喂",8,keywords="龙鱼 水族 投喂 水景"),
+    WidgetSpec(111,"桌面篝火","围着炉石看跃动的火苗和火星，调节火势或听柴火声。",11,keywords="火堆 壁炉"),
+    WidgetSpec(112,"立体水族箱","透过玻璃缸观察鱼群，从侧面看水草摇曳，轻点投喂。",11,keywords="缸 热带鱼 桌面"),
+    WidgetSpec(113,"四季盆景","转动微型树景，切换春花、夏绿和秋色，给枝叶洒水。",11,keywords="盆栽 绿植 浇水"),
+    WidgetSpec(114,"悬浮地球","旋转查看大陆与海洋，观察云层和环绕的月球。",11,keywords="地球仪 世界 月亮"),
+    WidgetSpec(115,"瓶中天气","把天气卡所在城市的晴雨收进玻璃瓶，也可以自己选择天气。",11,"联网可选","气象 天气瓶 雪"),
+    WidgetSpec(116,"太阳系","观察八大行星公转，选择一颗行星近看。尺寸和轨道为示意。",11,keywords="太空 天文 土星 行星"),
+    WidgetSpec(117,"桌面宠物","让小岛伙伴来到桌边，选一只喜欢的，投喂或陪它玩。",11,keywords="电子宠物 潮芽 云团兔 柑橘猫 星点鸮 糯糯龙"),
+    WidgetSpec(118,"悬浮小岛","绕着小岛看风车、树屋和瀑布，在白天和夜晚之间切换。",11,keywords="风车 浮岛 小屋"),
 )
 internal val widgetsByKey=widgets.associateBy { it.key }
 internal fun spec(id:Int)=widgets[id-1]
-internal val featuredIds=listOf(1,2,11,81,82,73,105,106,107,108,102,101,25,71,72,13,21,33,83,74,91,56,12,62)
+internal val featuredIds=listOf(82,109,110,75,74,118,111,112,113,114,115,116,117,36,37,1,2,11,81,73,105,106,107,108,102,101,25,71,72,13,21,33,83,91,56,12,62)
 internal val originalIds=Island.entries.map { 101+it.ordinal }

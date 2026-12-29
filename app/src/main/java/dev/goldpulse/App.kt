@@ -81,6 +81,7 @@ class IsletsApp : Application() {
         android.graphics.BitmapFactory.decodeResource(resources,R.mipmap.ic_spatial_launcher,
             android.graphics.BitmapFactory.Options().apply { inScaled=false;inSampleSize=4 })
     }
+    internal val miniatures by lazy { Miniatures(this) }
     internal val workshop by lazy { Workshop(this) }
     internal val groups by lazy { Groups(this) }
     internal val external by lazy { ExternalWidgets(this) }
@@ -132,6 +133,7 @@ class IsletsApp : Application() {
         }
     }
     internal suspend fun restoreWindows(nav:SpatialNavigator) {
+        miniatures.restore(nav)
         if(groups.enabled) {
             for(r in Rail.entries) if(groups.visible(r)) {
                 groups.open(nav,r)
@@ -204,6 +206,24 @@ class IsletsApp : Application() {
         launch {
             DefaultWindowContainer { PicoTheme { Hub(this@IsletsApp,fixed(900,568)) } }
             WindowContainer(
+                id=MINI,form=Form.Volumetric,defaultSize=WindowContainerSize(width=620.dp,height=584.dp,depth=550.dp),
+                resizeType=ContainerResizeType.ContentSize,enableMaterialBackground=false,
+                volumeAlignment=VolumeAlignment.Gravity,
+                defaultVolumeBasePanelType=com.pico.spatial.ui.platform.resize.VolumeBasePanelType.None,
+                targetActivity=MiniatureActivity::class.java,
+                placement={
+                    val ref=containers.lastOrNull {it.id==MINI}?:containers.firstOrNull{it.id=="Default"}
+                    if(ref==null)Placement.none() else Placement.placement(ref,Placement.Orientation.Right,Dp.Unspecified)
+                }
+            ) {
+                val id=bundle?.getInt("miniature",0)?:0
+                if(id in 111..118) PicoTheme {
+                    MiniatureWindow(this@IsletsApp,id,Modifier.windowConstraints(
+                        minWidth=620.dp,maxWidth=620.dp,minHeight=584.dp,maxHeight=584.dp,
+                        minDepth=550.dp,maxDepth=550.dp))
+                }
+            }
+            WindowContainer(
                 id=DESK,form=Form.Planar,defaultSize=WindowContainerSize(width=WW.dp,height=WH.dp),
                 resizeType=ContainerResizeType.ContentSize,enableMaterialBackground=false,
                 targetActivity=WorkshopActivity::class.java,
@@ -213,7 +233,7 @@ class IsletsApp : Application() {
                 }
             ) {
                 val id=bundle?.getInt("widgetId",0)?:0
-                if(id in 1..100) PicoTheme { WidgetWindow(this@IsletsApp,spec(id),fixed(WW,WH),single=true) }
+                if(widgets.getOrNull(id-1)?.panel==true) PicoTheme { WidgetWindow(this@IsletsApp,spec(id),fixed(WW,WH),single=true) }
             }
             WindowContainer(
                 id=CARD,form=Form.Planar,defaultSize=WindowContainerSize(width=470.dp,height=297.dp),

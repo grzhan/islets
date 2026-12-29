@@ -280,6 +280,8 @@ private fun Face.moon() {
         dot(r*cos(i*3.71f),r*sin(i*3.71f),2f+(i*5%11),col("18312534"))
     }
     g.restore();g.restore()
+    view3D("轻点放大月面",obj("fraction" to f,"waxing" to (phase<=180.0),"reset" to v.n("moonReset")),x=20,y=63,width=218,height=216)
+    btn("正面",182,12,81,42,0,16){v.add("moonReset")}
     label(localDate(ms).toString(),263,99,195,16,muted)
     label(name,261,146,189,32,ink,670)
     label("照亮  ${fmt(f*100,1)}%",263,181,188,18,accent)
@@ -288,7 +290,7 @@ private fun Face.moon() {
     buttons("前一天" to {v.add("delta",-1)},"今天" to {v.set("delta" to 0)},"后一天" to {v.add("delta")})
 }
 
-private data class StarLine(val name:String,val points:List<Pair<Double,Double>>)
+private data class StarLine(val id:Int,val name:String,val points:List<Pair<Double,Double>>)
 private object SkyFiles {
     private val stars=mutableListOf<StarLine>()
     private var map:Path?=null
@@ -298,7 +300,7 @@ private object SkyFiles {
             val data=JSONArray(p.app.assets.open("stars.json").bufferedReader().use{it.readText()})
             for(i in 0 until data.length()) {
                 val obj=data.getJSONArray(i);val a=obj.getJSONArray(1)
-                for(j in 0 until a.length())stars.add(StarLine(obj.getString(0),points(a.getJSONArray(j))))
+                for(j in 0 until a.length())stars.add(StarLine(i,obj.getString(0),points(a.getJSONArray(j))))
             }
         }
         return stars
@@ -363,9 +365,15 @@ private fun Face.constellations() {
         val a=PI*j/2
         middle(t.toString(),177-(98*cos(a)).toInt(),13,Color.WHITE,26,130+(98*sin(a)).toInt())
     }
+    val dome=d.b("dome")
+    btn(if(dome)"俯视" else "仰望",265,12,86,42,if(dome)2 else 0,16){d.toggle("dome")}
+    if(dome) {
+        val choice=SkyFiles.lines(pad).firstOrNull{it.name==selected}?.id?:0
+        view3D("对准星座",obj("choice" to choice,"lat" to city.lat,"lst" to lst),x=21,y=63,width=218,height=218)
+    }else action("仰望星空",21,63,218,218){d.set("dome" to true)}
     middle("${city.name}   ${city.time(at)}",100,20,ink,202,352)
     middle((starNames[selected]?:"星空")+"座",149,29,accent,202,352)
-    middle("点选星座  ·  拖动时间",184,15,muted,208,352)
+    middle(if(dome)"拖动环视  ·  点图归位" else "点选星座  ·  拖动时间",184,15,muted,208,352)
     action("选择星座",251,110,201,85){pad.choose("地平线上方的星座",names.map{"${starNames[it]}座"}){v.set("star" to names[it])}}
     line(250f,225f,450f,225f,fade(accent,92),4f)
     dot(350f+delta*100f/12,225f,9f,accent)
