@@ -47,22 +47,8 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
  const span=volume?4.416:8,depth=volume?1.936:4.26;
  // The miniature has no fixed background. The pigment belongs to the
  // water and to the substrate, so their parallax survives a full walk around.
- const tiles=[];
+ const {mapTile}=k;
  let shimmer,shaft,pearl,upperShell,crab;
- function mapTile(w,h,paint){
-   const data=new Uint8ClampedArray(w*h*4);
-   let state=24179;
-   const noise=()=>(state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296;
-   for(let j=0;j<h;j++)for(let i=0;i<w;i++){
-     const p=paint((i+.5)/w,(j+.5)/h,noise);
-     const n=4*(j*w+i);
-     data[n]=p[0];data[n+1]=p[1];data[n+2]=p[2];data[n+3]=255*(p[3]??1)
-   }
-   const t=new T.DataTexture(new Uint8Array(data.buffer),w,h,T.RGBAFormat);
-   t.colorSpace=T.SRGBColorSpace;t.minFilter=t.magFilter=T.LinearFilter;t.needsUpdate=true;
-   tiles.push(t);
-   return t
- }
  // Two sets of refracted folds pinch into brighter pools at a crossing.
  function lace(x,z){
    const a=x+.145*sin(3.63*z+sin(x*2.43))+.082*cos(x*4.6+z*1.306);
@@ -1856,7 +1842,6 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
  }
  return {
    fps:26,draw:animate,water:{uniforms,fish,bubbles,rig,weeds,crumbs,muzzle},
-   release(){for(const t of tiles)t.dispose()},
    softShadow:{target:[0,-.58,0],span:5.86},
    drag(x,y){
      view.yaw=volume?view.yaw+x*4:clamp(view.yaw+x*1.14,-.61,.61);

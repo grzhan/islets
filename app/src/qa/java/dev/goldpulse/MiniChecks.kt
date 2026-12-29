@@ -82,7 +82,17 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
             toy.mainAction(if(i==117)1 else 0)
             animate(.54f)
             when(i) {
-                111->check(toy.d.n("heat")==2)
+                111->{
+                    check(toy.d.n("heat")==2)
+                    fun pose(name:String)=checkNotNull(part(name).components[TransformComponent::class.java])
+                    val start=pose("FlameJet5").position
+                    val twist=pose("Flame0").eulerAngles
+                    val ash=pose("Ember17").position
+                    animate(.872f)
+                    check(pose("FlameJet5").position!=start && pose("Flame0").eulerAngles!=twist)
+                    check(pose("Ember17").position!=ash)
+                    for(j in 0..8)check(pose("FlameJet$j").scaleVector.x>0f)
+                }
                 112->{
                     check(visible("Feed1"))
                     fun pose(name:String)=checkNotNull(part(name).components[TransformComponent::class.java])

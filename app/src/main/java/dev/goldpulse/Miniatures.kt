@@ -245,9 +245,10 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
             detached=next
             if(!current() || !currentCoroutineContext().isActive)return
             val bounds=next.getVisualBounds(next,true,false)
-            // The planets sweep far outside the bounds of a single initial
-            // pose. Keep the dial centred and its close-up tappable.
+            // Account for motion beyond the loaded pose. Fire needs room
+            // above the bowl when a tap feeds an already strong updraft.
             val spanLocal=when(id){
+                111->Vector3(3.35f,3.5f,3.35f)
                 114->Vector3(3.93f,3.05f,3.93f)
                 116->Vector3(11.72f,8.64f,11.72f)
                 // Ears and the waving tail clear the window during a full hop.
@@ -255,6 +256,7 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
                 else->bounds.size
             }
             val center=when(id){
+                111->Vector3(0f,1.48f,0f)
                 114->Vector3(0f,-.121f,0f)
                 116->Vector3(0f,0f,0f)
                 117->Vector3(0f,1.32f,0f)

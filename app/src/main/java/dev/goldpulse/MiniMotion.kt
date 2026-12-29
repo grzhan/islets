@@ -66,6 +66,18 @@ internal class MiniMotion(private val root:Entity) {
             size("Flame$i",1f+.088f*sin(.944f*a),y,1f+.105f*cos(a*.81f))
             rotate("Flame$i",7.79f*sin(a),40.68f*sin(t*1.61f+i),7.96f*cos(a*.74f))
         }
+        repeat(9){i->
+            val u=(t*(.73f+i%5*.089f)+i*.28473f)%1f
+            val a=2.39267f*i+.128f*sin(t*2.73f+i)
+            val kick=(1-age/1.42f).coerceIn(0f,1f)
+            val pulse=sin(Math.PI.toFloat()*u)
+            val expand=.005f+pulse*pulse*(.791f+.214f*sin(4*i+t))*(.75f+.142f*h+.22f*kick)
+            val r=(.641f+.081f*(i%5))*(1-.522f*u)+.12f*sin(i+u*8.72f)
+            val y=.445f+u*(.886f+.274f*h+.157f*cos(5f*i)+.17f*kick)
+            at("FlameJet$i",sin(a)*r+.141f*sin(6.32f*u+a),y,cos(a)*r)
+            size("FlameJet$i",expand,expand*(.79f+.599f*u),expand)
+            rotate("FlameJet$i",-10.084f*cos(a)+8.652f*sin(8.07f*u+i),57.296f*(a+.63f*sin(6*u)),16.157f*sin(a))
+        }
         repeat(24){i->
             val u=(t*(.244f+i%5*.027f)+i*.17331f)%1f
             val a=.73f*i

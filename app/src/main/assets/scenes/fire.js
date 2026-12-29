@@ -8,7 +8,7 @@ scenes[75]=scenes[111]=function(k) {
  const {turn,sweep,smoothJoin,pow}=k;
  const fade=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)};
  const candles=[];
- const base=group(root,'Hearth'),sparks=[],tongues=[];
+ const base=group(root,'Hearth'),sparks=[],tongues=[],jets=[];
  const fireLight=new T.PointLight(0xff8226,11,7.4,1.66);
  fireLight.position.set(.07,1.18,.26);
  scene.add(fireLight);
@@ -211,46 +211,115 @@ scenes[75]=scenes[111]=function(k) {
      arc(base,[[x,.264,1.024],[x,.221,1.082],[x-.069,.137,1.044]],.015,gold,3,8)
    }
  }else {
-   // Fluted cast-iron fire bowl on three brass feet. Ash, slate and small
-   // cinders follow the inside curve instead of a perfectly regular ring.
-   turn(base,0,0,0,[[0,-.052],[1.224,-.052],[1.388,-.037],[1.493,.004],[1.562,.066],[1.614,.137],
-     [1.608,.19],[1.58,.22],[1.542,.241],[1.497,.239],[1.452,.206],[1.381,.169],[1.216,.149],[0,.129]],iron,3,96);
-   ring(base,0,.086,0,1.596,.021,0xc98c4f,3,108);
-   ring(base,0,.023,0,1.527,.014,0xb4753e,3,96);
-   for(let j=0;j<3;j++){
-     const a=tau*j/3;
-     cyl(base,sin(a)*1.196,-.066,cos(a)*1.196,.139,.127,.107,iron,3,24,.029)
+   // Rolled bronze lip, a hammered iron shroud, and an inset copper fret
+   // over the vents. The sunrise emblem repeats above three splayed feet.
+   const brass=0xc68a46,aged=0x805033,rim=0xe4b267,body=0x2b2631;
+   const profile=[[0,-.148],[1.042,-.148],[1.174,-.144],[1.266,-.127],[1.385,-.091],
+     [1.466,-.04],[1.498,-.009],[1.54,.024],[1.561,.062],[1.575,.098],[1.58,.123],
+     [1.593,.129],[1.611,.135],[1.626,.15],[1.63,.182],[1.623,.199],[1.601,.211],[1.583,.215],
+     [1.56,.216],[1.536,.21],[1.504,.188],[1.43,.158],[1.303,.147],[1.229,.142],[0,.13]];
+   const plate=patch(base,192,profile.length-1,(u,v,i,j)=>{
+     const a=tau*u,[r,y]=profile[j];
+     const groove=pow(.5+.5*cos(72*a+1.3*v),2)*fade(2,6,j)*(1-fade(9,11,j));
+     const rad=r+.008*groove;
+     const sheen=.274+.31*sin(a*8+cos(4*a+3*v))+.19*cos(63*a+11.9*v);
+     const c=rgb(0x1f1c27,0x694e42,sheen*(.62+.38*groove));
+     c.lerp(color(0x121320),.59*fade(20,23,j));
+     return [rad*sin(a),y,rad*cos(a),c]
+   },0xffffff,3);
+   smoothJoin(plate,192,profile.length-1);
+   for(const [y,d,g,c] of [[-.093,1.387,.016,aged],[-.051,1.455,.019,brass],[-.022,1.49,.008,rim],
+     [.127,1.593,.009,rim],[.166,1.619,.018,aged],[.193,1.621,.011,brass],[.217,1.565,.008,rim]]){
+     ring(base,0,y,0,d,g,c,3,128)
    }
-   for(let i=0;i<18;i++){
-     const a=tau*(i+.097*rnd())/18,r=1.359+.051*rnd();
-     const grey=rgb(0x232532,0x635447,rnd()*.862),h=.119+rnd()*.171;
-     const o=rock(base,r*sin(a),.298,r*cos(a),.223+rnd()*.082,h,.179+.082*rnd(),
-       (x,y,z,f)=>{
-         const grain=pow(.5+.5*cos(x*6.63+y*13+3*z+f+1.273*sin(f*3.4+y*4)),5.4);
-         const fleck=.5+.5*sin(39*x+13.4*z+3.1*sin(y*7));
-         const slate=rgb(grey,0xe1d6bd,.071*grain+.037*fleck);
-         return slate.multiplyScalar(.61+.315*y+.161*grain).lerp(color(0xcf4a13),.581*fade(.27,-1,z)*fade(-.51,.131,y))
-       },1);
-     o.rotation.set(-.108+.236*rnd(),a,.237*(rnd()-.5));
-     const p=o.geometry.attributes.position;
-     for(let j=0;j<p.count;j++){
-       const y=p.getY(j),z=p.getZ(j),x=p.getX(j);
-       const shard=.804-.149*x+.177*z+.15*cos(a*5.);
-       const top=min(shard+.044*y,y,.776+.281*x-.193*z);
-       p.setXYZ(j,clamp(x+.068*sin(4.35*y+a),-.782-.06*z,.861-.123*z),max(top,-.117/h),
-         clamp(z+.118*sin(3.32*x+a),-.743+.19*x,.918-.194*x))
+   for(let i=0;i<12;i++){
+     const a=tau*i/12+.16;
+     const p=group(base,'',sin(a)*1.52,.041,cos(a)*1.52);
+     p.rotation.y=a;
+     const emblem=group(p,'',0,.001,.021);
+     emblem.rotation.x=.559;
+     cyl(emblem,0,0,0,.095,.091,.032,brass,3,20,.01).rotation.x=PI*.5;
+     cyl(emblem,0,0,.019,.081,.083,.017,body,3,18,.006).rotation.x=PI*.5;
+     ring(emblem,0,0,.023,.069,.005,aged,3,19).rotation.x=PI*.5;
+     for(let j=0;j<8;j++){
+       const t=j*PI/4;
+       const q=j%2?.037:.05;
+       oval(emblem,sin(t)*q*.65,cos(t)*q*.65,.026,.008,q*.611,.008,brass,3,7).rotation.z=-t
      }
-     o.geometry.computeVertexNormals();
-     const [rows,cols]=o.geometry.userData.grid;
-     smoothJoin(o,cols-1,rows-1,true,true)
+     oval(emblem,0,0,.029,.021,.021,.017,rim,3,10);
+     for(const sign of [-1,1]){
+       for(let j=0;j<4;j++){
+         const s=group(p,'');
+         s.position.x=sign*(.142+.071*j);
+         s.position.z=.02-s.position.x**2*.318;
+         s.rotation.set(.576,sign*(.104+.051*j),-.379*sign,'YXZ');
+         const h=j===0?.053:.061;
+         oval(s,0,0,0,.032,h,.009,0x160d15,3,10);
+         oval(s,0,.006,.003,.018,.681*h,.008,0x932713,2,9);
+         oval(s,0,.017,.008,.01,h*.348,.005,0xe76921,2,7)
+       }
+     }
+     if(i%4===0){
+       const stand=group(p,'',0,-.347,-.205);
+       turn(stand,0,0,0,[[0,.001],[.147,.001],[.167,.006],[.177,.017],[.171,.03],[.136,.042],
+         [.122,.049],[.114,.067],[.105,.073],[.103,.085],[.12,.14],[.155,.18],[.165,.244],[0,.244]],body,3,32);
+       ring(stand,0,.033,0,.153,.012,brass,3,32);
+       ring(stand,0,.075,0,.108,.008,aged,3,29);
+       for(const s of [-1,1]){
+         sweep(stand,[[s*.065,.07,.04],[s*.082,.108,.087],[s*.061,.177,.113],[0,.261,.153]],
+           u=>.025-.013*cos(u*PI),aged,3,14,7);
+         oval(stand,s*.072,.18,.115,.019,.034,.023,brass,3,9).rotation.z=s*.332
+       }
+     }
    }
-   for(let i=0;i<51;i++){
-     const a=tau*i/51,r=.954+rnd()*.314,b=.036+rnd()*.076;
-     rock(base,r*sin(a),.219,r*cos(a),b,b*.84,b*.897,rgb(0x44231e,0x71645c,rnd()))
+
+   // Break up the circumference with tilted, individually sized gneiss
+   // and slate fragments. Veins continue over the corners of each chip.
+   const widths=[.37,.53,.31,.411,.66,.255,.462,.334,.597,.382,.472,.32,.426,.592,.311];
+   const normal=tau/widths.reduce((n,v)=>n+v,0);
+   let angle=-.287;
+   for(const [i,w] of widths.entries()){
+     const step=w*normal,a=angle+step*.5;
+     angle+=step;
+     const r=1.326+.047*rnd();
+     const grey=[0x555262,0x745c51,0x474452,0x59473a,0x716760,0x4a4d50,0x534e50][i%7];
+     const h=.07+.149*rnd()+(i%4===2?.032:0),z0=.145+rnd()*.091;
+     const b=r*Math.tan(step*.5)*(.868+.097*rnd());
+     const phase=.14+i*2.39,lean=.29*sin(phase+.34);
+     function slab(u,v){
+       const t=PI*v,f=sin(t),p=sin(tau*u)*f,q=-cos(t),z=cos(tau*u)*f;
+       const soft=x=>Math.sign(x)*pow(abs(x),.731);
+       const warp=.988+.079*sin(3.8*p+2.3*q+phase)*cos(4*z-phase)+.035*sin(8.3*z-3.6*q+2.5*p+phase);
+       const x=soft(p)*warp-.077*z+.085*q*sin(phase);
+       const y=soft(q)*warp;
+       const depth=soft(z)*warp+.087*q+.084*p;
+       const cap=.801-.171*z+lean*x+.139*sin(phase*1.17);
+       return [clamp(x,-.913-.092*depth,.927+.108*depth),
+         max(-.764,min(y,cap+.023*y,.927-lean*x+.305*z)),clamp(depth,-.847+.108*x,.861-.115*x)]
+     }
+     const slabRock=patch(base,32,19,(u,v)=>{
+       const [x,y,z]=slab(u,v);
+       const c=rgb(grey,0xdac5ab,.04+.06*cos(x*7.87+y*11.423+phase+z*5.137));
+       c.multiplyScalar(.627+.258*y+.111*sin(phase+1.14*z));
+       c.lerp(color(0xf25315),.57*fade(.44,-.812,z)*fade(-.664,.68,y));
+       return [b*x,h*y,z0*z,c]
+     },0xffffff,8);
+     smoothJoin(slabRock,32,19,true,true);
+     slabRock.position.set(r*sin(a),.184+.666*h,r*cos(a));
+     slabRock.rotation.set(.126*sin(phase),a+.122*sin(phase*1.587),.103*cos(phase));
+     slabRock.material.map=k.mapTile(160,80,(u,v,noise)=>{
+       const [x,y,z]=slab(u,v);
+       const g=x+lean*y+.43*z+.046*sin(y*7.39+z*6.7+phase)+.017*sin(11*z-18*y+3*x);
+       const vein=sin(5.3*g+phase+.055*cos(g*69+3*y)+.081*sin(9.41*y+19*z+phase));
+       const mica=Math.exp(-27*abs(vein))+.184*Math.exp(-16*abs(vein-.24));
+       const grit=noise();
+       const c=185+14*sin(42*g+12*z)+7*sin(117*g+27*y)+48*(grit-.32)+78*mica;
+       return [c+9*mica,c-2*mica,c-18*mica]
+     })
    }
-   for(let i=0;i<24;i++){
-     const a=tau*i/24;
-     oval(base,1.562*sin(a),.054,1.562*cos(a),.015,.016,.015,gold,3,10)
+   for(let i=0;i<74;i++){
+     const a=tau*i/74,r=1.131+rnd()*.318,b=.023+rnd()*.056;
+     rock(base,r*sin(a),.192+b*.352,r*cos(a),b,b*.777,b*.897,rgb(0x39212b,0x7d6960,rnd()))
    }
  }
 
@@ -259,7 +328,7 @@ scenes[75]=scenes[111]=function(k) {
  function log(x,y,z,length,r,pitch,angle,burnt=.52){
    const p=group(base,'',x,y,z);
    p.rotation.set(0,angle,pitch,'YXZ');
-   const seed=rnd()*tau,I=volume?31:37,J=volume?42:52;
+   const seed=rnd()*tau,I=volume?49:37,J=volume?68:52;
    function wave(u,a){
      return .037*sin(a*3+seed+u*1.34)+.022*cos(a*6-u*3.)+.027*sin(a*9+u)+
        .024*cos(a*15-2*u+seed)+.026*cos(a*17-3*u)
@@ -285,10 +354,34 @@ scenes[75]=scenes[111]=function(k) {
      if(scale<.937)bark.lerp(color(0x230f11),.61);
      const ash=pow(.5+.5*sin(14*u+2*cos(7*a+seed)),7);
      bark.lerp(color(0x957763),ash*.19*burnt);
-     if(volume)bark.lerp(color(0xbc4516),burnt*.231*pow(sin(PI*u),3));
+     if(volume){
+       bark.lerp(color(0xfb6619),.073+.425*fade(.213,.984,u)+.104*pow(1-fade(.842,1.038,scale),3));
+       bark.lerp(color(0x524d50),ash*.137*fade(.22,.678,u))
+     }
      return [...cylinder(u,a),bark]
    },0xffffff,7,true);
    smoothJoin(tube,I,J,false);
+   if(volume){
+     // Longitudinal fibres split at short cross-fractures as the bark
+     // carbonises. Each island has an ash rim on its windward edge.
+     tube.material.map=k.mapTile(384,256,(u,v,noise)=>{
+       const a=v*tau;
+       const sag=.007*sin(u*34+seed+a*3)+.014*sin(u*10.41+seed+2*a)+.0028*cos(4*a-u*115);
+       const q=a+u*.236+sag*2+.016*cos(31.*u+4*a);
+       const plate=abs(sin(12.*q+.681*cos(9.*u-a*3.)));
+       const cross=abs(sin(39*u+.671*sin(5*a+seed)+.557*sin(q*12+seed)+.09*cos(21.*a+81.*u)));
+       const cell=min(plate,cross);
+       const heat=fade(.14,.847,u)*(.382+.64*fade(-.617,1,cos(4.*a+seed-u*11)))+.158;
+       const fissure=Math.exp(-cell*14.33);
+       const fibre=sin(a*54+sag*24+u*2.1+1.4*sin(16*q+seed))+.63*sin(123*q-4*u+seed);
+       const ash=pow(.5+.5*cos(22*u+3.076*sin(7*a+seed)),5.3)*fade(.22,.61,u);
+       const dust=pow(.5+.5*sin(39*a+.98*cos(9*q+seed+u*23)),5);
+       const bright=171+27*fibre+26*dust+53*ash+58*(noise()-.5);
+       const c=bright*(.352+.648*fade(.041,.274,cell))*(.482+.518*plate);
+       return [c+fissure*heat*471,c+fissure*heat*252+ash*17,c+fissure*heat*57+ash*36]
+     });
+     tube.userData.optics=[.39,.823,false]
+   }
    for(const dir of [-1,1]){
      const t=dir<0?0:1,[x0,y0,z0]=spine(t),q=rnd()*tau;
      const rings=volume?16:21;
@@ -302,6 +395,19 @@ scenes[75]=scenes[111]=function(k) {
        return [x0+dir*(chip+.0023),y0+yp,z0+zp,c]
      },0xffffff,0,dir>0);
      smoothJoin(disk,J,rings);
+     if(volume){
+       disk.material.map=k.mapTile(208,92,(u,v,noise)=>{
+         const a=tau*u;
+         const b=v*(1+.042*sin(3*a+q)+.017*cos(9*a-2*v)+.009*sin(a*17+v*21));
+         const line=.5+.5*sin(84*b+q+sin(b*29+q));
+         const knots=pow(line,3.177);
+         const cut=pow(abs(cos(a*44+q+.415*b)),14);
+         const powder=36*(noise()-.5);
+         const grain=204+powder+43*line-73*knots-36*cut*v;
+         return [grain+9,grain,grain-18]
+       });
+       disk.userData.optics=[.81,.368,false]
+     }
      for(let j=0;j<5;j++){
        const a=seed+j*2.39+.423*rnd(),minR=j===1?.146:.43+.34*rnd();
        const len=.014+.017*rnd();
@@ -345,33 +451,76 @@ scenes[75]=scenes[111]=function(k) {
    return .214+.031*sin(x*8+sin(7*z))+.019*cos(z*19+2*x)+.052*fade(1.232,.14,sqrt(x*x+z*z))
  }
  if(volume){
-   const ash=patch(base,102,27,(u,v)=>{
-     const a=tau*u,x=1.299*v*sin(a),z=1.299*v*cos(a);
+   // The charcoal shelf is one continuous field. Cracks live between
+   // warped cells, with white-hot pinholes at their intersections.
+   const ash=patch(base,147,41,(u,v)=>{
+     const a=tau*u,x=1.289*v*sin(a),z=1.289*v*cos(a);
      const sh=.42+.327*sin(32*x+sin(24*z)*1.69)+.226*cos(45*z+.467*x)+.121*rnd();
-     const c=rgb(0x211316,0x731407,.122+.678*sh);
-     c.lerp(color(0xfe6104),fade(.794,.96,sh)*(1-fade(.786,1,v)));
+     const c=rgb(0x736163,0xfffbed,.43+.557*sh);
      return [x,bedHeight(x,z)+.027*(.81-sh),z,c]
    },0xffffff,2,true);
-   smoothJoin(ash,102,27)
+   smoothJoin(ash,147,41);
+   ash.material.map=k.mapTile(736,162,(u,v,noise)=>{
+     const x=1.289*v*sin(tau*u),z=1.289*v*cos(tau*u);
+     const p=x*41+1.172*sin(27*z+1.6*sin(20*x-3*z)),q=z*31+1.116*cos(19*x+z*16);
+     const a=sin(p+.116*cos(q*3)+.066*sin(p*7));
+     const b=sin(q+.483*a+.128*sin(p*4));
+     const dust=cos(1.917*p+3.712*q)+.61*sin(p*5.16+q*2.01);
+     const crack=Math.exp(-4.08*min(abs(a),abs(b)));
+     const hot=clamp((.713+.382*sin(x*13.2+6*z)+.329*cos(z*11.2)+.076*dust+noise()*.159)*(1-fade(.72,1,v)));
+     const edge=hot*(.369+.941*crack);
+     const c=21+noise()*21+11*dust;
+     return [c+341*edge,c*.62+159*edge**1.61,c*.74+54*pow(edge,2.58)]
+   });
+   ash.userData.optics=[.163,.931,false]
+
  }
- for(let i=0;i<(volume?128:115);i++){
-   const a=rnd()*tau,d=sqrt(rnd()),b=.033+rnd()**2*.128;
+ for(let i=0;i<(volume?161:115);i++){
+   const a=rnd()*tau,d=sqrt(rnd()),b=(volume?.023:.033)+rnd()**2*(volume?.116:.128);
    const x=d*sin(a)*(volume?1.191:1.391),z=d*cos(a)*(volume?1.165:.864);
-   const bright=rnd()<.59,heat=rnd(),e=volume?bedHeight(x,z):.119;
+   const bright=rnd()<(volume?.79:.59),heat=rnd(),e=volume?bedHeight(x,z):.119;
    const c=rgb(0xd22d08,0xffb421,.84*heat);
    const o=rock(base,x,e+b*.274*rnd(),z,b,b*.764,b*1.14,(p,q,v,f)=>{
      const dark=rgb(0x1a0f14,0x917568,.613*max(0,q)**3);
+     if(volume){
+       const ridge=abs(sin(6.18*p-3.7*q+4.3*v+heat*4+.6*sin(4.5*p+4.5*v)));
+       const layer=.5+.5*cos(7.8*p+4.73*q+4.21*v+3.8*sin(5*q+i));
+       const gem=rgb(0x9d1f06,0xffbf48,heat*pow(layer,.729));
+       const chip=rgb(0x24171d,0xac8973,.173*layer+.637*max(0,q)**4);
+       const burn=fade(-.652,.774,.38-ridge+.258*layer)*(.832+.168*heat);
+       return bright?rgb(chip,gem,clamp(burn+.43*fade(.28,-.72,q))):chip
+     }
      const stripe=.5+.5*sin(6.26*p-4.83*q+3.81*v+heat*4);
      return bright?rgb(dark,c,.091+.907*fade(.317,.94,stripe)*(.831-.216*q)):dark
    });
+   if(volume){
+     const g=o.geometry,pts=g.attributes.position,phase=a+.178*i;
+     for(let j=0;j<pts.count;j++){
+       const x=pts.getX(j),y=pts.getY(j),z=pts.getZ(j);
+       const cap=.714+.216*sin(phase)+.226*z-.151*x;
+       pts.setXYZ(j,min(.852+.059*z,max(-.865+.177*y,x)),max(-.773,min(y,cap,.813-.326*z)),
+         min(.861-.181*x,max(-.807-.18*y,z)))
+     }
+     g.computeVertexNormals();
+     const [rows,cols]=g.userData.grid;
+     smoothJoin(o,cols-1,rows-1,true,true)
+   }
    if(bright){
      o.material=material(0xffffff,2).clone();o.material.vertexColors=true
    }
  }
  if(volume){
-   for(let i=0;i<6;i++){
-     const a=i*PI/3+.094*sin(4.21*i);
-     log(.538*cos(a),.833+.027*cos(a),.538*sin(a),1.544+.128*rnd(),.166+.047*rnd(),.466+.107*rnd(),PI-a,.791)
+   // A twisted five-log lay. Each butt sits on the coal bed and the
+   // free ends meet their neighbours round a hollow chimney.
+   for(let i=0;i<5;i++){
+     const a=i*tau/5+.083*sin(4.219*i)+.435,b=a+1.164;
+     const radius=.174+.039*cos(i*4.37+.453);
+     const lo=1.043+.053*cos(a*2.311),hi=.234+.028*sin(3.83*a);
+     const x=lo*cos(a),z=lo*sin(a),X=hi*cos(b),Z=hi*sin(b);
+     const y=bedHeight(x,z)-.007+radius*.781,Y=1.116+.169*sin(a*1.49+.051);
+     const length=Math.hypot(x-X,z-Z,Y-y);
+     log(.5*(x+X),.5*(y+Y),.5*(z+Z),length,radius,
+       Math.asin((Y-y)/length),Math.atan2(z-Z,X-x),.867)
    }
  }else{
    log(-.358,.423,-.49,2.111,.245,.071,.163,.636);
@@ -446,54 +595,88 @@ scenes[75]=scenes[111]=function(k) {
    proxy=plane;
    bloom(.06,1.09,.998,4.42,.469)
  }else {
-   // A real three-dimensional set of twisting, partially transparent gas
-   // envelopes. Their roots stay on the wood as individual tips flutter.
-   function emissive(opacity){
-     const m=new T.MeshBasicMaterial({color:0xffffff,side:T.DoubleSide,transparent:true,opacity,depthWrite:false});
-     m.userData.finish=2;
-     return m
+   // The curves are closed in azimuth, so neither the folds nor the
+   // glow have a fixed viewing direction. Hot gas collects in veins
+   // following the rising flow. Cooler edges thin and detach near the tip.
+   function flareMap(seed,layer){
+     const wick=layer===0,glow=layer===2;
+     const warm=wick?[255,255,223]:glow?[255,107,14]:[255,221,99];
+     const rust=wick?[255,103,6]:glow?[219,27,3]:[255,46,3];
+     return k.mapTile(144,88,(u,v)=>{
+       const a=tau*v+seed,p=u*7.8+seed;
+       const eddy=.37*sin(p*1.93+3*a)+.22*cos(2*a-4.15*p+1.201*sin(3*a+p))+.057*sin(7*a+8.4*p);
+       const line=a+.473*sin(1.4*p)+.2*cos(3.311*p+a)+.33*eddy;
+       const streak=cos(4*line-1.51*p+1.073*sin(2*line+p));
+       const shape=.33*sin(2*line+p)+.28*cos(3*line-1.6*p)+.12*streak+.9*eddy;
+       const tail=u+.19*shape+.052*cos(3*a+1.38*p);
+       const rise=fade(.011,.173,u-.07*shape);
+       const smoulder=fade(.14,.339,u)-fade(.304,1.04,tail);
+       const veins=fade(.49,1,streak)*fade(.11,.41,u);
+       const hot=clamp(.17+smoulder*(wick?.79:.732)+.22*shape+.35*veins-.415*fade(.53,.901,u));
+       const edge=fade(.091,.663,u);
+       const taper=(1-fade(.69,.995,u))*(1-fade(glow?.19:.47,.99,tail));
+       const fold=fade(-.616,.213,shape-.36*(u-.6)+.283*streak);
+       const alpha=rise*taper*((wick?.71:.45)+fold*(wick?.29:.55))*
+         (1-edge*(1-fade(-.658,-.288,shape)))*(1-.51*fade(.57,.94,-streak));
+       const blue=wick||glow?0:.73*(1-fade(.026,.212,u))*fade(.15,.64,shape);
+       const tint=(i,x)=>((1-hot)*rust[i]+warm[i]*hot)*(1-blue)+blue*x;
+       return [tint(0,101),tint(1,125),tint(2,247),alpha]
+     })
    }
-   function plume(p,h,r,angle,d,layer){
-     const shell=layer===1,core=layer===0;
-     const I=core?24:29,J=core?11:14;
-     const glass=emissive(core?.964:shell?.816:.527);
+   function plume(p,h,r,angle,d,layer,seed,free=false){
+     const wick=layer===0,halo=layer===2;
+     const I=free?28:41,J=free?14:22;
+     const m=new T.MeshBasicMaterial({map:flareMap(seed,layer),side:T.DoubleSide,
+       transparent:true,opacity:halo?.173:wick?.716:free?.537:.462,depthWrite:false});
+     m.userData.finish=2;
      const ling=patch(p,I,J,(u,v)=>{
-       const a=tau*v,phase=angle+u*(shell?6.673:5.23),t=core?u*.729:shell?u:u*.891;
-       const climb=h*t;
-       const wobble=(.93+.162*sin(2.216*phase+.52)+.077*cos(7.612*t+angle));
-       const swell=.64+.61*sin(PI*u+.146)+.11*cos(PI*3.74*u+angle);
-       const flame=r*(core?.637:shell?1:1.238)*swell*(1-u)**.759*wobble;
-       const edge=(1.+.201*sin(a*3.+phase)+.123*cos(a*2.-.74*phase));
-       const bend=r*(.212+.527*t)*sin(phase+1.046)*sin(1.617*PI*t+angle);
-       const radial=(layer===2?.091:0)+.112*sin(phase+angle*.515)*t-d*(.283*t+.41*t*t);
-       const x=sin(angle)*radial+cos(angle)*bend+flame*edge*cos(a);
-       const z=cos(angle)*radial-sin(angle)*bend+flame*(.667+.22*sin(phase))*edge*sin(a);
-       const y=climb+(.025+.069*u)*sin(2*a+phase)*sin(PI*u);
-       const hot=fade(.0,.238,u)*(1-fade(.227,.842,u));
-       const light=clamp(hot*(.871+.129*cos(a*2-3*u))+(.047+.141*cos(a+phase))*(1-u));
-       const warm=core?rgb(0xff800e,0xfff7ae,light):shell?rgb(0xff4b05,0xffbf35,light):rgb(0xd02704,0xff8712,light);
-       const c=warm.lerp(color(core?0xff6810:0xff3201),fade(.622,.93,u)*.766);
-       const alpha=fade(.0,.139,u)*(1-fade(core?.548:shell?.588:.274,.999,u))*(.662+.338*pow(.5+.5*cos(a*3.+phase),2.));
-       return [x,y,z,c,alpha]
-     },glass,0,false);
+       const a=tau*v,t=u*(wick?.831:halo?1.026:1);
+       const phase=seed+t*(7.621+1.683*sin(2*seed));
+       const swell=(.62+.553*sin(PI*u+.086)+.17*cos(7.912*u+seed));
+       const wood=.119*sin(2.275*phase+angle)+.091*cos(2.81*phase-1.98*seed);
+       const flame=r*(wick?.671:halo?1.311:1)*swell*pow(1-u,.693)*(1+wood);
+       const edge=1+.204*sin(a*3+phase)+.11*cos(a*2-.94*phase)+
+         .088*sin(a*5-1.792*phase)+.076*sin(4*a+2.3*phase+sin(a*3+phase));
+       const bend=r*(.141+.455*t)*sin(phase+.762)*sin(4.17*t+seed)+.158*r*t*sin(2.21*phase);
+       const radial=(halo?.009:0)+r*(.128+.392*t)*sin(phase+angle*.515)*t-d*(.15*t+.451*t*t);
+       const dx=flame*edge*cos(a),dz=flame*(.595+.177*sin(phase))*edge*sin(a);
+       const twist=angle+t*(1.482+.621*sin(seed*2));
+       const x=sin(angle)*radial+cos(angle)*bend+cos(twist)*dx+sin(twist)*dz;
+       const z=cos(angle)*radial-sin(angle)*bend+cos(twist)*dz-sin(twist)*dx;
+       const y=h*(t+(.017+.028*u)*sin(2*a+phase)*sin(PI*u));
+       return [x,y,z]
+     },m);
      smoothJoin(ling,I,J,false);
-     ling.renderOrder=core?2:shell?3:4
+     ling.userData.optics=[.048,.982,false]
    }
    for(let j=0;j<12;j++){
-     const a=j*2.399,d=.078+.779*(j/12)**.789;
-     const p=group(root,'Flame'+j,sin(a)*d,.412,cos(a)*d);
-     const h=2.418-1.373*d+.273*sin(3.18*a+.79),r=.426-.194*d;
-     plume(p,h,r,a,d,0);
-     plume(p,h,r,a,d,1);
-     if(j%2===0)plume(p,h*1.11,r,a+.19,d,2);
-     if(j<7)plume(p,h*.84,r*.643,a+1.766,d*.72,1);
+     const a=j*2.399,d=.08+.788*(j/12)**.795;
+     const p=group(root,'Flame'+j,sin(a)*d,.315+.061*sin(a*2.82),cos(a)*d);
+     const h=2.467-1.477*d+.218*sin(3.18*a+.79),r=.409-.177*d;
+     const seed=1.97*j+.377;
+     plume(p,h,r,a,d,0,seed);
+     plume(p,h,r,a,d,1,seed);
+     if(j%2===0)plume(p,h*1.06,r,a,d,2,seed);
      tongues.push(p)
+   }
+   // Separately advected jets peel away from the attached flame sheet.
+   // The displaced origin of each jet travels with its own updraft.
+   for(let i=0;i<9;i++){
+     const jet=group(root,'FlameJet'+i);
+     const a=2.39267*i;
+     plume(jet,.836+.136*cos(2*a),.189+.066*cos(a),a,.126,1,5.*a+.63,true);
+     jets.push(jet)
    }
  }
 
  for(let i=0;i<(volume?24:52);i++){
    const p=group(root,'Ember'+i);
    oval(p,0,0,0,.008+.004*(i%2),.013+.011*(i%4),.009,i%3?0xff9b2c:0xffedaa,2,6);
+   if(volume){
+     const h=.053+.021*(i%4);
+     sweep(p,[[0,0,0],[.003,-h*.47,.003],[.018*cos(i),-h,.004]],u=>.0064*(1-.944*u),
+       (u,a)=>rgb(0xffe589,0xc92802,u),2,7,6)
+   }
    if(volume&&i%3===2){
      const halo=new T.MeshBasicMaterial({color:0xff5811,side:T.DoubleSide,transparent:true,opacity:.071,depthWrite:false});
      halo.userData.finish=2;
@@ -566,13 +749,24 @@ scenes[75]=scenes[111]=function(k) {
        p.scale.set(1+.088*sin(a*.944),height,1+.105*cos(a*.81));
        p.rotation.set(sin(a)*.136,.71*sin(t*1.61+i),cos(a*.74)*.139)
      }
+     for(let i=0;i<jets.length;i++){
+       const p=jets[i],u=(t*(.73+i%5*.089)+i*.28473)%1;
+       const a=2.39267*i+.128*sin(t*2.73+i);
+       const pulse=sin(PI*u);
+       const expand=.005+pulse*pulse*(.791+.214*sin(4*i+t))*(.75+.142*heat+.22*kick);
+       const r=(.641+.081*(i%5))*(1-.522*u)+.12*sin(i+u*8.72);
+       const y=.445+u*(.886+.274*heat+.157*cos(5*i)+.17*kick);
+       p.position.set(sin(a)*r+.141*sin(6.32*u+a),y,cos(a)*r);
+       p.scale.set(expand,expand*(.79+.599*u),expand);
+       p.rotation.set(-.176*cos(a)+.151*sin(8.07*u+i),a+.63*sin(6*u),.282*sin(a))
+     }
      for(let i=0;i<sparks.length;i++){
        const p=sparks[i],u=(t*(.244+i%5*.027)+i*.17331)%1,a=.73*i;
        const r=(.312+i%6*.129)*(volume?.892:1);
        p.position.set(cos(a)*r+.216*sin(a+u*7.)+.119*cos(a+u*5.2),.43+u*(1.23+heat*.336+i%3*.283),volume?sin(a)*r:.32+.572*sin(a));
        p.rotation.z=.261*cos(u*9.32+i);p.scale.setScalar(.057+sin(PI*u)*(.529+i%4*.192))
      }
-     if(volume)orbit([0,1.302,0],max(6.318,6.19/view.aspect),view.yaw+.25,.267+view.pitch,38);
+     if(volume)orbit([0,1.047,0],max(6.648,6.44/view.aspect),view.yaw+.25,.267+view.pitch,38);
      else orbit([0,1.835,.522],max(8.746,13.78/view.aspect),view.yaw,.112+view.pitch,34);
    }
  }

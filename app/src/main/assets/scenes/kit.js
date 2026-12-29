@@ -247,6 +247,24 @@ function studio(T,id,volume,initial={}) {
     return changeLight
   }
 
+  // Procedural RGBA swatches use deterministic noise independent of scene
+  // geometry. glTF embeds these exact pixels after baking self-occlusion.
+  const tiles=[];
+  function mapTile(w,h,paint){
+    const data=new Uint8ClampedArray(w*h*4);
+    let state=24179;
+    const noise=()=>(state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296;
+    for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+      const p=paint((i+.5)/w,(j+.5)/h,noise);
+      const n=4*(j*w+i);
+      data[n]=p[0];data[n+1]=p[1];data[n+2]=p[2];data[n+3]=255*(p[3]??1)
+    }
+    const t=new T.DataTexture(new Uint8Array(data.buffer),w,h,T.RGBAFormat);
+    t.colorSpace=T.SRGBColorSpace;t.minFilter=t.magFilter=T.LinearFilter;t.needsUpdate=true;
+    tiles.push(t);
+    return t
+  }
+
   function dir(col,intensity,x,y,z){
     const l=new T.DirectionalLight(col,intensity);l.position.set(x,y,z);scene.add(l);return l
   }
@@ -343,10 +361,17 @@ function studio(T,id,volume,initial={}) {
     }
     for(const child of node.children.slice())if(child.isGroup && !child.name && !child.children.length)node.remove(child)
   }
-  const kit={T,scene,root,camera,volume,state,view,id,rnd,PI,tau,sin,cos,abs,pow,sqrt,max,min,clamp,vec,color,rgb,group,material,mesh,oval,box,cyl,ring,stick,arc,patch,rock,turn,smoothJoin,sweep,cluster,aura,previewLight,dir,lights,shader,plain,backdrop,shade,orbit};
+  const kit={T,scene,root,camera,volume,state,view,id,mapTile,rnd,PI,tau,sin,cos,abs,pow,sqrt,max,min,clamp,vec,color,rgb,group,material,mesh,oval,box,cyl,ring,stick,arc,patch,rock,turn,smoothJoin,sweep,cluster,aura,previewLight,dir,lights,shader,plain,backdrop,shade,orbit};
   const controller=scenes[id](kit)||{};
   scene.updateMatrixWorld(true);
   batch(root);
   sourceMaterials.clear();
+  if(tiles.length){
+    const cleanup=controller.release;
+    controller.release=function(){
+      for(const tile of tiles)tile.dispose();
+      tiles.length=0;cleanup?.call(this)
+    }
+  }
   return {...kit,...controller}
 }
