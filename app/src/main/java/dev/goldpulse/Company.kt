@@ -1,0 +1,558 @@
+package dev.goldpulse
+
+import android.graphics.*
+import java.time.*
+import java.time.temporal.ChronoUnit
+import org.json.JSONObject
+import kotlin.math.*
+import kotlin.random.Random
+
+internal fun Face.company() {
+    when(id){
+        81->oracle()
+        82->pet()
+        83->garden()
+        84->letters()
+        85->woodblock()
+        86->story()
+        87->wheel()
+        88->diceCup()
+        89->moods()
+        90->capsules()
+    }
+}
+// The least significant bit is the bottom line. Three tosses count 2 or 3 each.
+private val names64=listOf(
+    "坤 复 师 临 谦 明夷 升 泰","豫 震 解 归妹 小过 丰 恒 大壮",
+    "比 屯 坎 节 蹇 既济 井 需","萃 随 困 兑 咸 革 大过 夬",
+    "剥 颐 蒙 损 艮 贲 蛊 大畜","晋 噬嗑 未济 睽 旅 离 鼎 大有",
+    "观 益 涣 中孚 渐 家人 巽 小畜","否 无妄 讼 履 遁 同人 姤 乾"
+).flatMap{it.split(" ")}
+private val reflections=listOf(
+    "听完再开口 回到起点 分好角色 走近看看 留一分余地 护住微光 向前一小步 交换好消息",
+    "分享期待 接住意外 解开一个结 说清边界 留心小事 记录丰收 保持节奏 给力量留方向",
+    "找到同伴 耐心开局 辨认险滩 约定尺度 寻找另一条路 善始善终 回看源头 等风来",
+    "相聚叙旧 顺应变化 先歇一会 真心交谈 倾听回应 换种做法 卸下一点负担 作出取舍",
+    "舍去多余 照料自己 请教他人 给生活做减法 适时停步 修饰细节 整理旧事 积累准备",
+    "把成果拿出来 直面难题 留待明日 尊重不同 轻装前行 看清当下 把想法煮熟 分享所得",
+    "退一步观察 互相成就 让压力消散 言行一致 日进一步 关心身边人 以柔相待 积少成多",
+    "先疏通再行动 保持真诚 听听另一面 谨慎落脚 留点距离 寻求共识 欢迎偶遇 主动开个头"
+).flatMap{it.split(" ")}
+internal fun hexagram(tosses:List<Int>,changed:Boolean):Int {
+    require(tosses.size<=6 && tosses.all{it in 6..9})
+    return tosses.withIndex().sumOf{(i,n)->if(if(changed)n==6 || n==7 else n%2==1)1 shl i else 0}
+}
+private fun Face.oracle() {
+    val rows=d.strings("signs").mapNotNull{it.toIntOrNull()}
+    val cast=hexagram(rows,false);val change=hexagram(rows,true)
+    val done=rows.size==6
+    val gold=colors.tone("90601B","FFD29B")
+    val copper=colors.tone("AC493F","FF938B")
+    val coins=d.strings("coins")
+    box(20,65,440,213,fade(gold,22),23)
+    fun drawHex(x:Int,code:Int,changed:Boolean) {
+        for(i in 0..5){
+            val y=218f-i*23
+            val active=i<rows.size
+            val moving=rows.getOrNull(i) in listOf(6,9)
+            val c=when{!active->fade(muted,55);moving->copper;else->ink}
+            if(!active || code and (1 shl i)!=0)line(x-48f,y,x+48f,y,c,7f)
+            else {line(x-48f,y,x-8f,y,c,7f);line(x+8f,y,x+48f,y,c,7f)}
+            if(moving && !changed)dot(x+64f,y,4f,copper)
+        }
+    }
+    drawHex(117,cast,false)
+    if(done) {
+        middle("本卦 · ${names64[cast]}",90,17,gold,181,117)
+        middle("变卦 · ${names64[change]}",90,17,gold,181,353)
+        drawHex(353,change,true)
+        middle("→",173,25,muted)
+        middle("${reflections[cast]}   ·   ${reflections[change]}",258,17,ink)
+    }else {
+        middle("已得 ${rows.size} / 6 爻",91,16,muted,180,117)
+        middle(if(rows.isEmpty())"三钱起卦" else listOf("老阴","少阳","少阴","老阳")[rows.last()-6],111,22,gold,208,327)
+        val t=((now-v.l("toss"))/420f).coerceIn(0f,1f)
+        for(i in 0..2) {
+            val x=257f+i*68;val y=162-16*sin(t*PI).toFloat()
+            val face=coins.getOrNull(i)=="3"
+            g.save();g.translate(x,y);g.scale(1f,max(.12f,abs(cos(t*PI*3).toFloat())))
+            dot(0f,0f,29f,col("AD6C23"));dot(0f,-1f,27f,if(face)col("FFC875") else col("D7A762"))
+            dot(0f,-1f,21f,col("B97B31"),1.6f)
+            box(-7,-8,15,15,col("835126"),2)
+            if(face)for(j in 0..3){g.rotate(90f);dot(0f,15f,2f,col("A9671E"))}
+            g.restore()
+        }
+        middle(if(coins.isEmpty())"从初爻往上" else coins.joinToString("  +  ")+"  =  "+rows.last(),227,16,muted,209,324)
+        middle("模拟铜钱  ·  仅供娱乐",261,14,muted)
+    }
+    fun toss(){
+        val a=List(3){Random.nextInt(2,4)}
+        val next=rows+a.sum()
+        val history=if(next.size==6)listOf(obj("at" to System.currentTimeMillis(),"a" to hexagram(next,false),"b" to hexagram(next,true)))+d.rows()else d.rows()
+        d.set("signs" to next.map{it.toString()},"coins" to a.map{it.toString()},"rows" to history.take(20))
+        v.set("toss" to System.currentTimeMillis())
+    }
+    fun reset(){d.set("signs" to null,"coins" to null)}
+    buttons("回看" to {
+        val history=d.rows()
+        pad.choose("最近二十卦 · 仅供娱乐",history.map{briefTime(it.optLong("at"))+"  "+names64[it.optInt("a")]+" → "+names64[it.optInt("b")]}){i->
+            val a=history[i].optInt("a");val b=history[i].optInt("b")
+            pad.read("随想 · 仅供娱乐","${names64[a]}   ${reflections[a]}\n${names64[b]}   ${reflections[b]}")
+        }
+    },(if(done)"重起" else "说明") to {
+        if(done)reset() else pad.read("起卦方法","每次掷三枚铜钱，每枚取 2 或 3，合计得一爻。自下而上共六次。6 是老阴，9 是老阳，变爻用红色标出。7 和 8 分别是少阳和少阴。仅供娱乐。")
+    },(if(done)"看卦意" else if(rows.isEmpty())"掷铜钱" else "再掷一次") to {
+        if(!done)toss()else pad.read("卦意随想 · 仅供娱乐","本卦 ${names64[cast]}    ${reflections[cast]}\n变卦 ${names64[change]}    ${reflections[change]}\n"+if(cast==change)"六爻无变化。" else "红色标出变化的爻。\n想一想，今天有什么可以试着改变？")
+    })
+}
+private val looks=listOf("本色","海风围巾","小花冠","星星发卡","岛主帽")
+private val rewards=listOf(0,1,3,6,10)
+private val petColors=listOf("81DCCB","FFBB8D","9CBAFD","DBAFFB")
+internal data class Creature(val food:Int,val play:Int,val sleep:Int)
+internal fun petNeeds(r:Record,ms:Long):Creature {
+    val hours=(ms-r.l("at",ms)).coerceAtLeast(0)/3600000.0
+    val rest=r.b("asleep")
+    return Creature((r.n("food",75)-(hours*4).toInt()).coerceIn(0,100),
+        (r.n("play",72)-(hours*2).toInt()).coerceIn(0,100),
+        (r.n("sleep",80)+(hours*if(rest)16 else -3).toInt()).coerceIn(0,100))
+}
+private fun Face.spirit(x:Float,y:Float,body:Int,rest:Boolean,hat:Int,t:Double,happy:Boolean) {
+    val bounce=(if(rest)2 else 5)*sin(t*2.4)
+    val stroke=col("23374B")
+    val cream=col("FFF7D9")
+    g.save();g.translate(x,y)
+    val p=Paint(Paint.ANTI_ALIAS_FLAG)
+    fun oval(cx:Float,cy:Float,w:Float,h:Float,c:Int){
+        p.color=c;g.drawOval(cx-w,cy-h,cx+w,cy+h,p)
+    }
+    oval(0f,68f,73f,12f,col("2D163047"))
+    g.translate(0f,bounce.toFloat())
+    if(happy)g.translate(0f,-abs(11*sin(t*8)).toFloat())
+    if(rest)g.scale(1.04f,.89f)
+    // A pebble-shaped little island with tidal fins, two sprouting leaves and a foam belly.
+    for(i in listOf(-1,1)){
+        g.save();g.scale(i.toFloat(),1f);g.rotate(if(happy)-34f else -6f,55f,14f)
+        oval(64f,18f,24f,13f,body)
+        g.restore()
+        oval(32f*i,57f,17f,11f,col("416A7E"))
+    }
+    oval(0f,9f,69f,58f,body);oval(0f,20f,55f,42f,cream)
+    oval(-27f,-30f,16f,6f,col("70FFFFFF"))
+    g.save();g.rotate((sin(t*2)*6).toFloat(),0f,-43f)
+    line(0f,-41f,0f,-61f,col("2B9C77"),5f)
+    for(i in listOf(-1,1)){
+        g.save();g.rotate(i*33f,0f,-62f);oval(i*13f,-62f,16f,8f,col(if(i==1)"47AC65" else "76C65C"));g.restore()
+    }
+    g.restore()
+    for(i in listOf(-1,1)){
+        if(rest || t%4.23<.16)arc(i*23f,0f,8f,15f,150f,stroke,3f)
+        else {
+            oval(i*23f,4f,5.5f,8f,stroke)
+            dot(i*23f-1,1f,2.1f,Color.WHITE)
+        }
+        oval(i*35f,18f,9f,5f,col("FFAB9B"))
+    }
+    if(happy)oval(0f,19f,7f,7f,col("D67762"))else arc(0f,13f,7f,16f,148f,stroke,2.8f)
+    when(hat){
+        1->{arc(0f,-9f,59f,34f,112f,col("EB7256"),11f);line(37f,39f,58f,60f,col("CF4E49"),12f)}
+        2->for(k in -2..2){
+            val x1=20f*k;val y1=-35f+3*k*k
+            for(i in 0..5)dot(x1+cos(i*PI/3).toFloat()*7,y1+sin(i*PI/3).toFloat()*7,4.6f,col("FFF7ED"))
+            dot(x1,y1,5f,col("F4BD3D"))
+        }
+        3->{star(45f,-30f,20f,true);dot(45f,-30f,6f,col("FFCC42"))}
+        4->{tint(-39f,-69f,78f,33f,11f,col("405287"),col("23344C"));line(-44f,-37f,44f,-37f,col("313864"),10f);line(-35f,-47f,35f,-47f,col("E9BA61"),6f)}
+    }
+    if(rest)text("z Z",59f,-41f,20f,accent,660)
+    g.restore()
+}
+private fun Face.pet() {
+    val name=d.s("name")
+    val needs=petNeeds(d,now)
+    val rest=d.b("asleep")
+    val age=ChronoUnit.DAYS.between(localDate(d.l("birth",now)),today).coerceAtLeast(0)
+    val focused=pad.store.record(1).focusLog().size
+    val unlocked=max(d.n("earned"),focused)
+    val happy=now-v.l("happy")<2700
+    val body=col(petColors[d.n("skin")])
+    box(20,62,213,216,fade(body,68),33)
+    glow(126f,168f,112f,fade(body,100))
+    spirit(126f,163f,body,rest,d.n("hat"),now%600000/1000.0,happy)
+    middle(if(name.isEmpty())"潮芽" else "$name · 第 ${age+1} 天",264,16,ink,191,126)
+    fun color(){pad.choose("外观",listOf("海盐青","柑橘橙","天空蓝","丁香紫")){d.set("skin" to it)}}
+    if(name.isEmpty()){
+        label("一只潮芽",254,112,194,24,ink,670)
+        lines("住在海边的小岛上。喂食、陪玩，让它安心睡一觉。",152,187,17,4,255)
+        buttons("换个颜色" to {color()},"领养" to {
+            pad.input("给它一个名字","团团",10){t->
+                val ms=System.currentTimeMillis()
+                d.set("name" to t,"at" to ms,"birth" to ms,"earned" to focused)
+                v.set("happy" to ms)
+            }
+        })
+        return
+    }
+    label(when{rest->"嘘，睡着了";happy->"好开心！";needs.food<30->"有点饿";needs.sleep<30->"打了个哈欠";needs.play<30->"来陪我玩";else->"在等海风"},255,91,197,19,ink,630)
+    listOf("饱腹" to needs.food,"快乐" to needs.play,"精力" to needs.sleep).forEachIndexed{i,(title,n)->
+        val y=122+i*44
+        label(title,256,y,71,16,muted)
+        label("$n",449,y,52,16,accent,620,right)
+        progressBar(255,y+10,194,n/100.0,if(n<24)colors.alertInk else accent)
+    }
+    middle("番茄 $focused  ·  装饰 ${rewards.count{it<=unlocked}}/5",269,15,muted,221,353)
+    fun act(meal:Int=0,game:Int=0,sleeping:Boolean=false) {
+        val ms=System.currentTimeMillis()
+        d.set("food" to (needs.food+meal).coerceIn(0,100),"play" to (needs.play+game).coerceIn(0,100),
+            "sleep" to (needs.sleep-if(game>0)8 else 0).coerceIn(0,100),"at" to ms,"asleep" to sleeping,"earned" to unlocked)
+        if(!sleeping)v.set("happy" to ms)
+    }
+    action("互动",20,62,211,216){if(rest)pad.toast("它正在休息")else v.set("happy" to System.currentTimeMillis())}
+    buttons("喂食" to {if(rest)pad.toast("先叫醒它")else act(meal=24)},"陪玩" to {if(rest || needs.sleep<8)pad.toast("让它先休息一会儿")else act(-4,22)},
+        (if(rest)"叫醒" else "哄睡") to {act(sleeping=!rest)},"装扮" to {
+            pad.choose("潮芽的衣橱",looks.mapIndexed{i,t->if(rewards[i]<=unlocked)t else "$t · ${rewards[i]} 个番茄"}+listOf("换颜色","改名")){
+                when{
+                    it==looks.size->color()
+                    it>looks.size->pad.input("改名",name,10){s->d.set("name" to s)}
+                    rewards[it]<=unlocked->d.set("hat" to it,"earned" to unlocked)
+                    else->pad.toast("再完成 ${rewards[it]-unlocked} 个番茄")
+                }
+            }
+        })
+}
+
+private val flora=listOf("FFE17B","FF9E99","CFB0FF","8AD7FC","EAF5E5","FFA56F","B7EDA2")
+private fun Face.garden() {
+    val monday=today.minusDays(today.dayOfWeek.value-1L).plusWeeks(v.n("week").toLong())
+    val week=List(7){monday.plusDays(it.toLong())}
+    val log=pad.store.record(1).focusLog()
+    val times=log.groupBy{localDate(it.optLong("end"))}
+    val n=week.sumOf{times[it].orEmpty().size}
+    val mins=week.sumOf{day->times[day].orEmpty().sumOf {it.optInt("mins")}}
+    val night=colors.dark
+    val s=d.n("style")
+    clip(20f,64f,440f,211f,20f)
+    tint(20f,64f,440f,211f,0f,col(if(night)"1B3752" else "AEE3DC"),col(if(night)"398675" else "FFE7BB"))
+    glow(407f,113f,79f,col("66FFF49A"));dot(407f,113f,23f,col("FFF7B4"))
+    val color=if(night)Color.WHITE else col("1D5049")
+    label("${monday.monthValue} 月 ${monday.dayOfMonth} 日起",33,94,169,16,color)
+    label("$n 轮   ·   $mins 分钟",33,125,317,22,color,680)
+    for(i in 0..8)dot(i*75f,353+i%3*12f,130f,col(if(i%2==0)"3B8670" else "357E67"))
+    for((j,date)in week.withIndex()) {
+        val blooms=times[date].orEmpty()
+        val x=54+j*62f
+        if(date==today)dot(x,255f,15f,col("61FFFFFF"))
+        middle("一二三四五六日"[j].toString(),260,16,Color.WHITE,52,x.toInt())
+        if(blooms.isEmpty())dot(x,227f,3f,col("B6E4F7BF"))
+        for(i in 0 until min(8,blooms.size)){
+            val tx=x+if(blooms.size==1)0 else ((i*23+17)%42)-21
+            val y=216f-i*8-((i*7+j*31)%22)-min(24,blooms[i].optInt("mins")/2)
+            line(x,232f,tx,y,col("1F6748"),2.4f)
+            poly(col("75B561"),x,222f,x-11,209f,x-2,212f)
+            for(k in 0..4) {
+                val a=k*2*PI/5
+                dot(tx+4*cos(a).toFloat(),y+4*sin(a).toFloat(),if(s==2)5.1f else 3.6f,col(flora[if(s==0)(i+3*j)%7 else if(s==1)4 else 5]))
+            }
+            dot(tx,y,3f,col("DF9239"))
+        }
+        if(blooms.isNotEmpty())middle(blooms.size.toString(),155,14,color,40,x.toInt())
+        action("当日专注",23+j*62,132,61,142){
+            pad.read("$date  ·  ${blooms.size} 轮",blooms.joinToString("\n"){r->"${hhmm(r.optLong("end"))}   ${r.optInt("mins")} 分钟   "+r.optString("task")}.ifBlank{"完成一次番茄钟，种下一朵花。"})
+        }
+    }
+    if(n==0)middle("完成番茄钟，让这里开花",181,17,color,354)
+    g.restore()
+    buttons("上周" to {v.add("week",-1)},"本周" to {v.set("week" to 0)},"下周" to {if(v.n("week")<0)v.add("week")else pad.toast("已经是本周")},"花色" to {d.cycle("style",3)})
+}
+private val destinations=listOf(
+    "银沙湾" to "退潮后，沙滩上多出一整条弯弯的小路。我跟着贝壳走到尽头，潮水正好把脚印寄给了你。",
+    "蓝雾港" to "码头的灯塔每隔七秒眨一次眼。我趁它闭眼的时候，把晚安塞进了这封信。",
+    "橘子山" to "今天住进一家只有一间房的旅馆。老板说窗外的落日归我，我把它分了一半给你。",
+    "风铃岛" to "风从海面吹来，沿街的风铃一只接一只响。邮筒旁最小的那只，声音像一颗玻璃糖。",
+    "鲸落屿" to "一艘蓝色小船在月光里靠岸。船长说他在海上捡到了一句诗，可惜还差一个句号。",
+    "霞光谷" to "清早的云像一排排等着出发的小羊。要是今天没什么安排，就和我一起数到天黑。",
+    "白帆镇" to "有人把帆布裁成了信封。信里没有写天气，但你拆开时应该能闻到一点海盐。",
+    "流萤湖" to "我用半个晚上画星图，最后才发现，水面上多出来的星星全是萤火虫。",
+    "枫叶岬" to "山路尽头有一棵老枫树，每年只在这一天把影子投进海里。我来得正好。"
+)
+private fun Face.letters() {
+    val mail=d.rows()
+    val end=d.l("until");val enRoute=end>now
+    val pending=end>0 && !enRoute
+    val active=page(mail.size,1)
+    val k=if(end>0)d.n("to")else mail.getOrNull(active)?.optInt("to")?:0
+    val (where,message)=destinations[k]
+    clip(20f,62f,440f,217f,20f);postcard(20,62,440,217,k)
+    box(34,79,if(enRoute)221 else 186,38,col("99112130"))
+    label(when{enRoute->"前往 $where";pending->"$where · 新来信";mail.isEmpty()->"邮差在等你";else->"来自 $where"},50,104,189,17,Color.WHITE)
+    if(enRoute) {
+        box(41,208,397,55,col("B4182D40"))
+        progressBar(55,250,369,1.0-(end-now).toDouble()/max(1L,end-d.l("sent")),Color.WHITE,4)
+        middle("还有 "+duration(end-now+999),237,17,Color.WHITE)
+    }
+    g.restore()
+    fun begin(){
+        pad.choose("旅行时长",listOf("1 分钟","15 分钟","1 小时","8 小时")){i->
+            val candidates=destinations.indices.filter{a->mail.none{it.optInt("to")==a}}
+            val n=candidates.randomOrNull()?:destinations.indices.filter{it!=k}.random()
+            val stamp=System.currentTimeMillis()
+            d.set("to" to n,"sent" to stamp,"until" to stamp+listOf(1,15,60,480)[i]*MINUTE)
+        }
+    }
+    if(end!=0L) {
+        btn(if(enRoute)"查看邮袋 · ${mail.size} 封" else "拆开信件",20,293,440,kind=1){
+            if(enRoute){
+                pad.choose("已经收到",mail.map{destinations[it.optInt("to")].first}){i->
+                    val p=destinations[mail[i].optInt("to")];pad.read(p.first,p.second)
+                }
+            }else {
+                d.set("rows" to (listOf(obj("to" to k,"at" to end))+mail).take(54),"until" to 0)
+                v.set("page" to 0);pad.read("来自$where",message)
+            }
+        }
+    }else if(mail.isEmpty())btn("让邮差出发",20,293,440,kind=1){begin()}
+    else {
+        pager(mail.size,1)
+        btn("读信",213,293,117){pad.read(where,message)}
+        btn("再出发",340,293,120,kind=1){begin()}
+    }
+}
+private fun Face.woodblock() {
+    val t=now-v.l("last")
+    val n=d.n("total")
+    val chain=if(t<1650)v.n("chain") else 0
+    val wood=colors.tone("AC6039","C57B46")
+    val rim=colors.tone("6F3E27","7F4633")
+    middle("敲击 $n 次    ·    连击 $chain",82,17,muted)
+    if(t in 0..720)for(i in 0..1){
+        val p=(t/720f-.17f*i).coerceIn(0f,1f)
+        if(p>0)dot(235f,189f,72+48*p,fade(accent,(120*(1-p)).toInt()),2f)
+    }
+    g.save();g.translate(240f,194f)
+    if(t in 0..150)g.scale(1.02f,.94f)
+    val brush=Paint(Paint.ANTI_ALIAS_FLAG).apply{color=rim}
+    g.drawOval(-91f,-53f,94f,70f,brush)
+    brush.color=wood;g.drawOval(-91f,-67f,94f,52f,brush)
+    for(i in 0..4)arc(1f,-1f,32f+i*6,185f,150f,col("30FFE5A6"),3f)
+    arc(0f,-13f,65f,46f,88f,rim,8f)
+    dot(-50f,31f,11f,rim)
+    g.rotate(if(t in 0..166)18f else -4f,140f,-91f)
+    line(47f,-49f,151f,-100f,col("C58851"),12f)
+    dot(48f,-49f,24f,col("E5A962"));dot(42f,-55f,9f,col("64FFEBA6"))
+    g.restore()
+    fun knock() {
+        val ms=System.currentTimeMillis()
+        d.add("total");v.set("last" to ms,"chain" to if(ms-v.l("last")<1650)v.n("chain")+1 else 1)
+        if(!d.b("mute"))pad.playNote(452.0,268,true)
+    }
+    action("敲一下",36,90,407,188){knock()}
+    buttons("清零" to {pad.ask("清空次数？"){d.set("total" to 0);v.set("chain" to 0)}},
+        (if(d.b("mute"))"静音中" else "有声") to {d.toggle("mute")},"敲一下" to {knock()})
+}
+private val prompts=listOf(
+    "候鸟" to "一只候鸟回到了不再熟悉的故乡","岛屿" to "地图上多了一座一夜之间出现的岛",
+    "月亮" to "月亮给你留了一封不能白天拆的信","花种" to "花盆里长出一棵会翻译的树",
+    "钥匙" to "钥匙记得门后最后一次谈话","星尘" to "走过的人留下一行微亮的脚印",
+    "潮汐" to "退潮后出现了一列旧火车","风塔" to "塔顶的风第一次停了下来",
+    "黎明" to "今天是第一个没有日出的清晨","钟摆" to "小镇的钟只会倒着走",
+    "双生" to "镜子里的人抢先眨了一下眼","纸船" to "折成纸船的愿望顺流回来了"
+)
+private fun Face.story() {
+    val cards=d.strings("hand").map{it.toInt()}
+    val colors=listOf("4E5C97","9D576C","256B72")
+    val saved=d.rows()
+    fun read(){pad.choose("故事本",saved.map{it.optString("text").take(16)}){i->
+        val r=saved[i]
+        pad.choose(r.optString("title"),listOf("阅读","复制","删除")){
+            when(it){0->pad.read(r.optString("title"),r.optString("text"));1->pad.copyText(r.optString("text"));else->pad.remove(r.optString("title")){d.save(saved.removed(i))}}
+        }
+    }}
+    for(i in 0..2){
+        val x=20+i*149;val n=cards.getOrNull(i);val c=col(colors[i])
+        tint(x.toFloat(),66f,141f,205f,18f,c,col("242240"))
+        rect(x+7f,73f,127f,191f,14f,col("80FFE3AD"),1f)
+        middle(listOf("起因","转折","结局")[i],102,15,col("FFEAC8"),110,x+70)
+        dot(x+70f,163f,39f,col("50FFDEA7"),1.5f)
+        for(j in 0..11)dot(x+70f+46f*cos(j*PI/6).toFloat(),163f+46f*sin(j*PI/6).toFloat(),1.45f,col("FFE9AB"))
+        if(n==null)star(x+70f,163f,22f,false)
+        else glyph(listOf(84,96,36,83,8,86,43,95,35,40,93,50)[n],x+70f,163f,46f,col("FFE8BE"))
+        middle(if(n==null)"?" else prompts[n].first,244,19,Color.WHITE,113,x+70)
+        if(n!=null)action("灵感提示",x,66,141,205){pad.read(prompts[n].first,prompts[n].second+"。接下来会怎样？")}
+    }
+    buttons("故事本" to {read()},"写故事" to {
+        if(cards.isEmpty())pad.toast("先抽三张牌")else {
+            val title=cards.joinToString(" · "){prompts[it].first}
+            pad.input(title,limit=2600,multi=true,hint=prompts[cards[0]].second){t->
+                d.save(listOf(obj("title" to title,"text" to t))+saved);pad.toast("已存入故事本")
+            }
+        }
+    },(if(cards.isEmpty())"抽三张" else "重新抽牌") to {d.set("hand" to prompts.indices.shuffled().take(3).map{it.toString()})})
+}
+
+private fun Record.options()=if(b("made"))rows()else listOf("出去走走","看电影","读书","喝咖啡").map{obj("name" to it,"weight" to 1)}
+private fun Face.wheel() {
+    val list=d.options()
+    val sum=list.sumOf{it.optInt("weight")}
+    val p=((now-v.l("spin"))/2150.0).coerceIn(0.0,1.0)
+    val spinning=p<1.0
+    val offset=v.f("offset")+(1-p).pow(3.0)*-1080
+    val selected=v.n("result",-1)
+    val chosen=list.getOrNull(selected)
+    val colors=listOf("397CA4","B95746","537B49","AA6F32","5960AE","387469","A34976","5E6579","92547B","4762A4","935135","316F75")
+    fun update(next:List<JSONObject>){d.set("made" to true,"rows" to next);v.set("result" to -1,"offset" to 0)}
+    fun edit(j:Int=-1) {
+        val old=list.getOrNull(j)
+        pad.input("选项",old?.optString("name").orEmpty(),30){s->
+            pad.number("权重 · 数字越大机会越多",old?.optInt("weight")?.toString()?:"1",1.0,999.0,true){
+                val item=obj("name" to s,"weight" to it.toInt())
+                update(if(j<0)list+item else list.replacing(j,item))
+            }
+        }
+    }
+    var angle=-90f+offset.toFloat()
+    for((i,r)in list.withIndex()) {
+        val deg=360f*r.optInt("weight")/sum
+        g.drawArc(26f,68f,233f,275f,angle,deg,true,Paint(Paint.ANTI_ALIAS_FLAG).apply{color=col(colors[i])})
+        val a=(angle+deg/2)*PI/180
+        if(deg>=18)middle((i+1).toString(),178+(73*sin(a)).toInt(),18,Color.WHITE,34,129+(73*cos(a)).toInt())
+        angle+=deg
+    }
+    dot(129f,171f,18f,col("FFE6AA"));dot(129f,171f,10f,col("926127"))
+    poly(ink,115f,61f,143f,61f,129f,86f)
+    label("${list.size} 个选项",257,98,191,17,muted)
+    label(when{spinning->"转动中…";chosen!=null->chosen.optString("name");else->"交给转盘"},255,143,200,24,ink,670)
+    if(chosen!=null && !spinning) {
+        label("机会 ${fmt(100.0*chosen.optInt("weight")/sum,1)}%",257,177,188,16,accent)
+        btn("排除此项",254,211,198,49,2){if(list.size>1)update(list.removed(selected))else pad.toast("请至少保留一项")}
+    }else {
+        for((j,r)in list.take(4).withIndex())label("${j+1}   "+r.optString("name"),258,176+j*30,192,16,muted)
+    }
+    buttons("＋ 添加" to {if(!spinning){if(list.size>=12)pad.toast("最多 12 项")else edit()}},
+        "权重" to {if(!spinning)pad.choose("编辑选项",list.mapIndexed{i,r->"${i+1}  ${r.optString("name")} ×${r.optInt("weight")}"}){j->
+            pad.choose("调整",listOf("修改","删除")){if(it==0)edit(j)else if(list.size>1)update(list.removed(j))else pad.toast("请至少保留一项")}
+        }},
+        "转起来" to {
+            if(!spinning && sum>0){
+                val ticket=Random.nextInt(sum)
+                var cumulative=0
+                val idx=list.indices.first{i->cumulative+=list[i].optInt("weight");ticket<cumulative}
+                val landing=(cumulative-list[idx].optInt("weight")*.5)*360/sum
+                v.set("spin" to System.currentTimeMillis(),"result" to idx,"offset" to -landing)
+            }
+        })
+}
+private val faces=listOf(4,6,8,10,12,20,100)
+private fun die(sides:Int)=obj("sides" to sides,"n" to Random.nextInt(1,sides+1))
+private fun Face.diceCup() {
+    val rows=d.rows().ifEmpty { List(3){obj("sides" to 6,"n" to (it+1)*2)} }
+    val moving=now-v.l("roll")<450
+    val total=rows.sumOf{it.optInt("n")}
+    val fixed=rows.count{it.optBoolean("hold")}
+    label(if(moving)"摇动中…" else "合计  $total",23,91,181,22,accent,660)
+    label("已保留 $fixed / ${rows.size}   ·   点骰子锁定",454,90,261,15,muted,540,right)
+    rows.forEachIndexed{i,r->
+        val x=20+i%4*112;val y=105+i/4*92
+        val n=r.optInt("n")
+        val hold=r.optBoolean("hold")
+        box(x,y,104,85,if(hold)fade(accent,42)else soft,21)
+        middle((if(hold)"✓ " else "")+"D${r.optInt("sides")}",y+23,14,if(hold)accent else muted,89,x+52)
+        val face=if(moving && !hold)(now/64+i).mod(r.optInt("sides"))+1 else n
+        if(r.optInt("sides")==6) {
+            for(j in 0..8)if(j in listOf(listOf(4),listOf(0,8),listOf(0,4,8),listOf(0,2,6,8),listOf(0,2,4,6,8),listOf(0,2,3,5,6,8))[face-1])
+                dot(x+35f+17*(j%3),y+37f+15*(j/3),4.4f,if(hold)accent else ink)
+        }else middle(face.toString(),y+66,29,if(hold)accent else ink,88,x+52)
+        action("锁定骰子",x,y,104,85){if(!moving)d.save(rows.replacing(i,r.changed("hold" to !hold)))}
+    }
+    buttons("加骰" to {
+        if(rows.size<8)pad.choose("添加骰子",faces.map{"D$it"}){d.save(rows+die(faces[it]))}else pad.toast("最多 8 枚")
+    },"移除" to {
+        if(rows.size<=1)pad.toast("请至少保留一枚")else pad.choose("移除一枚",rows.mapIndexed{i,r->"${i+1} · D${r.optInt("sides")}"}){d.save(rows.removed(it))}
+    },"解锁" to {d.save(rows.map{it.changed("hold" to false)})},"重掷" to {
+        if(fixed==rows.size)pad.toast("先解除至少一枚锁定")else{
+            d.save(rows.map{if(it.optBoolean("hold"))it else die(it.optInt("sides"))})
+            v.set("roll" to System.currentTimeMillis())
+        }
+    })
+}
+private val skies=listOf("晴朗","微风","多云","小雨","雷阵雨")
+private fun Face.moodIcon(index:Int,x:Float,y:Float,u:Float) {
+    val c=colors.tone("4A6882","CCD9EF")
+    val sun=colors.tone("D58A12","FFCD63")
+    g.save();g.translate(x,y);g.scale(u,u)
+    when(index){
+        0->{dot(0f,0f,5f,sun);for(j in 0..7){g.rotate(45f);line(0f,-8f,0f,-10f,sun,1.8f)}}
+        1->{for(j in 0..2)line(-7f+j%2*3,-5f+j*5,6f+j,-5f+j*5,accent,2.4f)}
+        else->{
+            dot(0f,-3f,6f,c);rect(-10f,-4f,20f,8f,4f,c)
+            if(index==3)for(j in -1..1)line(j*5f,7f,j*5f-1,10f,c,1.8f)
+            if(index==4)poly(sun,0f,1f,6f,1f,2f,6f,6f,6f,-3f,13f,0f,7f,-4f,7f)
+        }
+    }
+    g.restore()
+}
+private fun Face.moods() {
+    val month=YearMonth.from(today).plusMonths(v.n("offset").toLong())
+    val rows=d.rows()
+    val map=rows.associateBy{it.optString("day")}
+    val start=month.atDay(1).dayOfWeek.value-1
+    fun edit(date:LocalDate) {
+        val key=date.toString()
+        val current=map[key]
+        pad.choose("${date.monthValue} 月 ${date.dayOfMonth} 日",skies){i->
+            pad.edit=Draft("心情原因 · 可留空",current?.optString("note").orEmpty(),260,true,"记下这一刻"){
+                d.save(listOf(obj("day" to key,"index" to i,"note" to it))+rows.filterNot{r->r.optString("day")==key});null
+            }
+        }
+    }
+    label("${month.year} 年 ${month.monthValue} 月",24,89,176,20,ink,630)
+    val count=map.keys.count{it.startsWith(month.toString())}
+    label("已记录 $count 天",454,88,180,15,muted,560,right)
+    for(i in 1..month.lengthOfMonth()) {
+        val col=(start+i-1)%7;val row=(start+i-1)/7
+        val x=20+col*64;val y=101+row*31
+        val date=month.atDay(i);val key=date.toString();val r=map[key]
+        if(date==today)box(x,y,55,29,fade(accent,41),12)
+        if(r!=null)moodIcon(r.optInt("index"),x+28f,y+14f,1f)
+        else middle(i.toString(),y+20,15,if(date<=today)muted else fade(muted,84),44,x+28)
+        action("${date.monthValue} 月 $i 日",x,y,58,30){
+            if(date>today)pad.toast("这一天还没到")else if(r==null)edit(date)else pad.choose("$key · "+skies[r.optInt("index")],listOf("看原因","修改","删除")){
+                when(it){0->pad.read(key,r.optString("note").ifBlank{"没有写原因"});1->edit(date);else->pad.remove(key){d.save(rows.filterNot{a->a.optString("day")==key})}}
+            }
+        }
+    }
+    buttons("上月" to {v.add("offset",-1)},"下月" to {if(v.n("offset")<0)v.add("offset")},"今天" to {v.set("offset" to 0);edit(today)})
+}
+internal fun Record.unsealed(now:Long)=rows().count{!it.optBoolean("opened") && it.optString("date")<=localDate(now).toString()}
+private fun Face.capsules() {
+    val rows=d.rows()
+    val list=rows.withIndex().sortedWith(compareBy<IndexedValue<JSONObject>>{it.value.optBoolean("opened")}.thenBy{it.value.optString("date")})
+    val ready=d.unsealed(now)
+    if(list.isEmpty())empty("写一封给未来的信","到期后在这里拆开，内容只保存在本机")
+    else {
+        label("${rows.size} 封信",23,91,151,19)
+        label(if(ready>0)"$ready 封可以拆开" else "时间会保守秘密",453,90,241,17,accent,650,right)
+        list.drop(page(list.size,3)*3).take(3).forEachIndexed {i,(j,r)->
+            val opened=r.optBoolean("opened")
+            val title=r.optString("title")
+            val date=r.optString("date")
+            val left=ChronoUnit.DAYS.between(today,dateOf(date)?:today)
+            row(103+i*59,title,date+"  开启",when{opened->"再读";left<=0->"拆信";else->"还有 $left 天"},if(left<=0)accent else muted){
+                pad.choose(title,listOf(if(left<=0)"打开" else "等待中","删除")){u->
+                    if(u==1)pad.remove(title){d.save(rows.removed(j))}
+                    else if(left>0)pad.toast("请在 $date 再来看")
+                    else {d.save(rows.replacing(j,r.changed("opened" to true)));pad.read(title,r.optString("letter"))}
+                }
+            }
+        }
+    }
+    pager(list.size,3)
+    btn("写一封信",215,293,245,kind=1){
+        pad.input("信封标题",limit=38){title->
+            pad.dateInput("开启日期",today.plusDays(7).toString()){at->
+                if(at<today)pad.toast("请选择今天或未来")else pad.input("写给未来的自己",limit=4000,multi=true){letter->
+                    d.save(listOf(obj("title" to title,"letter" to letter,"date" to at.toString()))+rows)
+                    v.set("page" to 0);pad.toast("已封存至 $at")
+                }
+            }
+        }
+    }
+}

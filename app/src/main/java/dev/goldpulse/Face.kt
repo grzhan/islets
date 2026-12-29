@@ -204,7 +204,7 @@ internal fun WidgetWindow(app:IsletsApp,item:WidgetSpec,m:Modifier,single:Boolea
             while(isActive) {
                 tick=System.currentTimeMillis()
                 val wait=pad.advance(tick)
-                delay(wait.coerceAtLeast(40L))
+                withTimeoutOrNull(wait.coerceAtLeast(40L)){pad.wake.receive()}
             }
         }finally { pad.pause?.invoke() }
     }
@@ -217,10 +217,11 @@ internal fun WidgetWindow(app:IsletsApp,item:WidgetSpec,m:Modifier,single:Boolea
                 pad.toast("操作没有完成，请重试")
             }
             tick=System.currentTimeMillis()
+            pad.wake.trySend(Unit)
         }
         if(pad.question==null && pad.pick==null) {
             InteractiveLayer(pad,art)
         }
-        pad.edit?.let { draft->InputBox(draft,app.colors){if(pad.edit===draft)pad.edit=null} }
+        pad.edit?.let { draft->InputBox(draft,app.colors){if(pad.edit===draft)pad.edit=null;pad.wake.trySend(Unit)} }
     }
 }

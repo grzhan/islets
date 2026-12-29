@@ -119,7 +119,9 @@ internal fun libraryArt(shop:Workshop,theme:Palette=shop.app.colors):Art=Art(900
                 450f,302f,24f,colors.primaryText,640,center)
             libraryButton("filter/-4","浏览全部",372,336,156,true)
         }
-        fitText(msg.ifEmpty { "$mode    /    ${list.size} 个组件     点卡片看详情" },25f,535f,446f,16.5f,
+        val waiting=shop.record(90).unsealed(System.currentTimeMillis())
+        if(waiting>0 && msg.isBlank())libraryButton("view/90","时间胶囊 · $waiting 封信可以拆开",21,499,393,true,48)
+        else fitText(msg.ifEmpty { "$mode    /    ${list.size} 个组件     点卡片看详情" },25f,535f,446f,16.5f,
             if(msg.isEmpty())colors.secondaryText else colors.alertInk,560)
         if(pages>1) {
             libraryButton("prev","上一页",540,499,114,false,48)
@@ -220,5 +222,14 @@ internal fun Pad.example() {
         76->d.save(listOf(obj("name" to "深夜漫游 · 示例")))
         77->{d.set("name" to "海边散步");v.set("artist" to "本地音乐","len" to 218000,"pos" to 92000)}
         79->d.set("len" to 3200,"rows" to listOf(0,2,4,7,5,4,2,0).mapIndexed{i,t->obj("note" to t,"at" to i*400)})
+        81->d.set("signs" to listOf("7","6","8","8","9","7"))
+        82->d.set("name" to "团团","birth" to now-86400000L*6,"at" to now,"hat" to 2,"earned" to 5)
+        83->store.record(1).set("log" to List(29){obj("end" to now-it*14900000L,"mins" to 25)})
+        84->d.set("until" to now+2420000,"sent" to now-1180000,"to" to 1)
+        85->d.set("total" to 128)
+        86->d.set("hand" to listOf("0","2","7"))
+        88->d.save(listOf(6,8,12,20,6,6).mapIndexed{i,t->obj("sides" to t,"n" to i+1,"hold" to (i==1))})
+        89->d.save(List(today.dayOfMonth){obj("day" to today.minusDays(it.toLong()).toString(),"index" to it*it%5)})
+        90->d.save(listOf("周末快乐","给下一年的我").mapIndexed{i,t->obj("title" to t,"date" to today.plusDays(i*365L).toString())})
     }
 }

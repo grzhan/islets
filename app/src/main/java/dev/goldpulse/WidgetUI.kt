@@ -96,6 +96,7 @@ internal class Pad(val store:Workshop,val item:WidgetSpec,val context:Context=st
     var navigator:com.pico.spatial.ui.platform.containers.SpatialNavigator?=null
     val d=store.record(id)
     val v=Record()
+    val wake=kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
     val scope=CoroutineScope(Dispatchers.Main.immediate+SupervisorJob())
     var edit by mutableStateOf<Draft?>(null)
     var question by mutableStateOf<Question?>(null)

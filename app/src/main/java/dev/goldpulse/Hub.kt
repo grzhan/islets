@@ -96,6 +96,7 @@ internal fun Art.hubHeader(app:IsletsApp,grouped:Boolean,ready:Boolean=true) {
     text("组件库",385f,55f,17f,colors.onAccent,640,center)
     text(widgets.size.toString(),431f,55f,13.5f,colors.onAccent,620,center)
     hit("library","组件库",316,20,138,58)
+    if(app.workshop.record(90).unsealed(System.currentTimeMillis())>0)dot(443f,25f,7f,colors.alertInk)
     button("android","Android 组件",463,134)
     if(!ready || app.groups.switching || app.warning.isNotEmpty()) {
         text(app.warning.ifEmpty { "正在打开组件…" }.take(10),660f,55f,12f,ink,580,center)
