@@ -133,6 +133,7 @@
          renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
        }
      }
+     studioNow.prepareGL?.(renderer);
      renderer.debug.onShaderError=(gl,p,v,f)=>failure(Error(gl.getProgramInfoLog(p)+' '+gl.getShaderInfoLog(v)+' '+gl.getShaderInfoLog(f)));
    }
    status.backend=renderer.gpu?'webgpu':'webgl2';

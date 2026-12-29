@@ -21,10 +21,11 @@ function chunk(code,bytes){
  for(const byte of all)crc=(crc>>>8)^crcTable[(crc^byte)&255];
  return Buffer.concat([write32(bytes.length),all,write32(~crc)])
 }
-function png(w,h,pixels){
- const header=Buffer.concat([write32(w),write32(h),Buffer.from([8,2,0,0,0])]);
- const src=Buffer.alloc((1+w*3)*h);
- for(let j=0;j<h;j++)pixels.copy(src,1+(w*3+1)*j,j*w*3,(j+1)*w*3);
+function png(w,h,pixels,channels=3){
+ const header=Buffer.concat([write32(w),write32(h),Buffer.from([8,channels===4?6:2,0,0,0])]);
+ const stride=w*channels;
+ const src=Buffer.alloc((1+stride)*h);
+ for(let j=0;j<h;j++)pixels.copy(src,1+(stride+1)*j,j*stride,(j+1)*stride);
  return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',header),
   chunk('IDAT',zlib.deflateSync(src,{level:9})),chunk('IEND',Buffer.alloc(0))])
 }
@@ -80,7 +81,9 @@ function bake(id,variant){
        const d=1-Math.pow(1-ao[i],1.94);
        return palette.convert([c.r*(1-.841*d),c.g*(1-.91*d),c.b*(1-.863*d)])
      }
-     return palette.convert(c.toArray())
+     const pixel=palette.convert(c.toArray());
+     if(src.color?.itemSize===4)pixel.push(Math.round(255*src.color.getW(i)));
+     return pixel
    });
    const getCell=palette.grid(geo.userData.charts||(geo.userData.grid?[[0,...geo.userData.grid]]:[]),colors);
    for(let j=0;j<size;j+=3){
@@ -122,10 +125,10 @@ function bake(id,variant){
    const k=m.material.userData.finish||0,a=m.material.opacity,transparent=a<1;
    const key=[k,a,tex].join('_');
    if(!materials.has(key)){
-     const power=transparent?.041:k===2?.94:k===1?.212:.187;
+     const power=k===2?.94:transparent?.041:k===1?.212:.187;
      const mat={name:'Finish_'+key,doubleSided:true,alphaMode:transparent?'BLEND':'OPAQUE',
        pbrMetallicRoughness:{baseColorFactor:[1,1,1,a],baseColorTexture:{index:tex},
-         metallicFactor:k===3?.59:k===6?.19:0,roughnessFactor:transparent?.224:[.82,.394,.91,.266,.742,.64,.328][k]},
+         metallicFactor:k===3?.59:k===6?.19:0,roughnessFactor:transparent?.224:[.82,.394,.91,.266,.742,.64,.328,.917,.842,.448][k]},
        emissiveTexture:{index:tex},emissiveFactor:[power,power,power]};
      materials.set(key,g.materials.length);g.materials.push(mat)
    }

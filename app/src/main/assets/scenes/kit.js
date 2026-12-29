@@ -21,7 +21,7 @@ function studio(T,id,volume,initial={}) {
     const key=typeof c=='number'||typeof c=='string'?c+'_'+k:null;
     if(key && sourceMaterials.has(key))return sourceMaterials.get(key);
     const m=k===2?new T.MeshBasicMaterial({color:c,side:T.DoubleSide}):
-      new T.MeshPhongMaterial({color:c,shininess:[9,48,0,72,24,17,64][k],specular:[0x101010,0x3b3b3b,0,0x999592,0x627887,0x352e27,0x646c80][k],side:T.DoubleSide,flatShading:k===4});
+      new T.MeshPhongMaterial({color:c,shininess:[9,48,0,72,24,17,64,6,11,19][k],specular:[0x101010,0x3b3b3b,0,0x999592,0x627887,0x352e27,0x646c80,0x080808,0x141414,0x211b15][k],side:T.DoubleSide,flatShading:k===4});
     m.userData.finish=k;
     if(key)sourceMaterials.set(key,m);
     return m
@@ -132,6 +132,7 @@ function studio(T,id,volume,initial={}) {
       const p=fn(i/I,j/J,i,j);
       xyz.push(p[0],p[1],p[2]);uv.push(i/I,j/J);
       if(p[3]!=null)colors.push(...color(p[3]).toArray());
+      if(p[4]!=null)colors.push(clamp(p[4]));
       if(i<I && j<J){
         const a=i*(J+1)+j,b=a+J+1;
         if(back)idx.push(a,a+1,b,a+1,b+1,b);
@@ -145,7 +146,9 @@ function studio(T,id,volume,initial={}) {
     g.computeVertexNormals();
     const m=mesh(parent,g,c,k);
     if(colors.length){
-      g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+      const channels=colors.length/((I+1)*(J+1));
+      if(channels!==3&&channels!==4)throw Error('Incomplete vertex pigment');
+      g.setAttribute('color',new T.Float32BufferAttribute(colors,channels));
       m.material=m.material.clone();m.material.vertexColors=true
     }
     return m
@@ -226,15 +229,16 @@ function studio(T,id,volume,initial={}) {
       for(const m of o.children.slice()){
         if(m.name){batch(m);continue}
         if(m.isGroup){collect(m);continue}
-        if(!m.isMesh||m.material.userData.live||m.material.map||m.material.transparent||m.material.userData.finish==null)continue;
+        if(!m.isMesh||m.material.userData.live||m.material.map||m.material.transparent||m.material.userData.finish==null||m.geometry.attributes.color?.itemSize===4)continue;
         const k=m.material.userData.finish;
         let b=sets.get(k);
-        if(!b){b={p:[],n:[],c:[],i:[],charts:[]};sets.set(k,b)}
+        if(!b){b={p:[],n:[],c:[],i:[],charts:[],uv:k===7?[]:null};sets.set(k,b)}
         const base=b.p.length/3,geo=m.geometry,{position,normal,color:colors}=geo.attributes,
           mat=new T.Matrix4().copy(node.matrixWorld).invert().multiply(m.matrixWorld),
           norm=new T.Matrix3().getNormalMatrix(mat),vec3=vec(),col=m.material.color;
         if(volume)charts(geo,base,b.charts);
         for(let i=0;i<position.count;i++){
+          if(b.uv){const uv=geo.attributes.uv;b.uv.push(uv?.getX(i)||0,uv?.getY(i)||0)}
           vec3.fromBufferAttribute(position,i).applyMatrix4(mat);b.p.push(vec3.x,vec3.y,vec3.z);
           vec3.fromBufferAttribute(normal,i).applyNormalMatrix(norm);b.n.push(vec3.x,vec3.y,vec3.z);
           if(colors)b.c.push(col.r*colors.getX(i),col.g*colors.getY(i),col.b*colors.getZ(i));
@@ -253,6 +257,7 @@ function studio(T,id,volume,initial={}) {
         geo.setAttribute(key,new T.Float32BufferAttribute(data,3));
       geo.setIndex(b.i);
       if(volume)geo.userData.charts=b.charts;
+      if(b.uv)geo.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2));
       const mat=material(0xffffff,k).clone();mat.vertexColors=true;
       const merged=mesh(node,geo,mat);merged.userData.baked=true
     }

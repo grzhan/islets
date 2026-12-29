@@ -58,21 +58,25 @@ internal class MiniMotion(private val root:Entity) {
     }
     private fun fire(toy:MiniatureSession,t:Float,age:Float) {
         val h=toy.d.n("heat",1)
-        val height=.701f+h*.195f+.164f*(1-age/1.58f).coerceIn(0f,1f)
+        val height=.694f+h*.219f+.162f*(1-age/1.42f).coerceIn(0f,1f)
         repeat(12){i->
             val a=t*4.76f+2.13f*i
-            val y=height*(.878f+.11f*cos(1.61f*a)+.112f*sin(a))
-            size("Flame$i",1f,y,1f)
-            rotate("Flame$i",7.8f*sin(a),36.6f*sin(t+i),7.1f*cos(a*.74f))
+            val surge=height*(.927f+.122f*cos(1.513f*a)+.091f*sin(a))
+            val y=min(surge,1f+.316f*(surge-1f))
+            size("Flame$i",1f+.088f*sin(.944f*a),y,1f+.105f*cos(a*.81f))
+            rotate("Flame$i",7.79f*sin(a),40.68f*sin(t*1.61f+i),7.96f*cos(a*.74f))
         }
-        repeat(15){i->
+        repeat(24){i->
             val u=(t*(.244f+i%5*.027f)+i*.17331f)%1f
             val a=.73f*i
-            val r=(.374f+i%6*.113f)*.84f
-            at("Ember$i",cos(a)*r+.163f*sin(a+u*7),.43f+u*(1.22f+h*.302f+i%3*.24f),sin(a)*r)
-            size("Ember$i",.06f+sin(Math.PI.toFloat()*u)*(.52f+i%4*.19f))
+            val r=(.312f+i%6*.129f)*.892f
+            at("Ember$i",cos(a)*r+.216f*sin(a+u*7)+.119f*cos(a+u*5.2f),
+                .43f+u*(1.23f+h*.336f+i%3*.283f),sin(a)*r)
+            rotate("Ember$i",z=14.95f*cos(u*9.32f+i))
+            size("Ember$i",.057f+sin(Math.PI.toFloat()*u)*(.529f+i%4*.192f))
         }
     }
+
     private fun tank(t:Float,age:Float) {
         val chase=smooth(age*.567f)*smooth((6.63f-age)*.46f)
         val feedX=.816f*sin((t-age)*2.2f)

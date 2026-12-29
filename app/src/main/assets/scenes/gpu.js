@@ -12,7 +12,7 @@ async function gpuStudio(canvas,s,conf,fail) {
  try {
    const {T,scene,camera,view}=s;
    const spec=gpuPipelines[conf.id](s);
-   const ao=conf.ao!==false&&spec.ao;
+   const ao=(conf.ao!==false||spec.readDepth)&&spec.ao;
    const shadowEdge=spec.shadow||0,samples=conf.aa===false?1:4;
    const format=gpu.getPreferredCanvasFormat();
    const colorTarget={format},depthFormat='depth24plus';

@@ -6,10 +6,12 @@ const assert=require('node:assert/strict');
 
 function atlas(){
  const charts=[],swatches=new Map(),border=2;
+ let channels=3;
  function convert(c){
    return c.map(x=>Math.max(0,Math.min(255,Math.round(255*(x<=.0031308?12.92*x:1.055*x**(1/2.4)-.055)))))
  }
  function tile(w,h,pixels){
+   if(pixels[0].length===4)channels=4;
    const id=charts.length;
    charts.push({id,w,h,pixels,x:0,y:0});
    return id
@@ -20,7 +22,7 @@ function atlas(){
    for(const [index,w,h] of info){
      assert(Number.isInteger(w)&&Number.isInteger(h)&&w>1&&h>1&&index>=0&&index+w*h<=colors.length);
      const data=colors.slice(index,index+w*h);
-     if(data.every(c=>c[0]===data[0][0]&&c[1]===data[0][1]&&c[2]===data[0][2]))continue;
+     if(data.every(c=>c[0]===data[0][0]&&c[1]===data[0][1]&&c[2]===data[0][2]&&c[3]===data[0][3]))continue;
      const chart=tile(w,h,data);
      for(let i=0;i<w*h;i++){
        assert.equal(cells[index+i],-1);
@@ -65,12 +67,13 @@ function atlas(){
    }
    const h=power2(y+row);
    assert(h<=4096&&w<=4096,'Atlas overflow '+w+'x'+h);
-   const pixels=Buffer.alloc(w*h*3);
+   const pixels=Buffer.alloc(w*h*channels);
    for(const t of sorted){
      for(let v=-border;v<t.h+border;v++)for(let u=-border;u<t.w+border;u++){
        const j=Math.min(t.h-1,Math.max(0,v))*t.w+Math.min(t.w-1,Math.max(0,u));
-       const rgb=t.pixels[j],off=((t.y+v)*w+t.x+u)*3;
-       pixels[off]=rgb[0];pixels[off+1]=rgb[1];pixels[off+2]=rgb[2]
+       const rgb=t.pixels[j],off=((t.y+v)*w+t.x+u)*channels;
+       pixels[off]=rgb[0];pixels[off+1]=rgb[1];pixels[off+2]=rgb[2];
+       if(channels===4)pixels[off+3]=rgb[3]??255
      }
    }
    function resolve(uv){
@@ -80,7 +83,7 @@ function atlas(){
        uv[i+1]=(t.y+Math.floor(n/t.w)+.5)/h
      }
    }
-   return {bytes:png(w,h,pixels),w,h,resolve}
+   return {bytes:png(w,h,pixels,channels),w,h,resolve}
  }
  return {build,convert,grid}
 }
