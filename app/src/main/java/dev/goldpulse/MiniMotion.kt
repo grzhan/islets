@@ -221,12 +221,23 @@ internal class MiniMotion(private val root:Entity) {
     }
 
     private fun planet(toy:MiniatureSession,t:Float) {
-        rotate("Globe",y=(150f+t*5.15f+toy.d.n("angle"))%360f)
-        rotate("Clouds",y=(t*6.28f+toy.d.n("angle"))%360f)
-        rotate("LunarOrbit",y=t*12.6f%360f)
+        val phase=toy.d.n("light").coerceIn(0,2)
+        val angle=(150f+t*3.163f+toy.d.n("angle"))%360f
+        rotate("Globe",y=angle)
+        rotate("Clouds",y=(angle+(if(phase==0).654f*sin(.183f*t) else 1.062f*t))%360f)
+        rotate("LunarOrbit",y=t*.177f*DEG%360f)
+        show("Terra",phase==0)
+        show("FullDay",phase==1)
+        show("NightLights",phase==2)
+        show("CloudLayer",phase==0)
+        show("DayVapor",phase==1)
+        show("NightVapor",phase==2)
         show("Clouds",toy.d.b("clouds",true))
-        show("LunarOrbit",toy.d.b("moon",true))
+        val satellite=toy.d.b("moon",true)
+        show("MoonPath",satellite)
+        show("LunarOrbit",satellite)
     }
+
     private fun bottle(toy:MiniatureSession,t:Float) {
         val mode=toy.weather
         val night=toy.weatherNight
@@ -267,20 +278,36 @@ internal class MiniMotion(private val root:Entity) {
     }
 
     private fun system(toy:MiniatureSession,t:Float) {
-        val chosen=toy.d.n("planet")
-        val tilt=toy.d.b("tilt")
+        val chosen=toy.d.n("planet").coerceIn(0,8)
+        val focus=toy.d.b("focus")
+        val tilt=toy.d.b("tilt",true)
         rotate("Ecliptic",x=if(tilt)25f else 0f)
-        rotate("Sol",y=t*4.6f%360)
+        show("OrbitLines",!focus)
+        show("SolarCrown",!focus||chosen==0)
+        size("SolarCrown",if(focus)6.3f else 1f)
+        rotate("Sol",y=t*.081f*DEG%360f)
+        if(!focus)rotate("Belt",y=t*.163f*DEG%360f)
         for(i in 0 until 8){
-            val speed=ORBIT_SPEED[i]
-            val yaw=(i*137.5f+speed*t)%360f
+            val active=i+1==chosen
+            show("Plane$i",!focus||active)
+            show("Mark$i",active&&!focus)
+            if(i==4||i==5||i==7)show("Family$i",focus&&active)
+            if(focus&&!active)continue
+            val yaw=if(focus)0f else (ORBIT_START[i]+ORBIT_SPEED[i]*t)%360f
             rotate("Orbit$i",y=yaw)
-            rotate("Spin$i",y=t*(13f+(i%3)*9f)%360f)
-            val focus=i+1==chosen
-            size("Spin$i",if(focus)1.32f else 1f)
-            show("Mark$i",focus)
+            rotate("Planet$i",y=-yaw)
+            at("Planet$i",if(focus)0f else ORBIT_RADIUS[i],0f,0f)
+            size("Planet$i",if(focus)CLOSE_UP[i]/BALL_RADIUS[i] else 1f)
+            rotate("Spin$i",y=(LONGITUDE[i]+t*SPIN_RATE[i])%360f)
+        }
+        if(!focus||chosen==3)rotate("Selene",y=(-39f+t*21f)%360f)
+        if(focus)when(chosen){
+            5->for(j in 0..3)rotate("Galilean$j",y=(j*124f+15f+t*(39.7f-j*9.34f))%360f)
+            6->rotate("Titan",y=(14f+t*17.66f)%360f)
+            8->rotate("Triton",y=(218f-t*14.89f)%360f)
         }
     }
+
     private fun island(toy:MiniatureSession,t:Float){
         val night=toy.d.b("night")
         // Night switches atlases over the same positions and indices.
@@ -321,6 +348,13 @@ internal class MiniMotion(private val root:Entity) {
     }
 
     private companion object {
+        // Kept in sync with orbit.js by tools/check-orbits.cjs.
+        val ORBIT_RADIUS=floatArrayOf(.821f,1.138f,1.564f,1.968f,2.741f,3.876f,4.937f,5.55f)
+        val BALL_RADIUS=floatArrayOf(.096f,.138f,.148f,.114f,.337f,.291f,.207f,.198f)
+        val CLOSE_UP=floatArrayOf(3.541f,3.541f,2.34f,3.541f,2.134f,1.532f,2.156f,2.414f)
+        val ORBIT_START=floatArrayOf(-30f,201f,85f,331f,220f,18f,152f,304f)
+        val SPIN_RATE=floatArrayOf(6.84f,4.82f,10.16f,9.69f,16.34f,15.72f,12.43f,11.11f)
+        val LONGITUDE=floatArrayOf(30f,56f,150f,212f,148f,66f,22f,264f)
         val ORBIT_SPEED=floatArrayOf(39.48f,26.53f,20.37f,16.47f,10.27f,7.34f,4.74f,3.23f)
     }
 }

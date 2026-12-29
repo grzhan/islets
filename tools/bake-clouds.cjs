@@ -3,7 +3,7 @@
 'use strict';
 const path=require('node:path'),fs=require('node:fs'),zlib=require('node:zlib');
 const {sin,cos,PI,floor,max,min,pow,abs}=Math;
-const W=1024,H=512,raw=Buffer.alloc(H*(W*4+1));
+const W=2048,H=1024,raw=Buffer.alloc(H*(W*4+1));
 const lut=new Float32Array(64*64*64);
 let seed=6177;
 for(let j=0;j<lut.length;j++){
@@ -24,18 +24,20 @@ for(let y=0;y<H;y++){
   for(let x=0;x<W;x++){
     const lon=(x+.5)/W*2*PI;
     let px=cos(lat)*sin(lon),py=sin(lat),pz=cos(lat)*cos(lon);
-    const twist=noise(4*px,6*py,5*pz)*.674-1.36*py;
-    const h=lat+.256*noise(6*px,3*py,6*pz)+.077*noise(13*px,12*py,13*pz);
+    const twist=noise(4*px,6*py,5*pz)*.489-.947*py+.037*sin(6*lon+5*lat);
+    const h=lat+.191*(noise(6*px,3*py,6*pz)-.5)+.051*(noise(13*px,12*py,13*pz)-.5);
+    const bank=noise(7*px,8*py,7*pz);
     px=cos(h)*sin(lon+twist);py=sin(h);pz=cos(h)*cos(lon+twist);
     let amp=.34,density=0,freq=4.8;
-    for(let j=0;j<7;j++){
-      density+=amp*noise(px*freq,py*freq*1.56,pz*freq);
-      freq*=2.067;amp*=.715
+    for(let j=0;j<8;j++){
+      density+=amp*noise(px*freq,py*freq*1.952,pz*freq);
+      freq*=2.078;amp*=.746
     }
-    const fall=1.-.197*min(1,abs(py)**5);
-    const alpha=f(min(1,max(0,(density*fall-.54)*4.31)));
+    const fall=1.-.136*min(1,abs(py)**5);
+    density+=.196*(bank-.5)+.019*sin(17*py);
+    const alpha=f(min(1,max(0,(density*fall-.605)*3.583)));
     const off=y*(W*4+1)+x*4+1;
-    raw[off]=235+alpha*20;raw[off+1]=244+alpha*11;raw[off+2]=255;raw[off+3]=Math.round(248*pow(alpha,.833));
+    raw[off]=235+alpha*20;raw[off+1]=244+alpha*11;raw[off+2]=255;raw[off+3]=Math.round(248*pow(alpha,1.03));
   }
 }
 function int(x){let b=Buffer.alloc(4);b.writeUInt32BE(x>>>0);return b}

@@ -210,8 +210,18 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
             val next=Entity.loadSuspend("asset://$name")
             if(closed || !currentCoroutineContext().isActive){next.destroy();return}
             val bounds=next.getVisualBounds(next,true,false)
-            val spanLocal=bounds.size
-            val center=bounds.center
+            // The planets sweep far outside the bounds of a single initial
+            // pose. Keep the dial centred and its close-up tappable.
+            val spanLocal=when(id){
+                114->Vector3(3.93f,3.05f,3.93f)
+                116->Vector3(11.72f,8.64f,11.72f)
+                else->bounds.size
+            }
+            val center=when(id){
+                114->Vector3(0f,-.121f,0f)
+                116->Vector3(0f,0f,0f)
+                else->bounds.center
+            }
             val height=max(spanLocal.y,.05f)
             val factor=min(.88f*span/max(spanLocal.x,spanLocal.z).coerceAtLeast(.05f),.727f*span/height)
             next.transformOf().apply {
@@ -308,7 +318,7 @@ private fun MiniatureSession.title():String=when(id){
         else if(w==null)"等待天气"
         else day.city.name.take(6)+" · "+w.temp+"°"+if(w.stale(System.currentTimeMillis()/1000L))" 缓存" else ""
     }
-    116->worlds[d.n("planet").coerceIn(0,8)]
+    116->if(d.b("focus") && d.n("planet")==0)"太阳" else worlds[d.n("planet").coerceIn(0,8)]
     117->pets[variant]
     else->spec(id).title
 }
@@ -339,6 +349,10 @@ private fun ToyControls(toy:MiniatureSession,close:()->Unit){
                     }
                     114->{
                         Control("转动"){toy.mainAction()}
+                        Control(listOf("晨昏","白昼","夜景")[d.n("light").coerceIn(0,2)]+" ›"){
+                            d.cycle("light",3)
+                            toy.draw(toy.clock)
+                        }
                         Control(if(d.b("clouds",true))"去云" else "云层"){d.set("clouds" to !d.b("clouds",true));toy.draw(toy.clock)}
                         Control(if(d.b("moon",true))"隐月" else "月球"){d.set("moon" to !d.b("moon",true));toy.draw(toy.clock)}
                     }
@@ -351,7 +365,9 @@ private fun ToyControls(toy:MiniatureSession,close:()->Unit){
                     }
                     116->{
                         Control("下一颗"){toy.mainAction()}
-                        Control(if(d.b("tilt"))"平放" else "倾斜"){d.toggle("tilt");toy.draw(toy.clock)}
+                        Control(if(d.b("focus"))"全景" else "特写"){d.toggle("focus");toy.draw(toy.clock)}
+                        val inclined=d.b("tilt",true)
+                        Control(if(inclined)"平放" else "倾斜"){d.set("tilt" to !inclined);toy.draw(toy.clock)}
                     }
                     117->{
                         Control("换伙伴"){toy.nextVariant()}
@@ -374,7 +390,7 @@ private fun ToyControls(toy:MiniatureSession,close:()->Unit){
 @Composable
 private fun Control(label:String,onClick:()->Unit){
     Box(Modifier.clip(RoundedCornerShape(24.dp)).background(Color(0xff49505a))
-        .clickable(onClick=onClick).height(46.dp).padding(horizontal=16.dp),contentAlignment=Alignment.Center) {
-        BasicText(label,style=TextStyle(color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Medium))
+        .clickable(onClick=onClick).height(46.dp).padding(horizontal=13.dp),contentAlignment=Alignment.Center) {
+        BasicText(label,style=TextStyle(color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Medium),maxLines=1)
     }
 }

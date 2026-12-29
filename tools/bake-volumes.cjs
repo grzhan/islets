@@ -118,7 +118,7 @@ function bake(id,variant){
  s.root.traverse(m=>{if(m.isMesh)prepare(m)});
  const atlas=palette.build(png);
  image(atlas.bytes);
- const textures=new Map();
+ const textures=new Map(),sharedGeometry=new Map();
  function part(m){
    const {p,n,uv,idx,tag}=rawMeshes.get(m);
    let tex=0;
@@ -127,17 +127,32 @@ function bake(id,variant){
      tex=textures.get(tag)
    }else atlas.resolve(uv);
    const k=m.material.userData.finish||0,a=m.material.opacity,transparent=a<1;
-   const key=[k,a,tex].join('_');
+   const optical=m.userData.optics;
+   const key=[k,a,tex,...(optical||[]),...(optical?m.material.color.toArray():[])].join('_');
    if(!materials.has(key)){
      const power=k===2?.94:transparent?.041:k===1?.212:.187;
      const mat={name:'Finish_'+key,doubleSided:true,alphaMode:transparent?'BLEND':'OPAQUE',
        pbrMetallicRoughness:{baseColorFactor:[1,1,1,a],baseColorTexture:{index:tex},
          metallicFactor:k===3?.59:k===6?.19:0,roughnessFactor:transparent?.224:[.82,.394,.91,.266,.742,.64,.328,.917,.842,.448][k]},
        emissiveTexture:{index:tex},emissiveFactor:[power,power,power]};
+     if(optical){
+       const [diffuse,emission,oneSide]=optical;
+       const tint=m.material.color.toArray(),brdf=mat.pbrMetallicRoughness;
+       brdf.baseColorFactor=[...tint.map(c=>c*diffuse),a];
+       brdf.metallicFactor=0;brdf.roughnessFactor=.901;
+       mat.emissiveFactor=tint.map(c=>c*emission);
+       mat.doubleSided=!oneSide
+     }
      materials.set(key,g.materials.length);g.materials.push(mat)
    }
-   const attributes={POSITION:attribute(p,'VEC3',3),NORMAL:attribute(n,'VEC3',3),TEXCOORD_0:attribute(uv,'VEC2',2)};
-   return {attributes,indices:attribute(idx,'SCALAR',1,true),material:materials.get(key),mode:4}
+   // Day, twilight and night skins reuse the same vertex buffers.
+   let buffers=tag&&sharedGeometry.get(m.geometry);
+   if(!buffers){
+     const attributes={POSITION:attribute(p,'VEC3',3),NORMAL:attribute(n,'VEC3',3),TEXCOORD_0:attribute(uv,'VEC2',2)};
+     buffers={attributes,indices:attribute(idx,'SCALAR',1,true)};
+     if(tag)sharedGeometry.set(m.geometry,buffers)
+   }
+   return {...buffers,material:materials.get(key),mode:4}
  }
  let serial=0;
  function visit(o){

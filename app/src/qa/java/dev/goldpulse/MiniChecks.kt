@@ -86,10 +86,17 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
                 112->{check(visible("Feed1"));animate(8f);check(!visible("Feed1"))}
                 113->{check(visible("Rain"));animate(5f);check(!visible("Rain"))}
                 114->{
-                    check(visible("LunarOrbit")&&visible("Clouds"))
+                    check(visible("LunarOrbit") && visible("MoonPath") && visible("Clouds"))
+                    for(light in 0..2){
+                        toy.d.set("light" to light)
+                        animate(1.7f)
+                        for((p,pair) in listOf("Terra" to "CloudLayer","FullDay" to "DayVapor","NightLights" to "NightVapor").withIndex()){
+                            check(visible(pair.first)==(p==light) && visible(pair.second)==(p==light))
+                        }
+                    }
                     toy.d.set("clouds" to false,"moon" to false)
                     animate(4f)
-                    check(!visible("LunarOrbit") && !visible("Clouds"))
+                    check(!visible("LunarOrbit") && !visible("MoonPath") && !visible("Clouds"))
                 }
                 115->{
                     for(n in 1..5)for(night in listOf(false,true)){
@@ -106,10 +113,27 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
                     }
 
                 }
-                116->for(n in 0..8){
-                    toy.d.set("planet" to n);animate(.5f)
-                    check((0..7).count{visible("Mark$it")}==if(n==0)0 else 1)
+                116->{
+                    val original=toy.rig
+                    for(focus in listOf(false,true,false))for(n in 0..8){
+                        toy.d.set("planet" to n,"focus" to focus,"tilt" to (n%2==0))
+                        animate(2.357f+n*.738f)
+                        check((0..7).count{visible("Mark$it")}==if(n==0||focus)0 else 1)
+                        check(visible("SolarCrown")==(!focus||n==0) && visible("OrbitLines")!=focus)
+                        for(p in 0..7){
+                            check(visible("Plane$p")==(!focus||n==p+1))
+                            if(p==4||p==5||p==7)check(visible("Family$p")== (focus && n==p+1))
+                            if(!focus||n==p+1){
+                                val pose=checkNotNull(part("Planet$p").components[TransformComponent::class.java])
+                                check((pose.scaleVector.x>2f)==focus)
+                                check((pose.position.x==0f)==focus)
+                            }
+                        }
+                        check(toy.rig===original)
+                    }
+                    part("Titan");part("Triton");part("Galilean3");part("Photosphere");part("Cassini")
                 }
+
                 117->{check(visible("Snack"));animate(1.4f);check(!visible("Snack"))}
                 118->{
                     fun checkLight(night:Boolean){
