@@ -82,7 +82,7 @@ function bake(id,variant){
      }
      return palette.convert(c.toArray())
    });
-   const getCell=palette.grid(geo.userData.charts||[],colors);
+   const getCell=palette.grid(geo.userData.charts||(geo.userData.grid?[[0,...geo.userData.grid]]:[]),colors);
    for(let j=0;j<size;j+=3){
      const face=[0,1,2].map(i=>geo.index?geo.index.getX(j+i):j+i);
      const [a,b,c]=face.map(i=>new T.Vector3().fromBufferAttribute(src.position,i));
@@ -125,7 +125,7 @@ function bake(id,variant){
      const power=transparent?.041:k===2?.94:k===1?.212:.187;
      const mat={name:'Finish_'+key,doubleSided:true,alphaMode:transparent?'BLEND':'OPAQUE',
        pbrMetallicRoughness:{baseColorFactor:[1,1,1,a],baseColorTexture:{index:tex},
-         metallicFactor:k===3?.59:0,roughnessFactor:transparent?.224:[.82,.394,.91,.266,.742][k]},
+         metallicFactor:k===3?.59:k===6?.19:0,roughnessFactor:transparent?.224:[.82,.394,.91,.266,.742,.64,.328][k]},
        emissiveTexture:{index:tex},emissiveFactor:[power,power,power]};
      materials.set(key,g.materials.length);g.materials.push(mat)
    }

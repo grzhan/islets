@@ -25,14 +25,14 @@ async function gpuStudio(canvas,s,conf,fail) {
      struct Frame {
        vp:mat4x4f, sun:mat4x4f, eye:vec4f, light:vec4f, clock:vec4f, extra:array<vec4f,9>, axisX:vec4f, axisY:vec4f
      }
-     struct ObjectData { model:mat4x4f, normal:mat4x4f, params:vec4f }
+     struct ObjectData { model:mat4x4f, normal:mat4x4f, params:vec4f, motion:vec4f }
      struct VertexIn {
        @location(0) pos:vec3f, @location(1) normal:vec3f,
        @location(2) color:vec3f, @location(3) uv:vec2f, @builtin(instance_index) n:u32
      }
      struct Surface {
        @builtin(position) clip:vec4f, @location(0) world:vec3f, @location(1) n:vec3f,
-       @location(2) albedo:vec3f, @location(3) params:vec4f, @location(4) uv:vec2f
+       @location(2) albedo:vec3f, @location(3) @interpolate(flat) params:vec4f, @location(4) uv:vec2f
      }
      @group(0) @binding(0) var<uniform> f:Frame;
      @group(0) @binding(1) var<storage,read> objects:array<ObjectData>;
@@ -46,6 +46,7 @@ async function gpuStudio(canvas,s,conf,fail) {
      }
      fn sat(v:f32)->f32{return clamp(v,0.,1.);}
      fn sq(x:f32)->f32{return x*x;}
+     ${spec.geometry||''}
      fn posOf(v:VertexIn)->vec3f{
         let ob=objects[v.n];
         var p=v.pos;
@@ -55,7 +56,10 @@ async function gpuStudio(canvas,s,conf,fail) {
      @vertex fn mainV(v:VertexIn)->Surface{
         var a:Surface;
         a.world=posOf(v);
-        a.n=(objects[v.n].normal*vec4f(v.normal,0.)).xyz;
+        let ob=objects[v.n];
+        var objectNormal=v.normal;
+        ${spec.deformNormal||''}
+        a.n=(ob.normal*vec4f(objectNormal,0.)).xyz;
         a.albedo=v.color;a.params=objects[v.n].params;a.uv=v.uv;
         a.clip=project(f.vp,a.world);
         return a;
@@ -231,7 +235,7 @@ async function gpuStudio(canvas,s,conf,fail) {
      device.queue.writeBuffer(b,0,arr);return b
    }
    if(spec.ordered)meshes.sort((a,b)=>a.m.renderOrder-b.m.renderOrder);
-   const matData=new Float32Array(36*Math.max(1,meshes.length));
+   const matData=new Float32Array(40*Math.max(1,meshes.length));
    const vb=bufferOf(new Float32Array(vs),GPUBufferUsage.VERTEX),ib=bufferOf(new Uint32Array(indices),GPUBufferUsage.INDEX);
    const uniforms=bufferOf(frame,GPUBufferUsage.UNIFORM),transforms=bufferOf(matData,GPUBufferUsage.STORAGE);
    const data=device.createBindGroup({layout:dataLayout,entries:[{binding:0,resource:{buffer:uniforms}},{binding:1,resource:{buffer:transforms}}]});
@@ -283,11 +287,12 @@ async function gpuStudio(canvas,s,conf,fail) {
          node=node.parent
        }
        if(node)continue;
-       const off=36*i;
+       const off=40*i;
        m.matrixWorld.toArray(matData,off);normal.copy(m.matrixWorld).invert().transpose().toArray(matData,off+16);
        matData[off+32]=m.material.userData.finish||0;
        matData[off+33]=m.userData.gpuTag||0;
        matData[off+34]=m.material.opacity;
+       if(m.userData.motion)m.userData.motion.toArray(matData,off+36);
        if(throwsShadow&&!m.userData.gpuSurface)casters.push(item);
        (m.userData.gpuSurface?effects:visible).push(item);triangles+=len/3
      }

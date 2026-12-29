@@ -21,7 +21,7 @@ function studio(T,id,volume,initial={}) {
     const key=typeof c=='number'||typeof c=='string'?c+'_'+k:null;
     if(key && sourceMaterials.has(key))return sourceMaterials.get(key);
     const m=k===2?new T.MeshBasicMaterial({color:c,side:T.DoubleSide}):
-      new T.MeshPhongMaterial({color:c,shininess:[9,48,0,72,24][k],specular:[0x101010,0x3b3b3b,0,0x999592,0x627887][k],side:T.DoubleSide,flatShading:k===4});
+      new T.MeshPhongMaterial({color:c,shininess:[9,48,0,72,24,17,64][k],specular:[0x101010,0x3b3b3b,0,0x999592,0x627887,0x352e27,0x646c80][k],side:T.DoubleSide,flatShading:k===4});
     m.userData.finish=k;
     if(key)sourceMaterials.set(key,m);
     return m
@@ -154,12 +154,13 @@ function studio(T,id,volume,initial={}) {
     const size=max(a,b,d),phase=rnd()*tau;
     const I=(size<.027?7:size<.07?9:size<.132?12:size<.23?15:22)+detail*6,J=Math.ceil(I*.55);
     const round=x=>Math.sign(x)*pow(abs(x),.873);
+    const varying=typeof c==='function';
     const o=patch(parent,I,J,(u,v)=>{
       const l=tau*u,t=PI*v,p=sin(l)*sin(t),q=-cos(t),r=cos(l)*sin(t);
       const deform=1+.077*sin(3.7*p+2.1*q+phase)*cos(4.1*r+phase)+.042*sin(5.3*r-4.8*q+phase);
       const y=round(q)*deform+.05*p-.09*r;
-      return [(round(p)*deform+.19*q-.12*r),y,round(r)*deform+.073*q]
-    },c);
+      return [(round(p)*deform+.19*q-.12*r),y,round(r)*deform+.073*q,varying?c(p,q,r,deform):null]
+    },varying?0xffffff:c);
     smoothJoin(o,I,J,true,true);
     o.position.set(x,y,z);o.rotation.y=phase;o.scale.set(a,b,d);return o
   }

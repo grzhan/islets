@@ -5,10 +5,12 @@ gpuPipelines[74]=gpuPipelines[110]=s=>{
  const {T,scene,water}=s;
  const dragon=s.id===110;
  const xyz=[],uv=[],idx=[],attributes=[];
- for(const {x,y,z,v,r} of water.bubbles){
+ const motes=Array.from({length:123},()=>({x:(s.rnd()-.5)*9.85,y:s.rnd(),z:(s.rnd()-.5)*5.26,
+   r:.0061+.0113*s.rnd()**2,v:.0164+.0132*s.rnd(),dust:.25+.71*s.rnd()}));
+ for(const {x,y,z,v,r,dust=0} of [...water.bubbles,...motes]){
    const base=xyz.length/3;
    for(const corner of [[0,0],[0,1],[1,1],[1,0]]){
-     xyz.push(x,y,z);uv.push(...corner);attributes.push(v,r,0)
+     xyz.push(x,y,z);uv.push(...corner);attributes.push(v,r,dust)
    }
    idx.push(base,base+1,base+2,base,base+2,base+3)
  }
@@ -19,14 +21,28 @@ gpuPipelines[74]=gpuPipelines[110]=s=>{
  geo.setAttribute('normal',new T.Float32BufferAttribute(new Float32Array(xyz.length),3));
  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
  const gas=s.mesh(scene,geo,0xffffff,2);gas.userData.gpuSurface=true;gas.userData.gpuTag=6;
- if(dragon)for(const m of water.fish[0].g.children)if(m.userData.baked)m.userData.gpuTag=4;
+ water.rig();
+ for(const plant of water.weeds)for(const m of plant.children)if(m.userData.baked)m.userData.gpuTag=8;
  return {
-   shadow:768,focus:[0,-.17,0],sun:[-2.8,7.39,2.39],radius:5.98,bias:'0.018',
+   shadow:896,focus:[0,-.67,0],sun:[-2.8,7.39,2.39],radius:5.98,bias:'0.014',softShadow:47,ao:{size:768,radius:.436,power:1.843},
    update(a) {
      const {uT,bed,tint,sky}=water.uniforms;
-     a.set([uT.value,dragon?1:0,0,0]);
+     a.set([uT.value,dragon?1:0,s.view.yaw,s.view.pitch]);
      for(const [i,c] of [sky,bed,tint].entries())a.set(c.value.toArray(),4+i*4)
    },
+   geometry:`
+     fn flex(x:f32,m:vec4f)->vec2f{
+       let u=sat((.19-x)/.69);
+       let k=m.x+x*m.w;
+       let a=m.y*sin(k)-m.z;
+       return vec2f(u*u*a,u*u*m.y*m.w*cos(k)-2.*u*a/.69);
+     }
+   `,
+   deformNormal:`
+     if(ob.params.y==4.){
+       objectNormal.x-=flex(v.pos.x,ob.motion).y*objectNormal.z;
+     }
+   `,
    deform:`
      let t=f.extra[0].x;
      if(ob.params.y==6.){
@@ -35,62 +51,132 @@ gpuPipelines[74]=gpuPipelines[110]=s=>{
        p.x+=.123*sin(8.*z+t*.89+p.x*3.8);
        p.y=-1.69+z*3.93;
        p+=vec3f(rad*(v.uv*2.-1.),0.);
+     }else if(ob.params.y==8.){
+       p.x+=sin(p.y*3.85-t*1.73+ob.model[3].z*.851)*p.y*.046;
+       p.z+=cos(p.y*2.14-t*1.21+ob.model[3].x*.72)*p.y*.051;
      }else if(ob.params.y==4.){
-       p.z+=sin(t*3.19+p.x*7.8)*smoothstep(0.,.48,-p.x)*.082;
+       p.z+=flex(p.x,ob.motion).x;
+     }
+   `,
+   bindings:`
+     fn hash(p:vec2f)->f32{
+        var a=fract(p.xyx*vec3f(.1031,.103,.0973));
+        a+=dot(a,a.yzx+33.33);
+        return fract((a.x+a.y)*a.z);
+     }
+     fn noise(p:vec2f)->f32{
+        let s=floor(p);var q=fract(p);q=q*q*(3.-2.*q);
+        return mix(mix(hash(s),hash(s+vec2f(1.,0.)),q.x),mix(hash(s+vec2f(0.,1.)),hash(s+1.),q.x),q.y);
+     }
+     fn caustic(point:vec2f,t:f32)->f32{
+        var p=point*2.65;
+        p+=vec2f(sin(p.x*.87+t)+cos(p.y*.91-t*.84),cos(p.y*.76+t*.74)+sin(p.x*1.216-t))*.192;
+        let a=sin(p.x*1.51+1.76*cos(p.y*1.31+t)+t*.1)+cos(1.75*p.y-1.51*sin(1.24*p.x-t));
+        let b=sin(p.x*2.11-t*.67+sin(.97*p.y+t*.61))+cos(p.y*2.58+t*.91);
+        let x=abs(a+.417*b+.071);
+        let y=abs(b+.251*a-.179);
+        return .477*exp(-4.35*x)+.31*exp(-7.98*y)+.87*exp(-15.*min(x,y))*(.47+.319*cos(p.x+p.y));
+     }
+     fn skyCol(uv:vec2f)->vec3f{
+       let water=f.extra[1].xyz;let bed=f.extra[2].xyz;let tint=f.extra[3].xyz;
+       let t=f.extra[0].x*.413;
+       let p=(uv-.5)*vec2f(f.clock.y*.5,1.);
+       let d=sat(1.-uv.y-.126*f.extra[0].w);
+       let x0=p.x-.138*f.extra[0].z;
+       let x=x0-.209*d-.019*sin(t*.72);
+       let beam1=noise(vec2f(12.*x+.729*sin(10.*x+t),t*.39));
+       let beam2=noise(vec2f(39.*x-.84*sin(13.*x-t),t*.316));
+       let beam3=noise(vec2f(125.*x+.86*cos(17.*x+t),t*.126));
+       let peak=exp(-2.782*length(vec2f(x+.172,d*1.299)));
+       let ray=(beam1*.593+beam2*.31+beam3*.14);
+       var col=mix(bed,water,sat(.821-.916*d-.233*sq(x0)));
+       col+=tint*(.541*peak+.596*ray*ray*(.46+.81*peak)*sq(1.-d));
+       let wav=vec2f(x0*2.31,.147/(d+.023));
+       let surf=.37*caustic(wav,t)*exp(-12.1*d);
+       col+=tint*(surf+.248*exp(-24.*d));
+       let bottomRidge=.273+.463*sq(p.x)+.074*noise(vec2f(8.*x0,3.1))+.027*noise(vec2f(22.*x0,6.354));
+       col=mix(col,bed,.62*(1.-smoothstep(bottomRidge-.062,bottomRidge+.027,uv.y)));
+       let haze=.193*peak*exp(-2.*abs(p.x+.14));
+       return col+vec3f(.77,.87,1.)*haze;
      }
    `,
    material:`
-     let t=f.extra[0].x*.56;
+     let t=f.extra[0].x*.578;
      let p=v.world;
-     let z=vec2f(p.x+p.y*.65,p.z+p.y*.34)*4.2;
-     let pattern=sin(z.x+.93*cos(z.y+t))+sin(z.y-.8*sin(z.x+t))+cos(z.x*.72+z.y*.7+t);
-     let fleck=exp(-4.*abs(pattern-.73));
-     let shine=pow(sat(dot(N,H)),select(34.,54.,gloss==3.));
+     let uv=vec2f(v.clip.x/f.clock.z,1.-v.clip.y/f.clock.w);
+     let sunSpot=caustic(vec2f(p.x+.393*p.y,p.z-.287*p.y),t);
+     let line=sat(dot(N,L));
+     let hemi=mix(vec3f(.116,.155,.232),vec3f(.391,.557,.673),sat(.5+.5*N.y));
+     let tint=f.extra[3].xyz;
+     let lit=.209+.791*light;
+     let sun=mix(vec3f(.939,1.031,1.153),tint,.113)*sat(dot(L,N)*.83+.184)*lit;
+     let ripple=mix(tint,vec3f(1.),.51)*(.15+.86*light)*sunSpot*sat(N.y+.318);
      let rim=pow(1.-sat(dot(V,N)),3.);
-     let lightT=f.extra[3].xyz;
-     let intensity=sat(N.y*.36+.51);
-     let hemi=mix(vec3f(.196,.251,.37),vec3f(.54,.65,.69),intensity);
-     let sun=vec3f(.98,1.13,1.16)*sat(dot(L,N)*.87+.182)*(.29+.71*light);
-     let ripple=lightT*(.45+.37*light)*fleck*sat(N.y+.244);
-     let edge=(.056+.48*sat(N.y))*rim*lightT;
-     let pearl=lightT*shine*select(.16,.665,gloss==3.)*(.3+.7*light);
-     let ambientShadow=mix(.72,1.,smoothstep(-1.874,-1.41,p.y))*(.77+.23*light);
-     let scatter=(1.-smoothstep(-3.,.03,p.z))*.29;
-     let surface=albedo*(sun+hemi+ripple)*ambientShadow+edge+pearl;
-     let c=mix(encode(surface),mix(f.extra[2].xyz,f.extra[1].xyz,.47),scatter);
-     return vec4f(select(c,encode(albedo),gloss==2.),1.);
+     let edge=(.043+.414*sat(N.y))*rim*tint;
+     let low=1.-smoothstep(-1.872,-1.31,p.y);
+     var c=albedo*(hemi+sun+ripple)*(.983-.137*low)*(.811+.189*light);
+     let h=sat(dot(N,H));
+     let r=reflect(-V,N);
+     if(gloss==6.){
+       // Layered silver: dark reflected bottom, cool broad ceiling panel and
+       // a narrow warm reflection that travels over each convex lamella.
+       let ceiling=smoothstep(.047,.95,r.y);
+       let flank=pow(1.-sat(dot(N,V)),2.);
+       let band=pow(sat(1.-abs(r.y-.248+.167*r.x)),9.);
+       let stripe=pow(sat(.998-abs(r.y-.73+.041*sin(2.*p.x+t))),24.);
+       let warm=vec3f(1.,.584,.377)*pow(sat(dot(r,normalize(vec3f(.714,-.564,.387)))),7.);
+       let sky=tint*(.29*ceiling+.391*stripe)+vec3f(.542,.684,.731)*band;
+       let iridescence=.5+.5*cos(vec3f(.63,2.03,4.64)+.78*p.x+19.5*p.y+r.z*3.86);
+       c*=.694+.28*iridescence;
+       c+=albedo*(sky+.415*warm+.137*iridescence*flank)*lit;
+       c+=vec3f(1.,.973,.885)*pow(h,119.)*.784*light;
+       c+=.156*rim*tint+edge*.44;
+     }else if(gloss==5.){
+       let behind=sat(dot(-N,L));
+       c+=albedo*(.42*behind+.172*light)+.078*tint*rim;
+       c+=.144*pow(h,38.)*tint*light;
+     }else{
+       let shine=pow(h,select(45.,87.,gloss==3.));
+       c+=edge+shine*tint*select(.136,.72,gloss==3.)*lit;
+     }
+     if(gloss==0.&&p.y< -1.43){
+       let sand=hash(floor(p.xz*121.+p.y*12.));
+       let quartz=pow(sand,28.);
+       c*=.773+.368*sand;
+       c+=vec3f(.243,.275,.279)*quartz*sunSpot*light;
+     }
+     let depth=sat((1./v.clip.w-6.343)*.172);
+     let fog=.562*depth*depth;
+     let causticTint=vec3f(.13,.56,.73);
+     c*=mix(vec3f(.118,.272,.381),vec3f(1.),ambient);
+     let fade=1.-smoothstep(-3.949,-2.19,p.z);
+     let waterHaze=mix(f.extra[2].xyz,f.extra[1].xyz,.127+.267*uv.y);
+     var outColor=mix(encode(c),waterHaze,sat(fog*.697+.316*fade));
+     outColor+=causticTint*sq(depth)*.036;
+     if(p.z< -2.91){
+       let far=skyCol(uv);
+       outColor=mix(outColor,far,.94*(1.-smoothstep(-4.23,-2.916,p.z)));
+     }
+     return vec4f(select(outColor,encode(albedo),gloss==2.),1.);
    `,
+
    fx:`
      @fragment fn fx(v:Surface)->@location(0) vec4f{
        let q=2.*v.uv-1.;
        let d=length(q);
+       if(v.albedo.z>0.){
+         let alpha=(1.-smoothstep(.07,1.,d))*.351*v.albedo.z;
+         return vec4f(vec3f(.762,.922,1.)*alpha,alpha);
+       }
        let rim=smoothstep(.59,.845,d)*(1.-smoothstep(.87,1.,d));
        let hit=1.-smoothstep(.091,.33,length(q-vec2f(-.391,.435)));
-       let alpha=sat(.46*rim+hit);
+       let alpha=sat((.27+.165*q.y)*rim+hit);
        return vec4f(vec3f(.78,.956,1.)*alpha,alpha);
      }
    `,
    sky:`
-     let top=f.extra[1].xyz;let bed=f.extra[2].xyz;let tint=f.extra[3].xyz;
-     let t=f.extra[0].x*.37;
-     let p=(uv-.5)*vec2f(f.clock.y*.5,1.);
-     let v=1.-uv.y;
-     let u=p.x-.26*v-.084*sin(t*.46)-.17;
-     let edge=1.-smoothstep(.23,.87,abs(p.x));
-     let n=.5+.5*sin(35.*u+t+.9*sin(u*59.-t));
-     let r=.5+.5*sin(u*13.+sin(t*1.1-27.*u)+.11*sin(90.*u-t));
-     let h=.5+.5*sin(88.*u+.84*t+1.2*sin(30.*u-t*.9));
-     let sun=exp(-2.8*length(vec2f(u+.31,v*1.36)));
-     var col=mix(bed,top,.1*edge+.88*(1.-v)*(.54+.46*edge));
-     col+=tint*sun*(.57+.28*r+.27*pow(h,4.));
-     col+=tint*pow(1.-v*.96,1.4)*(.12*r+.048*h+.055*n+.023*sin(u*102.+t));
-     let a=vec2f(p.x*f.clock.y*12.,.95/(v+.035));
-     let b=.36*a.yx+vec2f(t,-t);
-     let wave=sin(a.x+.7*sin(a.y-t)+sin(b.x+b.y))+cos(a.y+sin(.8*a.x-t*.7))+sin(1.67*a.x+sin(a.y*1.1+t));
-     col+=tint*exp(-9.*v)*(.24+.4*exp(-3.*abs(wave)));
-     let ridge=.10+.028*sin(p.x*13.)+.015*sin(p.x*41.+.4)+.027*cos(22.*p.x+2.1)+.8*p.x*p.x;
-     col=mix(col,bed,.46*(1.-smoothstep(ridge-.02,ridge+.023,uv.y)));
-     return vec4f(col,1.);
+     return vec4f(skyCol(uv),1.);
    `
+
  }
 };

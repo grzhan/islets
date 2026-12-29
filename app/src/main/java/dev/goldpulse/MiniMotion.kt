@@ -74,34 +74,52 @@ internal class MiniMotion(private val root:Entity) {
         }
     }
     private fun tank(t:Float,age:Float) {
-        val chase=smooth(age*.67f)*smooth((6.1f-age)*.53f)
+        val chase=smooth(age*.567f)*smooth((6.63f-age)*.46f)
         val feedX=.816f*sin((t-age)*2.2f)
         repeat(5){i->
-            val q=t*(.246f+.018f*i)+i*1.734f
-            val r=.42f+i*.063f
-            val x=2.961f*sin(q)
-            val y=.17f+.98f*cos(i*2.52f)+.154f*sin(t+.79f*i)
-            val z=.68f*cos(i*1.83f)+r*cos(q)
-            val side=if(cos(q)>0)1 else -1
-            val target=feedX-side*(.43f+.13f*(i%3))
-            at("Swimmer$i",x+(target-x)*chase,
-                y+(.94f-.257f*age+.448f*sin(2.43f*i+.391f*age)-y)*chase,
-                z+(.779f*cos(2.37f*i)-z)*chase)
-            val wave=t*(5.8f+i*.168f)+i*2.32f
-            val yaw=atan2(r*sin(q),2.96f*cos(q))*DEG
-            rotate("Swimmer$i",y=yaw+sin(wave)*4.85f,z=cos(.92f*t+i)*4.33f+chase*8.9f)
-            rotate("Tail$i",y=sin(wave-1.31f)*34f)
-            rotate("Fin$i"+"L",y=11f+sin(wave*.714f)*12f)
-            rotate("Fin$i"+"R",y=-11f-sin(wave*.714f)*12f)
-            show("Feed$i",age<4f+i*.154f)
-            if(age<5f)at("Feed$i",feedX+.19f*cos(i*1.72f+age*.777f),1.93f-age*(.39f+i*.016f),.38f*sin(i*1.98f))
+            val speed=when(i){0->.242f;1->-.206f;2->-.279f;3->.298f;else->-.251f}
+            val start=when(i){0->-.706f;1->.624f;2->-.146f;3->-.466f;else->.536f}
+            val lane=when(i){0->.116f;1->.692f;2->1.243f;3->-.952f;else->-.495f}
+            val depth=when(i){0->.691f;1->.069f;2->-.172f;3->.764f;else->.198f}
+            val q=t*speed+start
+            val direction=if(speed>0)1 else -1
+            val r=.364f+.036f*(i%3)
+            val x=2.732f*sin(q)
+            val y=lane+.087f*sin(.788f*t+.692f*i)
+            val z=depth+r*cos(q)
+            // Choose a fixed bank for the whole feeding gesture. Switching
+            // sides halfway around a turn used to teleport fish across the tank.
+            val side=if(2.732f*sin((t-age)*speed+start)>feedX)-1 else 1
+            val approach=feedX-side*(.512f+.236f*(i%3))
+            val targetY=1.316f-.296f*age+.248f*(i-2)
+            at("Swimmer$i",x+(approach-x)*chase,y+(targetY-y)*chase,
+                z+(.284f+.714f*cos(2.37f*i)-z)*chase)
+            val wave=t*(5.91f+i*.174f)+2.12f*i
+            val yaw=atan2(r*sin(q)*direction,2.732f*cos(q)*direction)
+            val facing=(if(side>0)0f else Math.PI.toFloat())+.182f*sin(i*1.733f)
+            val track=q+(if(direction<0)Math.PI.toFloat() else 0f)
+            val base=track+atan2(sin(yaw-track),cos(yaw-track))
+            val reference=track+(3.1f-age)*speed
+            val look=reference+atan2(sin(facing-reference),cos(facing-reference))
+            val turn=base+chase*(look-base)
+            rotate("Swimmer$i",y=turn*DEG+sin(wave)*3.7f,z=4.04f*cos(.762f*t+i)+chase*6.3f)
+            rotate("Tail$i",y=sin(wave-1.31f)*(27.7f+chase*6f))
+            rotate("Fin${i}L",y=10f+sin(wave*.731f+.442f)*13f,z=6f*cos(wave*.74f))
+            rotate("Fin${i}R",y=-10f-sin(wave*.731f-.442f)*13f,z=6f*cos(wave*.74f))
+            show("Feed$i",age<3.711f+i*.154f)
+            if(age<4.5f){
+                at("Feed$i",feedX+.184f*cos(i*1.72f+age*.777f),1.923f-age*(.391f+i*.016f),.327f+.26f*sin(i*1.98f))
+                size("Feed$i",((3.711f+i*.154f-age)*6f).coerceIn(.01f,1f))
+            }
         }
-        repeat(6){rotate("Kelp$it",z=4.3f*sin(t+it*.38f))}
+        repeat(6){rotate("Kelp$it",z=3.41f*sin(t+it*.38f))}
         repeat(10){i->
             val h=(t*(.074f+.011f*(i%5))+i*.177f)%1f
-            at("Bubble$i",3.43f*cos(i*8.444f)+.12f*sin(8*h+t+i),-1.69f+h*3.69f,.8f*sin(i*2.63f))
+            at("Bubble$i",3.43f*cos(i*8.444f)+.163f*sin(8*h+t+i),-1.69f+h*3.653f,.8f*sin(i*2.63f))
+            size("Bubble$i",(.417f+.726f*h)*(.736f+.153f*(i%3))*smooth((1-h)*14.38f).coerceAtLeast(.011f))
         }
     }
+
     private fun bonsai(t:Float,age:Float) {
         val splash=(1-age/3.25f).coerceIn(0f,1f)
         val season=sin(.72f*t)
