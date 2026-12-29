@@ -18,7 +18,7 @@ internal fun download(url:String,limit:Int=2*1024*1024,timeout:Int=9500):ByteArr
     val conn=URL(url).openConnection() as HttpsURLConnection
     try {
         conn.readTimeout=timeout;conn.connectTimeout=6500
-        conn.setRequestProperty("User-Agent","Islets-PICO/4.0 (Android 14; private dashboard)")
+        conn.setRequestProperty("User-Agent","Islets-PICO/4.1 (Android 14; private dashboard)")
         val code=conn.responseCode
         if(code!=200)throw IOException("HTTP $code")
         if(conn.contentLengthLong>limit)throw IOException("size")
@@ -38,7 +38,7 @@ internal fun download(url:String,limit:Int=2*1024*1024,timeout:Int=9500):ByteArr
 internal fun remoteText(url:String,limit:Int=2*1024*1024)=download(url,limit).decodeToString()
 internal data class Request(val key:String,val minutes:Int,val load:()->JSONObject)
 internal fun Pad.request():Request?=when(id) {
-    41,42->conditions(id,d.n("city"))
+    41,42->conditions(id,currentPlace())
     53->rates()
     61->rss(d.urls())
     62->projects(d.repo(),d.n("tab"))
@@ -94,7 +94,13 @@ internal fun Face.stamp():String {
     if(pad.store.sandbox)return "示例"
     val ms=d.l("fWhen")
     val age=now-ms
-    val txt=if(ms<=0)"" else if(localDate(ms)!=today)localDate(ms).toString()+" "+hhmm(ms) else hhmm(ms)
+    val selected=if(id==41 || id==42)pad.currentPlace() else null
+    val txt=when {
+        ms<=0->""
+        selected!=null->selected.localTime(ms).let { if(it.toLocalDate()==selected.localTime(now).toLocalDate())selected.time(ms) else "${it.monthValue}/${it.dayOfMonth} "+selected.time(ms) }
+        localDate(ms)!=today->localDate(ms).toString()+" "+hhmm(ms)
+        else->hhmm(ms)
+    }
     return when {
         v.b("loading")->"更新中  $txt"
         v.s("failure").isNotEmpty() || age>(pad.request()?.minutes?:60)*MINUTE*2->"缓存  $txt"

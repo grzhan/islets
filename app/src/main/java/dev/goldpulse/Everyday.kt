@@ -10,6 +10,8 @@ import android.media.AudioManager
 import android.media.ToneGenerator
 import android.util.Log
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -18,18 +20,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import java.io.File
-import java.net.URL
 import java.time.*
-import java.util.Locale
-import javax.net.ssl.HttpsURLConnection
 import kotlinx.coroutines.*
 import org.json.JSONObject
 import kotlin.math.*
 
-internal data class City(val name:String,val lat:Double,val lon:Double)
-internal val cities=listOf(City("上海",31.23,121.47),City("北京",39.90,116.41),City("广州",23.13,113.26),
-    City("深圳",22.54,114.06),City("杭州",30.27,120.15),City("成都",30.57,104.07),City("南京",32.06,118.80),
-    City("苏州",31.30,120.59),City("武汉",30.59,114.31),City("香港",22.32,114.17),City("重庆",29.56,106.55),City("西安",34.34,108.94))
 internal val zones=listOf("本地" to ZoneId.systemDefault(),"东京" to ZoneId.of("Asia/Tokyo"),
     "伦敦" to ZoneId.of("Europe/London"),"纽约" to ZoneId.of("America/New_York"),
     "旧金山" to ZoneId.of("America/Los_Angeles"),"悉尼" to ZoneId.of("Australia/Sydney"),
@@ -46,34 +41,26 @@ internal data class Weather(val city:Int,val at:Long,val temp:Int,val feels:Int,
     val description get()=weatherName(code)
     fun stale(now:Long)=now-at>3600 || now<at-900
 }
-private fun weatherData(index:Int,s:String):Weather {
+internal fun weatherData(place:City,s:String):Weather {
     val raw=JSONObject(s)
     val c=raw.getJSONObject("current")
     val d=raw.getJSONObject("daily")
-    val stamp=LocalDateTime.parse(c.getString("time")).atZone(shanghai).toEpochSecond()
+    val preferred=if(raw.has("utc_offset_seconds"))ZoneOffset.ofTotalSeconds(raw.getInt("utc_offset_seconds")) else null
+    val stamp=ZonedDateTime.ofLocal(LocalDateTime.parse(c.getString("time")),place.zone,preferred).toEpochSecond()
     val days=List(5){ i->
         Outlook(LocalDate.parse(d.getJSONArray("time").getString(i)),
             d.getJSONArray("temperature_2m_min").getDouble(i).roundToInt(),
             d.getJSONArray("temperature_2m_max").getDouble(i).roundToInt(),
             d.getJSONArray("weather_code").getInt(i))
     }
-    return Weather(index,stamp,c.getDouble("temperature_2m").roundToInt(),
+    return Weather(place.id,stamp,c.getDouble("temperature_2m").roundToInt(),
         c.getDouble("apparent_temperature").roundToInt(),c.getInt("weather_code"),
         c.getInt("is_day")==1,c.getInt("relative_humidity_2m"),days)
 }
-private fun downloadWeather(i:Int):String {
-    val city=cities[i]
-    val c=URL("https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}"+
+internal fun downloadWeather(city:City)=remoteText(
+    "https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}"+
         "&current=temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m"+
-        "&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=Asia%2FShanghai&forecast_days=5")
-        .openConnection() as HttpsURLConnection
-    return try {
-        c.connectTimeout=5500;c.readTimeout=8500
-        c.setRequestProperty("User-Agent","Islets/4.0")
-        check(c.responseCode==200)
-        c.inputStream.bufferedReader().use { it.readText() }
-    } finally { c.disconnect() }
-}
+        "&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=${enc(city.tz)}&forecast_days=5",128*1024)
 
 internal data class Focus(val minutes:Int=25,val remaining:Long=minutes*60000L,val until:Long=0L) {
     fun left(now:Long)=if(until==0L)remaining else (until-now).coerceIn(0,minutes*60000L)
@@ -90,42 +77,100 @@ internal fun countdown(ms:Long):String {
 
 internal class Daily(val app:IsletsApp) {
     private val p=app.getSharedPreferences("everyday",Context.MODE_PRIVATE)
-    var city by mutableIntStateOf(p.getInt("city",0).coerceIn(cities.indices))
+    private val locations=Record(app.getSharedPreferences("places",Context.MODE_PRIVATE),"book")
+    val index=PlaceIndex(app)
+    var city by mutableStateOf(City.read(runCatching {JSONObject(p.getString("city-place","")!!)}.getOrNull())
+        ?: cities.getOrNull(p.getInt("city",0)) ?: cities.first())
+        private set
+    var saved by mutableStateOf(if(locations.b("custom"))locations.rows("saved").mapNotNull(City::read)
+        else listOf(city))
+        private set
+    var recent by mutableStateOf(locations.rows("recent").mapNotNull(City::read))
+        private set
     var zone by mutableIntStateOf(p.getInt("zone",0).coerceIn(zones.indices))
     var focus by mutableStateOf(Focus(p.getInt("minutes",25),p.getLong("remain",1500000),p.getLong("until",0)))
     private val forecasts=mutableStateMapOf<Int,Weather>()
-    val weather get()=forecasts[city]
-    val shanghaiWeather get()=forecasts[0]
+    val weather get()=forecasts[city.id]
+    fun weatherFor(place:City)=forecasts[place.id]
     private val failures=mutableStateMapOf<Int,Boolean>()
-    val failed get()=failures[city]==true
+    val failed get()=failures[city.id]==true
     private val fetch=mutableMapOf<Int,Job>()
-    private val next=LongArray(cities.size)
+    private val next=linkedMapOf<Int,Long>()
     private val scope=CoroutineScope(Dispatchers.Main.immediate+SupervisorJob())
-    // The Shanghai window and weather card share cached observations even if the user changes city.
-    fun refresh(force:Boolean=false,i:Int=city) {
-        if(!force && (System.currentTimeMillis()<next[i] || fetch[i]?.isActive==true)) return
-        fetch[i]?.cancel()
+    fun favorite(place:City)=saved.any {it.id==place.id}
+    fun saveCity(place:City) {
+        saved=if(favorite(place))saved.filterNot {it.id==place.id} else saved+place
+        locations.set("custom" to true,"saved" to saved.map {it.json()})
+    }
+    fun visit(place:City) {
+        recent=(listOf(place)+recent).distinctBy {it.id}.take(12)
+        locations.set("recent" to recent.map {it.json()})
+    }
+    fun clearRecent() {
+        recent=emptyList()
+        locations.set("recent" to null)
+    }
+    fun cycleList():List<City> {
+        val pins=if(saved.size>1)saved else saved+recent
+        return (pins+city).distinctBy {it.id}
+    }
+    fun step(direction:Int) {
+        val options=cycleList()
+        if(options.size<=1)return
+        val i=options.indexOfFirst {it.id==city.id}
+        switchCity(options[(i+direction+options.size)%options.size],false)
+    }
+
+    // Followers, thumbnails and the main card share a single request per place.
+    fun refresh(force:Boolean=false,place:City=city) {
+        val i=place.id
+        val now=System.currentTimeMillis()
+        if(fetch[i]?.isActive==true || (!force && now<(next[i]?:0L)))return
         fetch[i]=scope.launch {
             failures[i]=false
             val file=File(app.cacheDir,"sky-$i.json")
             if(i !in forecasts) withContext(Dispatchers.IO) {
-                runCatching { weatherData(i,file.readText()) }.getOrNull()
+                runCatching { weatherData(place,file.readText()) }.getOrNull()
             }?.let { forecasts[i]=it }
             try {
-                val raw=withContext(Dispatchers.IO){ downloadWeather(i) }
-                val current=weatherData(i,raw)
+                val raw=withContext(Dispatchers.IO) { downloadWeather(place) }
+                val current=weatherData(place,raw)
                 forecasts[i]=current
-                next[i]=System.currentTimeMillis()+900000
-                Log.i("Islets","Weather ${cities[i].name} t=${current.at} forecast=${current.days.size}")
-                withContext(Dispatchers.IO) { runCatching { file.writeText(raw) } }
+                val midnight=place.localTime(now).toLocalDate().plusDays(1).atStartOfDay(place.zone)
+                next[i]=min(System.currentTimeMillis()+900000,midnight.toInstant().toEpochMilli())
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        file.writeText(raw)
+                        val files=app.cacheDir.listFiles { f->f.name.startsWith("sky-") && f.name.endsWith(".json") }
+                        if(files!=null && files.size>80) {
+                            files.sortedByDescending {it.lastModified()}.drop(64).forEach {it.delete()}
+                        }
+                    }
+                }
             } catch(e:CancellationException){throw e}
-            catch(e:Exception) { failures[i]=true; next[i]=System.currentTimeMillis()+60000;Log.w("Islets","Weather: ${e.message}") }
+            catch(e:Exception) {
+                failures[i]=true
+                next[i]=System.currentTimeMillis()+60000
+                Log.w("Islets","Weather unavailable: ${e.javaClass.simpleName}")
+            } finally {
+                fetch.remove(i)
+                if(next.size>36) {
+                    val old=next.keys.filter {it!=city.id && it!=i && it !in fetch}.take(next.size-30)
+                    old.forEach {next.remove(it);forecasts.remove(it);failures.remove(it)}
+                }
+            }
         }
     }
-    fun switchCity(i:Int) {
-        city=i
-        p.edit().putInt("city",i).apply()
-        refresh(true)
+    fun switchCity(value:City,remember:Boolean=true) {
+        val previous=city
+        if(remember && value.id!=previous.id) {
+            if(recent.none {it.id==previous.id})visit(previous)
+            visit(value)
+        }
+        if(!locations.b("custom"))locations.set("custom" to true,"saved" to saved.map {it.json()})
+        city=value
+        p.edit().putInt("city",value.id).putString("city-place",value.json().toString()).apply()
+        refresh()
     }
     fun switchZone(i:Int) { zone=i; p.edit().putInt("zone",zone).apply() }
     fun setTimer(v:Focus) {
@@ -170,6 +215,7 @@ internal fun Everyday(app:IsletsApp,item:Island,m:Modifier) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var offset by remember { mutableIntStateOf(0) }
     var picker by remember { mutableStateOf(false) }
+    var details by remember { mutableStateOf(false) }
     LaunchedEffect(active) {
         if(!active) return@LaunchedEffect
         while(isActive) {
@@ -189,13 +235,21 @@ internal fun Everyday(app:IsletsApp,item:Island,m:Modifier) {
     val zone=daily.zone
     val city=daily.city
     val colors=app.colors
-    val art=remember(colors,now,offset,picker,f,weather,fail,zone,city) {
+    val options=if(item==Island.Weather) daily.cycleList() else emptyList()
+    val saved=item==Island.Weather && daily.favorite(city)
+    if(picker && item==Island.Weather) {
+        CityChooser(app,m,item.w,item.h,city,onDismiss={picker=false},onSelect={
+            if(it!=null)daily.switchCity(it)
+            now=System.currentTimeMillis();picker=false
+        })
+        return
+    }
+    val art=remember(colors,now,offset,picker,details,f,weather,fail,zone,city,saved,options) {
         val instant=Instant.ofEpochMilli(now)
         val time=instant.atZone(zones[zone].second)
         Art(item.w,item.h,colors).apply {
             when(item) {
-                Island.Weather->if(picker) choices("选择城市",cities.map { it.name },city,3)
-                    else sky(city,weather,fail,now/1000)
+                Island.Weather->if(details)cityDetails(city,weather,now) else sky(city,weather,fail,now/1000,saved,options)
                 Island.Clock->if(picker) choices("选择时区",zones.map { it.first },zone,2)
                     else clockPanel(time,zones[zone].first)
                 Island.Calendar->calendarPanel(instant.atZone(ZoneId.systemDefault()).toLocalDate(),offset)
@@ -204,7 +258,13 @@ internal fun Everyday(app:IsletsApp,item:Island,m:Modifier) {
             }
         }
     }
-    CanvasPanel(art,m,item.title) { k->
+    val panel=if(options.size>1)m.pointerInput(city.id) {
+        var distance=0f
+        detectHorizontalDragGestures(onDragStart={distance=0f},onDragEnd={
+            if(abs(distance)>size.width*.13f)daily.step(if(distance<0)1 else -1)
+        }){change,dx->distance+=dx;change.consume()}
+    } else m
+    CanvasPanel(art,panel,item.title) { k->
         val ms=System.currentTimeMillis()
         when(k) {
             "hub"->app.bringHub()
@@ -212,6 +272,10 @@ internal fun Everyday(app:IsletsApp,item:Island,m:Modifier) {
             "back"->offset=(offset-1).coerceAtLeast(-1200)
             "next"->offset=(offset+1).coerceAtMost(1200)
             "today"->offset=0
+            "details"->details=!details
+            "save"->daily.saveCity(city)
+            "nextCity"->daily.step(1)
+            "prevCity"->daily.step(-1)
             "refresh"->daily.refresh(true)
             "toggle"->{daily.setTimer(daily.focus.toggle(ms));now=ms}
             "reset"->{daily.setTimer(Focus(daily.focus.minutes));now=ms}
@@ -219,7 +283,6 @@ internal fun Everyday(app:IsletsApp,item:Island,m:Modifier) {
                 val idx=k.removePrefix("option").toInt()
                 when(item) {
                     Island.Clock->daily.switchZone(idx)
-                    Island.Weather->daily.switchCity(idx)
                     Island.Timer->{ daily.setTimer(Focus(lengths[idx]));now=ms }
                     else->Unit
                 }

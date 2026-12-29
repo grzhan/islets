@@ -62,28 +62,22 @@ private fun Face.whiteNoise() {
     },(if(playing)"停止" else "播放") to {pad.sound(!playing)})
 }
 private fun Face.skyWindow() {
-    val clock=Instant.ofEpochMilli(now).atZone(shanghai)
-    val weather=if(pad.store.sandbox)null else pad.app.daily.shanghaiWeather?.takeUnless{it.stale(now/1000)}
+    val city=pad.currentPlace()
+    val clock=city.localTime(now)
+    val weather=if(pad.store.sandbox)null else pad.app.daily.weatherFor(city)?.takeUnless{it.stale(now/1000)}
     val time=d.n("mode")
     val forced=d.n("sky")
-    val daylight=when(time){0->weather?.day?:(clock.hour in 6..17);1->true;else->false}
-    val wet=when(forced){0->(weather?.code?:0) in 51..99;1->false;else->true}
     clip(20f,65f,440f,214f,22f)
     g.translate(20f,65f)
-    skyline(440f,214f,daylight,wet,true)
-    if(daylight && clock.hour in listOf(6,7,16,17))glow(290f,99f,169f,col("7FF99D65"))
-    if(wet)for(i in 0..39) {
-        val x=(i*97%440).toFloat();val y=(i*41+(now/1000)%210)%210f
-        line(x,y,x-3,y+10,col("59DCEBFF"),1.5f)
-    }
+    landscape(440f,214f,city,SkyLight.at(city,now,weather,time,forced),!d.b("minimal"))
     if(!d.b("minimal")){
-        val c=if(!daylight || colors.dark)col("FBFDFF") else col("1F3445")
-        label("上海  ·  "+weekday(clock.toLocalDate()),26,49,184,17,c)
-        label(bj(now),23,102,208,43,c,620)
+        val c=colors.skyLight
+        label(city.name+"  ·  "+weekday(clock.toLocalDate()),26,49,184,17,c)
+        label(city.time(now),23,102,208,43,c,620)
         label(when{
             time>0 || forced>0->"自选景色"
             weather!=null->"${weather.description}   ${weather.temp}°"
-            else->"按上海时间"
+            else->"当地时间"
         },26,139,190,18,c)
         if(time==0 && forced==0 && weather!=null)label("Open-Meteo",26,165,179,14,fade(c,176))
     }

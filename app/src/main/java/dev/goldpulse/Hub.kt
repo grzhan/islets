@@ -157,9 +157,9 @@ internal fun hubArt(app:IsletsApp,now:Long,ready:Boolean=app.restored,theme:Pale
             }
             Island.Weather->{
                 val q=tools.weather
-                val label=colors.skyLabel(q?.day==true)
-                skyline(272f,154f,q?.day?:false,(q?.code?:0)>=51,tools.city==0)
-                text(cities[tools.city].name,20f,39f,20f,label,630)
+                val label=colors.skyLight
+                landscape(272f,154f,tools.city,SkyLight.at(tools.city,now,q))
+                fitText(tools.city.headline,20f,39f,129f,20f,label,630)
                 text(if(q==null)"—" else "${q.temp}°",17f,99f,54f,label,560)
                 text(when {q==null->if(tools.failed)"暂时离线" else "更新中"
                     q.stale(now/1000)||tools.failed->"缓存 · "+q.description

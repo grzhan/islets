@@ -87,7 +87,7 @@ internal suspend fun checkGroupPreview(app:IsletsApp) {
             write("dark-clock",Art(400,400,dark).apply { clockPanel(local.withZoneSameInstant(zone.second),zone.first) })
             write("dark-calendar",Art(420,406,dark).apply { calendarPanel(local.toLocalDate(),0) })
             write("dark-timer",Art(408,414,dark).apply { timerPanel(focus,now) })
-            write("dark-day",Art(500,210,dark).apply { skyline(500f,210f,true,false,city==0) })
+            write("dark-day",Art(500,210,dark).apply { landscape(500f,210f,city,SkyLight(true,false,false,0)) })
             write("dark-weather",Art(500,370,dark).apply { sky(city,weather,false,now/1000) })
             write("dark-edit",barArt(dark,r,true,3,true))
             write("menu",menu)
@@ -99,7 +99,7 @@ internal suspend fun checkGroupPreview(app:IsletsApp) {
             write("clock",Art(400,400,theme).apply { clockPanel(local.withZoneSameInstant(zone.second),zone.first) })
             write("timer",Art(408,414,theme).apply { timerPanel(focus,now) })
             write("weather",Art(500,370,theme).apply { sky(city,weather,false,now/1000) })
-            write("day",Art(500,210,theme).apply { skyline(500f,210f,true,false,city==0) })
+            write("day",Art(500,210,theme).apply { landscape(500f,210f,city,SkyLight(true,false,false,0)) })
         }
         Log.i("Islets","Group check passed: empty slot, resize, drag, reload, templates")
     } finally { app.deleteSharedPreferences(test) }

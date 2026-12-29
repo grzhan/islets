@@ -115,34 +115,97 @@ internal fun Art.weatherIcon(x:Float,y:Float,code:Int) {
         in 51..82->for(i in -1..1)line(x+8*i,y+10,x+8*i-2,y+14,colors.actionInk,2.2f)
     }
 }
-internal fun Art.sky(city:Int,q:Weather?,error:Boolean,now:Long) {
+internal fun Art.sky(city:City,q:Weather?,error:Boolean,now:Long,saved:Boolean=false,options:List<City> = emptyList()) {
     panelSurface()
-    val label=colors.skyLabel(q?.day==true)
-    skyline(500f,207f,q?.day?:false,(q?.code?:0)>=51,city==0)
-    rect(23f,18f,111f,43f,21f,if(q?.day==true && !colors.dark)colors.buttonFill else col("48242B39"))
-    text(cities[city].name,43f,48f,22f,label,680)
-    arrow(111f,40f,1,label)
-    hit("pick","选择城市",17,10,124,59)
-    grid(462,38,q?.day!=true || colors.dark)
-    text(if(q==null)"—" else "${q.temp}°",29f,133f,if((q?.temp?:0)<=-10)61f else 72f,label,540,spacing=-.04f)
-    text(q?.description?:if(error)"暂时无法连接" else "正在更新",167f,101f,20f,label,620)
+    val sky=SkyLight.at(city,now*1000,q)
+    landscape(500f,207f,city,sky)
+    val local=city.localTime(now*1000)
+    val label=colors.skyLight
+    val pill=(Paint().apply {textSize=22f}.measureText(city.headline)+66f).roundToInt().coerceIn(111,214)
+    rect(19f,15f,pill.toFloat(),44f,22f,col("4D081524"))
+    fitText(city.headline,37f,45f,pill-53f,22f,label,660)
+    arrow(pill-3f,37f,1,label)
+    hit("pick","选择城市，当前${city.headline}",12,7,pill+10,60)
+    dot(48f+pill,37f,20f,col("58081524"))
+    star(48f+pill,37f,11.5f,saved,if(saved)col("FFD073") else label)
+    hit("save",if(saved)"取消收藏${city.name}" else "收藏${city.name}",23+pill,9,50,56)
+    dot(462f,37f,20f,col("5C081524"))
+    grid(462,37,true)
+    val temperature=q?.let {"${it.temp}°"}?:"—"
+    fitText(temperature,24f,134f,117f,71f,label,530,minimum=49f)
     if(q!=null) {
-        text("体感 ${q.feels}°",167f,133f,17f,label,500)
-        text("湿度 ${q.humidity}%    ·    ${if(q.stale(now)||error)"缓存预报" else "未来五天"}",32f,177f,16f,label,560)
-        for((i,d) in q.days.withIndex()){
+        text(q.description,151f,101f,20f,label,630)
+        text("体感 ${q.feels}°",151f,132f,17f,label,510)
+    } else fitText(if(error)"暂时离线" else "正在更新",141f,118f,118f,19f,label,620)
+    val clock=two(local.hour)+":"+two(local.minute)
+    text("当地 $clock",28f,174f,16.5f,label,580)
+    if(q!=null) {
+        text("湿度 ${q.humidity}%",147f,174f,16.5f,label,570)
+        for((i,d) in q.days.withIndex()) {
             val x=62f+94*i
-            val label=if(i==0 && d.date==LocalDate.now(shanghai))"今天" else weekday(d.date)
-            text(label,x,236f,16f,if(i==0)colors.actionInk else colors.secondaryText,560,center)
+            val today=d.date==local.toLocalDate()
+            val dayLabel=when {
+                today->"今天"
+                d.date.isBefore(local.toLocalDate()) || q.stale(now) && q.days.first().date!=local.toLocalDate()->"${d.date.monthValue}/${d.date.dayOfMonth}"
+                else->weekday(d.date)
+            }
+            text(dayLabel,x,236f,16f,if(today)colors.actionInk else colors.secondaryText,600,center)
             weatherIcon(x,262f,d.code)
-            text("${d.low}° / ${d.high}°",x,307f,16.5f,colors.primaryText,620,center)
+            fitText("${d.low}° / ${d.high}°",x,307f,89f,16.5f,colors.primaryText,620,center)
         }
-    } else text("轻点下方刷新",250f,271f,19f,colors.secondaryText,530,center)
+    } else {
+        text(if(error)"天气连接失败" else "正在获取未来五天预报",250f,258f,19f,colors.primaryText,620,center)
+        text(if(error)"检查头显网络后，轻点右下角刷新" else "点城市名称切换地点",250f,288f,16f,colors.secondaryText,520,center)
+    }
     line(23f,321f,477f,321f,colors.divider)
-    val stamp=q?.let { Instant.ofEpochSecond(it.at).atZone(shanghai).format(DateTimeFormatter.ofPattern("MM/dd HH:mm")) }
-    text("Open-Meteo"+(stamp?.let { "   ·   $it" }?:""),26f,352f,15f,colors.secondaryText)
-    text("刷新",452f,352f,17f,colors.actionInk,620,right)
+    val stamp=q?.let { city.localTime(it.at*1000).format(DateTimeFormatter.ofPattern("MM/dd HH:mm")) }
+    val source=if(q!=null && (q.stale(now)||error))"缓存 · Open-Meteo" else "Open-Meteo"
+    dot(29f,346f,8f,colors.secondaryText,1.35f)
+    text("i",29f,351f,13f,colors.secondaryText,670,center)
+    fitText(source+(stamp?.let { "  ·  $it" }?:""),44f,352f,191f,14.5f,colors.secondaryText)
+    hit("details","地点信息与天气来源",10,321,232,49)
+    if(options.size>1) {
+        val index=options.indexOfFirst {it.id==city.id}.coerceAtLeast(0)
+        arrow(268f,345f,-1,colors.actionInk)
+        arrow(380f,345f,1,colors.actionInk)
+        fitText("${index+1} / ${options.size}",324f,351f,60f,16f,colors.primaryText,580,center)
+        hit("prevCity","上一个城市",243,321,51,49)
+        hit("pick","管理城市",294,321,60,49)
+        hit("nextCity","下一个城市",354,321,51,49)
+    } else {
+        text("管理城市",326f,352f,16.5f,colors.actionInk,600,center)
+        hit("pick","管理城市",254,321,145,49)
+    }
+    text("刷新",452f,352f,16.5f,colors.actionInk,620,right)
     arc(467f,345f,7.5f,-45f,275f,colors.actionInk,1.8f)
     poly(colors.actionInk,471f,335f,476f,342f,468f,342f)
-    hit("refresh","刷新天气",366,321,130,49)
+    hit("refresh","刷新天气",405,321,88,49)
+    frame()
+}
+
+// Full location name, civil time and data credits stay readable for long place names.
+internal fun Art.cityDetails(place:City,weather:Weather?,now:Long) {
+    panelSurface()
+    val local=place.localTime(now)
+    val offset=local.offset.id.let {if(it=="Z")"UTC" else "UTC$it"}
+    val c=colors.primaryText
+    text("地点与数据",25f,46f,23f,c,680)
+    rect(397f,13f,82f,45f,22f,colors.buttonFill)
+    text("返回",438f,43f,17.5f,colors.actionInk,630,center)
+    hit("details","返回天气",390,7,97,57)
+    rect(20f,72f,460f,111f,22f,colors.buttonFill)
+    fitText(place.name,35f,104f,289f,22f,c,710)
+    fitText(place.detail,35f,134f,282f,16f,colors.secondaryText)
+    fitText("${local.monthValue}月${local.dayOfMonth}日  ${place.time(now)}  ·  $offset",35f,162f,285f,16f,c)
+    clip(327f,78f,147f,99f,17f)
+    g.translate(327f,78f)
+    landscape(147f,99f,place,SkyLight.at(place,now,weather),false,true)
+    g.restore()
+    fitText(place.tz+"    ·    ${fmt(place.lat,3)}, ${fmt(place.lon,3)}",26f,211f,449f,16f,colors.secondaryText)
+    line(24f,227f,476f,227f,colors.divider)
+    text("天气与联网搜索   Open-Meteo",26f,256f,16.5f,c,620)
+    text("城市库   GeoNames · CC BY 4.0   /   Vant · MIT",26f,283f,15.5f,c,580)
+    text("地点坐标为近似值，风景为插画。天气来自模型预报。",26f,315f,15f,colors.secondaryText,510)
+    text("搜索默认在本机进行，无需定位权限。",26f,342f,15f,colors.secondaryText,510)
     frame()
 }

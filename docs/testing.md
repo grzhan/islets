@@ -1,4 +1,4 @@
-# 浮岛 4.0 验证方式
+# 浮岛 4.1 验证方式
 
 ## 两个独立的安装包
 
@@ -28,9 +28,30 @@ adb -s $serial install -r app/build/outputs/apk/debug/app-debug.apk
 | media、audio | 测试文件的相框轮播、锁定、音频读取与定位，检查 PCM 生成及节拍间距。使用静音 WAV，不读取用户相册和曲库。 |
 | device | 检查系统提供的电池、内存以及网络流量读数。 |
 | clicks | 每张新卡四种状态的绘制与触控区域边界校验。用独立数据逐个调用安全的卡面动作并重绘。跳过会进入授权、文件、网络播放、外部应用或远端操作的卡片。 |
+| wxcheck、places | 检查城市数据库、时区、旧编号、收藏数据结构、夏令时重叠时刻、极昼极夜、五个跟随组件、搜索排序和卡片触控区。 |
+| wxlive | 从头显直接请求六个地点的天气和一次联网补搜。检查当地日期、时间和五天预报。 |
 | internet | 从头显请求降雨、空气、汇率、RSS、GitHub、自选、交易日、财经事件、球赛和剧集数据，检查返回结构和渲染。依赖外部接口的即时可用性。 |
 
 这些检查使用真实 Android 绘图、数据模型与动作回调，不等同于用户戴上头显逐项点按。麦克风、实际通知与播放器会话、系统文件选择器、用户提供的电台和电脑真实快捷键应由使用者按需启用。静态分析不会替代设备测试。
+
+## 天气窗口与城市选择
+
+在已安装测试包的头显中，以下可选检查会打开浮岛测试窗口，并覆盖测试包自身的布局、城市和收藏。仅在隔离的测试包中运行。每次测试前清除该测试包的临时状态，确保从相同的初始收藏顺序开始。
+
+```powershell
+$qa = 'dev.goldpulse.qa'
+$runner = "$qa/dev.goldpulse.WidgetCheck"
+foreach ($layout in 3,4) {
+    adb -s $serial shell pm clear $qa
+    adb -s $serial shell am instrument -w -e mode layout -e start $layout $runner
+    adb -s $serial shell am instrument -w -e mode wxwindow $runner
+    adb -s $serial shell run-as $qa cat files/qa/window.txt
+}
+```
+
+`3` 打开独立天气窗口，`4` 打开包含天气的顶栏分组。两种模式都会向各自窗口派发点按、滑动和输入，检查选择上海、收藏东京、搜索纽约、在美国加州找到洛杉矶及选择杭州区县。分组模式额外检查组件位置和联动。每次应输出 `status=PASS`。测试使用 Android 窗口输入事件，不操作系统的其他窗口。
+
+`weather` 模式按 [WeatherChecks.kt](../app/src/qa/java/dev/goldpulse/WeatherChecks.kt) 的顺序绘制 88 个示例地点。通过 `-e start 1 -e end 10` 等参数分批选择范围，`-e dark true` 切换到深色和当地夜雨样例。图片位于测试包的 `files/qa/wx编号.png` 中。昼夜版本共用文件名，需要分别导出。
 
 ## 其他工具
 

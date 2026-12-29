@@ -140,8 +140,9 @@ internal class Face(val pad:Pad,val now:Long,palette:Palette,record:Boolean=true
         panelSurface()
         glow(55f,0f,260f,fade(accent,if(colors.dark)21 else 16))
         glyph(id,35f,33f,25f,accent)
-        val title=if(id==41)cities[d.n("city")].name+"降雨时间线" else item.title
-        label(title,57,40,243,21,ink,680)
+        val title=when(id){41->pad.currentPlace().name+" · 降雨";73->"窗外的"+pad.currentPlace().name;else->item.title}
+        label(title,57,40,if(id==73)203 else 243,21,ink,680)
+        if(id==73)btn("城市",268,12,82,42,0,17){pad.pickCity()}
         val favorite=item.key in pad.store.favorites
         star(385f,33f,11.5f,favorite)
         hit("star",if(favorite)"取消收藏" else "收藏",359,6,52,52)
@@ -165,7 +166,7 @@ internal class Face(val pad:Pad,val now:Long,palette:Palette,record:Boolean=true
     }
 }
 
-internal fun Art.star(x:Float,y:Float,r:Float,active:Boolean) {
+internal fun Art.star(x:Float,y:Float,r:Float,active:Boolean,overrideInk:Int?=null) {
     val p=Path()
     repeat(10){i->
         val a=PI*i/5-PI/2
@@ -175,7 +176,7 @@ internal fun Art.star(x:Float,y:Float,r:Float,active:Boolean) {
     }
     p.close()
     g.drawPath(p,Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color=if(active)colors.tone("D76A17","FFC16C") else colors.secondaryText
+        color=overrideInk?:if(active)colors.tone("D76A17","FFC16C") else colors.secondaryText
         strokeWidth=2f;strokeJoin=Paint.Join.ROUND
         style=if(active) Paint.Style.FILL_AND_STROKE else Paint.Style.STROKE
     })
@@ -198,7 +199,8 @@ internal fun WidgetWindow(app:IsletsApp,item:WidgetSpec,modifier:Modifier,single
     }
     val active=store.active(item)
     var tick by remember(pad){mutableLongStateOf(System.currentTimeMillis())}
-    LaunchedEffect(pad,active) {
+    val location=if(item.id in listOf(35,37,41,42,73))pad.currentPlace().id else null
+    LaunchedEffect(pad,active,location) {
         if(!active)return@LaunchedEffect
         try {
             pad.onVisible()
@@ -208,6 +210,11 @@ internal fun WidgetWindow(app:IsletsApp,item:WidgetSpec,modifier:Modifier,single
                 withTimeoutOrNull(wait.coerceAtLeast(40L)){pad.wake.receive()}
             }
         }finally { pad.pause?.invoke() }
+    }
+    if(pad.cityPicker) {
+        CityChooser(app,modifier,WW,WH,pad.currentPlace(),follow=pad.followsWeather,
+            onDismiss={pad.cityPicker=false},onSelect=pad::changePlace)
+        return
     }
     val art by remember(pad) { derivedStateOf { Face(pad,tick,app.colors).render() } }
     Box(modifier.size(WW.dp,WH.dp)) {

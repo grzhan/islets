@@ -26,7 +26,7 @@ internal fun Pad.advance(ms:Long):Long {
     if(id==26)sessions()
     if(id in onlineIds)refreshData()
     if(id==71 && !d.b("locked") && d.strings("files").size>1 && ms-v.l("last")>=d.n("every",20)*1000L)showPhoto(d.n("photo")+1)
-    if(id==73 && !store.sandbox && (d.n("mode")==0 || d.n("sky")==0))app.daily.refresh(i=0)
+    if(id==73 && !store.sandbox && (d.n("mode")==0 || d.n("sky")==0))app.daily.refresh(place=currentPlace())
     if(id==77)music.tick()
     if(id==80 && imageJob?.isActive!=true)startGallery()
     if(id==79 && v.b("recording") && ms-v.l("recordAt")>=16000L)finishLoop(ms)

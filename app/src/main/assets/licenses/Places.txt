@@ -1,0 +1,22 @@
+Weather and location data in Islets
+
+The bundled location index is adapted from GeoNames.
+https://www.geonames.org/ • https://download.geonames.org/export/dump/
+Licensed under Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+The application filters and combines geographic records, curates Chinese
+and other names, corrects selected coordinates, adds search aliases and
+groups places into a local index. Elevations and centres are approximate.
+The city illustrations are original, stylised drawings.
+
+The Chinese area list is adapted from @vant/area-data 2.2.0 (MIT).
+https://www.npmjs.com/package/@vant/area-data
+See VantAreaData.txt for the full license and attribution.
+
+Weather and geocoding by Open-Meteo. Geocoding is based on GeoNames.
+https://open-meteo.com/ • https://open-meteo.com/en/docs/geocoding-api
+Air quality data by CAMS via Open-Meteo.
+https://open-meteo.com/en/docs/air-quality-api
+Data provided under Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+Values are localized, summarized and rounded by Islets.

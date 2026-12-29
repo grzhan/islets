@@ -189,41 +189,69 @@ private fun Face.lunar() {
 private const val DAY_MS=86400000L
 private val bjClock=DateTimeFormatter.ofPattern("HH:mm").withZone(shanghai)
 internal fun bj(ms:Long)=bjClock.format(Instant.ofEpochMilli(ms))
-internal fun Pad.pickCity(key:String="city",after:()->Unit={}) {
-    choose("选择城市",cities.map {it.name}){ d.set(key to it);after() }
-}
-private fun Face.skyCity()=cities[d.n("city")]
+private fun Face.skyCity()=pad.currentPlace()
 private fun Face.sun() {
     val city=skyCity()
-    val date=Instant.ofEpochMilli(now).atZone(shanghai).toLocalDate().plusDays(v.n("days").toLong())
-    val start=Time.fromMillisecondsSince1970(date.atStartOfDay(shanghai).toInstant().toEpochMilli())
+    val date=city.localTime(now).toLocalDate().plusDays(v.n("days").toLong())
+    val begin=date.atStartOfDay(city.zone).toInstant().toEpochMilli()
+    val finish=date.plusDays(1).atStartOfDay(city.zone).toInstant().toEpochMilli()
+    val start=Time.fromMillisecondsSince1970(begin)
     val observer=Observer(city.lat,city.lon,0.0)
-    fun at(dir:Direction,angle:Double?=null):Long {
-        val t=if(angle==null)searchRiseSet(Body.Sun,observer,dir,start,1.0)
-            else searchAltitude(Body.Sun,observer,dir,start,1.0,angle)
-        return (t?:start).toMillisecondsSince1970()
+    val days=(finish-begin)/86400000.0
+    fun at(dir:Direction,angle:Double?=null):Long? {
+        val t=if(angle==null)searchRiseSet(Body.Sun,observer,dir,start,days)
+            else searchAltitude(Body.Sun,observer,dir,start,days,angle)
+        return t?.toMillisecondsSince1970()?.takeIf{it in begin until finish}
     }
     val a=at(Direction.Rise);val b=at(Direction.Set)
+    val daylight=when {
+        a!=null && b!=null->if(a<b)b-a else finish-a+b-begin
+        a!=null->finish-a
+        b!=null->b-begin
+        city.sunAngle((begin+finish)/2)>-.83->finish-begin
+        else->0L
+    }
+    val period=when {
+        daylight==0L->"极夜 · 太阳未升起"
+        a==null && b==null->"极昼 · 太阳不落"
+        else->"白昼 ${daylight/3600000} 小时 ${daylight/MINUTE%60} 分"
+    }
     val sunrise=col("FFC16C")
     clip(20f,64f,440f,169f,19f)
-    tint(20f,64f,440f,169f,0f,col("283766"),col("8C6083"))
-    glow(80f,235f,178f,col("E8F69D58"));glow(402f,235f,178f,col("E8F3807D"))
-    for(i in 0..48) {
-        val r=i/48.0
-        dot(84+i*6.5f,(181-85*sin(PI*r)).toFloat(),1.7f,fade(Color.WHITE,190))
+    tint(20f,64f,440f,169f,0f,col("283766"),if(daylight==0L)col("2E4261") else col("8C6083"))
+    if(daylight!=0L) {
+        glow(80f,235f,178f,col("E8F69D58"));glow(402f,235f,178f,col("E8F3807D"))
+    }
+    if(a!=null && b!=null && b>a) {
+        for(i in 0..48) {
+            val r=i/48.0
+            dot(84+i*6.5f,(181-85*sin(PI*r)).toFloat(),1.7f,fade(Color.WHITE,190))
+        }
+        for(x in listOf(84f,396f)) dot(x,181f,5f,sunrise)
+        if(now in a..b) {
+            val p=(now-a).toDouble()/(b-a)
+            val x=(84+p*312).toFloat();val y=(181-85*sin(PI*p)).toFloat()
+            glow(x,y,42f,sunrise);dot(x,y,11f,col("FFF3C6"))
+        }
+    } else {
+        if(daylight>0){
+            glow(240f,104f,59f,sunrise);dot(240f,104f,13f,col("FFF3C6"))
+        } else for(i in 1..57)dot(33f+i*73%415,71f+i*57%72,if(i%3==0)1.6f else 1f,col("CACCE6FF"))
     }
     line(33f,181f,447f,181f,fade(Color.WHITE,122),1f)
-    for(x in listOf(84f,396f)) dot(x,181f,5f,sunrise)
-    if(now in a..b) {
-        val p=(now-a).toDouble()/(b-a).coerceAtLeast(1)
-        val x=(84+p*312).toFloat();val y=(181-85*sin(PI*p)).toFloat()
-        glow(x,y,42f,sunrise);dot(x,y,11f,col("FFF3C6"))
-    }
-    middle("日出  "+bj(a),215,17,Color.WHITE,145,100)
-    middle("日落  "+bj(b),215,17,Color.WHITE,145,380)
-    middle("白昼 ${(b-a)/3600000} 小时 ${(b-a)/MINUTE%60} 分",164,16,Color.WHITE,226)
+    fun stamp(t:Long?)=t?.let(city::time)?:"—"
+    middle("日出  "+stamp(a),215,17,Color.WHITE,145,100)
+    middle("日落  "+stamp(b),215,17,Color.WHITE,145,380)
+    middle(period,164,16,Color.WHITE,226)
     g.restore()
-    middle("黄金时段    ${bj(at(Direction.Rise,-4.0))}–${bj(at(Direction.Rise,6.0))}    ${bj(at(Direction.Set,6.0))}–${bj(at(Direction.Set,-4.0))}",268,18,accent)
+    fun interval(dir:Direction,one:Double,two:Double):String {
+        val x=at(dir,one)
+        val y=at(dir,two)
+        return if(x==null || y==null || x>=y)"—" else city.time(x)+"–"+city.time(y)
+    }
+    val am=interval(Direction.Rise,-4.0,6.0)
+    val pm=interval(Direction.Set,6.0,-4.0)
+    middle(if(am=="—" && pm=="—")"当天没有完整的黄金时段" else "黄金时段    $am    $pm",268,18,accent)
     buttons(city.name to {pad.pickCity()},"今天" to {v.set("days" to 0)},"${date.monthValue}/${date.dayOfMonth}  ＋1 日" to {v.cycle("days",366)})
 }
 private fun Face.moon() {
@@ -335,7 +363,7 @@ private fun Face.constellations() {
         val a=PI*j/2
         middle(t.toString(),177-(98*cos(a)).toInt(),13,Color.WHITE,26,130+(98*sin(a)).toInt())
     }
-    middle("${city.name}   ${bj(at)}",100,20,ink,202,352)
+    middle("${city.name}   ${city.time(at)}",100,20,ink,202,352)
     middle((starNames[selected]?:"星空")+"座",149,29,accent,202,352)
     middle("点选星座  ·  拖动时间",184,15,muted,208,352)
     action("选择星座",251,110,201,85){pad.choose("地平线上方的星座",names.map{"${starNames[it]}座"}){v.set("star" to names[it])}}
@@ -343,8 +371,8 @@ private fun Face.constellations() {
     dot(350f+delta*100f/12,225f,9f,accent)
     middle(if(v.l("evening")==0L)"−12 h        现在        +12 h" else "−12 h      21 时      +12 h",261,15,muted,220,350)
     buttons("城市" to {pad.pickCity()},"现在" to {v.set("evening" to null,"cursor" to 0)},"今晚 21 时" to {
-        val local=Instant.ofEpochMilli(now).atZone(shanghai)
-        v.set("cursor" to 0,"star" to null,"evening" to local.toLocalDate().atTime(21,0).atZone(shanghai).toInstant().toEpochMilli())
+        val local=city.localTime(now)
+        v.set("cursor" to 0,"star" to null,"evening" to local.toLocalDate().atTime(21,0).atZone(city.zone).toInstant().toEpochMilli())
     })
 }
 

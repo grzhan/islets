@@ -117,19 +117,22 @@ class WidgetCheck:android.app.Instrumentation() {
                         }
                         File(folder,"hosts.txt").writeText(results.joinToString("\n"))
                     }
+                    "weather","wxlive","places"->weatherChecks(app,mode,start,end,palette,::write)
+                    "wxcheck"->catalogAudit(app,File(folder,"checks.txt"))
+                    "wxwindow"->checkWeatherWindow(app,File(folder,"window.txt"))
                     "behavior"->fullBehavior(app)
                     "games"->gameChecks(app)
                     "layout"->{
                         // Only these isolated QA preferences are seeded. Launch in a new process afterwards.
-                        val grouped=start==2
-                        val ids=if(grouped)listOf(1,2,82) else listOf(11,81)
+                        val grouped=start==2 || start==4
+                        val ids=when(start){3->emptyList();4->listOf(101,41,73);2->listOf(1,2,82);else->listOf(11,81)}
                         val saved=ids.map{spec(it).key}
                         val tiles=org.json.JSONArray()
                         for((j,k) in saved.withIndex())tiles.put(obj("key" to k,"x" to 14+j*440,"y" to 25,"w" to 428))
                         check(context.getSharedPreferences("groups",0).edit().clear()
                             .putBoolean("mode",grouped).putBoolean("initialized",true)
                             .putBoolean("showTop",grouped).putString("Top",tiles.toString()).commit())
-                        check(context.getSharedPreferences("islands",0).edit().clear().putStringSet("open",emptySet()).commit())
+                        check(context.getSharedPreferences("islands",0).edit().clear().putStringSet("open",if(start==3)setOf("Weather") else emptySet()).commit())
                         check(context.getSharedPreferences("workshop",0).edit().clear()
                             .putString("library",obj("open" to org.json.JSONArray(saved),"favorites" to org.json.JSONArray(saved)).toString())
                             .putString("w11",feedRows(listOf(obj("text" to "浮岛 · 便签恢复测试","color" to 0))).toString())

@@ -101,6 +101,7 @@ internal class Pad(val store:Workshop,val item:WidgetSpec,val context:Context=st
     var edit by mutableStateOf<Draft?>(null)
     var question by mutableStateOf<Question?>(null)
     var pick by mutableStateOf<Pick?>(null)
+    var cityPicker by mutableStateOf(false)
     var pickPage by mutableIntStateOf(0)
     var notice by mutableStateOf("")
     val synth by lazy { SynthPlayer(this) }

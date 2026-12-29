@@ -23,8 +23,8 @@ internal fun Face.living() {
 }
 private val pollutants=listOf("pm2_5","pm10","ozone","nitrogen_dioxide","sulphur_dioxide","carbon_monoxide")
 private val airLabels=listOf("PM2.5","PM10","O₃","NO₂","SO₂","CO")
-internal fun conditions(id:Int,region:Int):Request {
-    val city=cities[region]
+internal fun conditions(id:Int,city:City):Request {
+    val region=city.id
     val coords="latitude=${city.lat}&longitude=${city.lon}&timeformat=unixtime"
     if(id==41)return Request("rain$region",30) {
         val raw=remoteText("https://api.open-meteo.com/v1/forecast?$coords&hourly=precipitation_probability,precipitation&forecast_hours=25")
@@ -45,6 +45,7 @@ internal fun conditions(id:Int,region:Int):Request {
     }
 }
 private fun Face.rain() {
+    val city=pad.currentPlace()
     val data=feed
     val all=data?.list().orEmpty()
     if(all.isEmpty())onlineEmpty("Open-Meteo")
@@ -54,8 +55,8 @@ private fun Face.rain() {
         val best=range.minBy{it.optDouble("p")+it.optDouble("mm")*10}
         val low=best.optInt("p")<=25 && best.optDouble("mm")<=.1
         val at=best.optLong("t")
-        val date=Instant.ofEpochMilli(at).atZone(shanghai).toLocalDate()
-        label((if(low)"少雨时段  " else "相对少雨  ")+bj(at)+"–"+bj(at+3600000),22,90,291,19,ink,660)
+        val date=city.localTime(at).toLocalDate()
+        label((if(low)"少雨时段  " else "相对少雨  ")+city.time(at)+"–"+city.time(at+3600000),22,90,291,19,ink,660)
         label("${date.monthValue}/${date.dayOfMonth} · 毫米",456,90,148,15,muted,520,right)
         range.forEachIndexed {i,r->
             val x=47+i*55
@@ -68,16 +69,17 @@ private fun Face.rain() {
             val h=max(3,prob*60/100)
             box(x-11,136,22,62,fade(color,20),10)
             box(x-11,198-h,22,h,fade(color,202),min(h/2,10))
-            middle(bj(r.optLong("t")).take(2)+"时",217,14,ink,50,x)
+            val hour=city.time(r.optLong("t"))
+            middle(if(hour.endsWith(":00"))hour.take(2)+"时" else hour,217,14,ink,50,x)
             middle(fmt(mm,1),238,14,muted,50,x)
             action("逐时降水",x-26,102,52,145){
-                pad.read("${bj(r.optLong("t"))} 起一小时","降水概率 $prob%\n预计降水量 ${fmt(mm,2)} 毫米\n时间为北京时间，模型预报仅供参考。")
+                pad.read("${city.time(r.optLong("t"))} 起一小时","降水概率 $prob%\n预计降水量 ${fmt(mm,2)} 毫米\n时间为${city.name}当地时间，模型预报仅供参考。")
             }
         }
         middle("Open-Meteo    ·    ${stamp()}",274,15,muted)
     }
     pager(all.size,8)
-    btn("上海",215,293,109){pad.toast("按北京时间展示未来 24 小时")}
+    btn("城市",215,293,109){pad.pickCity()}
     btn("刷新",334,293,126,kind=1){pad.refreshData(true)}
 }
 private fun Face.air() {
@@ -99,9 +101,9 @@ private fun Face.air() {
             label(fmt(r.optDouble(pollutants[k]),1)+" μg/m³",451,y,136,16,ink,580,right)
         }
         val t=r.optLong("time")*1000
-        middle("CAMS / Open-Meteo   ·   模型 ${bj(t)}   ·   ${stamp()}",269,14,muted)
+        middle("CAMS / Open-Meteo   ·   当地 ${pad.currentPlace().time(t)}   ·   ${stamp()}",269,14,muted)
     }
-    buttons(cities[d.n("city")].name to {pad.pickCity {pad.clearFeed();pad.refreshData(true)}},"详情" to {
+    buttons(pad.currentPlace().name to {pad.pickCity()},"详情" to {
         if(r!=null)pad.read("模型估算 · 美标 AQI",pollutants.mapIndexed{i,k->"${airLabels[i]}   ${fmt(r.optDouble(k),1)} μg/m³"}.joinToString("\n")+"\nCAMS 全球预报 · Open-Meteo\n不等同于国内站点实测 AQI。") else pad.toast("等待更新")
     },"刷新" to {pad.refreshData(true)})
 }

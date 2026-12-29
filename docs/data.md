@@ -25,7 +25,7 @@
 
 | 编号 | 来源与用途 | 刷新与限制 |
 | --- | --- | --- |
-| 41、42、73、101 | [Open-Meteo 天气](https://open-meteo.com/en/docs)与 [CAMS / Open-Meteo 空气质量](https://open-meteo.com/en/docs/air-quality-api)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 署名 | 降雨约 30 分钟，空气约 45 分钟，上海窗景与天气约 15 分钟。使用预设城市坐标和模型数据，不申请定位。免费端点按[非商业条款](https://open-meteo.com/en/terms)使用。 |
+| 41、42、73、101 | [Open-Meteo 天气](https://open-meteo.com/en/docs)与 [CAMS / Open-Meteo 空气质量](https://open-meteo.com/en/docs/air-quality-api)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 署名 | 降雨约 30 分钟，空气约 45 分钟，风景窗与天气约 15 分钟。使用所选地点坐标和模型数据，不申请定位。城市搜索默认使用本机索引，仅主动点击[联网搜索](https://open-meteo.com/en/docs/geocoding-api)时向该服务提交搜索内容。免费端点按[非商业条款](https://open-meteo.com/en/terms)使用。 |
 | 53 | [欧洲央行参考汇率](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml)，备用 [Frankfurter](https://frankfurter.dev/) | 按来源标明参考日期。 |
 | 61 | 默认 [IT 之家 RSS](https://www.ithome.com/rss/)，可自订 HTTPS RSS 或 Atom | 约 30 分钟，最多设 6 个订阅源，跳转到来源阅读。 |
 | 62 | [GitHub 官方接口](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) | 公开仓库，约 30 分钟，匿名请求有服务端频率限制。 |
@@ -37,6 +37,8 @@
 | 76 | 用户自行输入 HTTPS 网络音频流 | 由 Android MediaPlayer 处理，依赖直链、服务器、网络和编码格式。 |
 
 ## 离线素材和开源代码
+
+- [天气城市库](weather.md) 由 [GeoNames](https://www.geonames.org/export/) 数据与 [Vant 地区表](https://www.npmjs.com/package/@vant/area-data) 整理，补充简繁体、拼音、别名、部分城区坐标和索引。详见[来源](../app/src/main/assets/licenses/Places.txt)与[复现过程](../tools/places/README.md)。
 
 - 图标路径来自 [Lucide](https://lucide.dev/license)，使用版本 0.468.0。QR 编码使用 [ZXing](https://github.com/zxing/zxing) 3.5.3。正则匹配使用 [RE2/J](https://github.com/google/re2j) 1.8。
 - 天体位置计算包含 [Astronomy Engine](https://github.com/cosinekitty/astronomy) 的 Kotlin 实现。星图使用 [d3-celestial](https://github.com/ofrohn/d3-celestial) 的精简数据，地图使用 [Natural Earth](https://www.naturalearthdata.com/) 的简化轮廓。图示适合日常参考。
