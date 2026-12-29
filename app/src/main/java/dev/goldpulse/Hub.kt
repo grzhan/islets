@@ -85,12 +85,16 @@ internal fun hubArt(app:IsletsApp,now:Long):Art=Art(900,568).apply {
     text("浮岛",102f,62f,33f,ice,720)
     line(191f,35f,191f,64f,col("45DEEDFC"),1.3f)
     text("组件中心",212f,59f,22f,col("DBEAFA"),570)
-    if(app.warning.isNotEmpty()) text(app.warning,720f,57f,17f,coral,580,right)
+    rect(338f,23f,179f,52f,25f,col("20ACF3E8"))
+    text("Android 组件",357f,56f,17f,sea,650)
+    arrow(493f,49f,1,sea)
+    hit("android","Android 组件",330,15,194,68)
+    if(app.warning.isNotEmpty()) text(app.warning.take(11),725f,57f,15f,coral,580,right)
     else {
-        val count=app.selected.size
-        dot(500f,50f,4.5f,if(count>0)sea else dim)
-        text("已打开 $count 个",515f,57f,17f,ice,580)
-        text("自动记忆",632f,57f,16f,dim,500)
+        val count=app.selected.size+app.external.opened.size
+        dot(546f,50f,4.5f,if(count>0)sea else dim)
+        text("已打开 $count 个",560f,57f,17f,ice,580)
+        text("自动记忆",657f,57f,16f,dim,500)
     }
     rect(745f,23f,124f,53f,25f,col("1AFFFFFF"))
     text("收起",796f,57f,18f,ice,590,center)
@@ -161,10 +165,13 @@ internal fun hubArt(app:IsletsApp,now:Long):Art=Art(900,568).apply {
 internal fun Hub(app:IsletsApp,m:Modifier) {
     val nav=LocalSpatialNavigator.current
     val host=app.hub
+    val ext=app.external
+    var restoring by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(host) {
-        if(host==null) return@LaunchedEffect
+    LaunchedEffect(host,ext.loaded) {
+        if(host==null || !ext.loaded) return@LaunchedEffect
         if(!app.restored) {
+            restoring=true
             delay(450)
             for(i in app.selected.toList()) {
                 if(i in app.selected && !app.active(i)) {
@@ -172,7 +179,15 @@ internal fun Hub(app:IsletsApp,m:Modifier) {
                     delay(380)
                 }
             }
+            for(s in ext.sources.filter { it.key in ext.opened }) {
+                if(s.key in ext.opened) {
+                    ext.show(nav,s)
+                    delay(350)
+                }
+            }
+            ext.requested=null
             app.restored=true
+            restoring=false
         }
     }
     LaunchedEffect(host) {
@@ -181,6 +196,21 @@ internal fun Hub(app:IsletsApp,m:Modifier) {
             app.daily.refresh()
             val step=if(app.daily.focus.until>0)1000 else 15000
             delay(step-now%step+10)
+        }
+    }
+    // Render the catalog only. Never include a provider's RemoteViews in previews.
+    LaunchedEffect(host,ext.loaded) {
+        if(host==null || !ext.loaded) return@LaunchedEffect
+        val file=java.io.File(app.filesDir,"catalog-preview")
+        if(file.delete()) {
+            val preview=catalog(app)
+            val original=hubArt(app,System.currentTimeMillis())
+            withContext(Dispatchers.IO) {
+                for((key,a) in mapOf("catalog" to preview,"main" to original))
+                    java.io.File(app.filesDir,key+".png").outputStream().use {
+                        a.bmp.compress(Bitmap.CompressFormat.PNG,100,it)
+                    }
+            }
         }
     }
     // On-device preview generation is opt-in via an app-private marker.
@@ -204,9 +234,32 @@ internal fun Hub(app:IsletsApp,m:Modifier) {
         }
         android.util.Log.i("Islets","Preview ready")
     }
-    val art by remember { derivedStateOf { hubArt(app,now) } }
+    LaunchedEffect(host,ext.loaded,ext.requested,restoring) {
+        if(host==null || !ext.loaded || restoring || !app.restored) return@LaunchedEffect
+        val id=ext.requested?:return@LaunchedEffect
+        ext.sources.firstOrNull { ext.linked[it.key]==id }?.let { ext.show(nav,it) }
+        ext.requested=null
+    }
+    val art by remember { derivedStateOf { if(ext.androidPage) catalog(app) else hubArt(app,now) } }
     CanvasPanel(art,m,"浮岛组件中心") { k->
-        if(k=="hide") host?.finish() else app.toggle(nav,Island.valueOf(k))
+        when(k) {
+            "hide"->host?.finish()
+            "android"->{ext.androidPage=true;ext.message="";ext.toRemove=null;ext.reload()}
+            "native"->{ext.androidPage=false;ext.toRemove=null}
+            "linked","all"->{ext.onlyLinked=k=="linked";ext.index=0;ext.toRemove=null;ext.message=""}
+            "refresh"->{ext.reload();ext.message="";ext.toRemove=null}
+            "next","prev"->{ext.index=(ext.index+if(k=="next")1 else -1).coerceIn(0,maxOf(0,(ext.catalogItems().size-1)/6));ext.toRemove=null}
+            "cancel"->ext.toRemove=null
+            else->if(ext.androidPage && host!=null){
+                ext.sources.firstOrNull { k=="use"+it.key || k=="ask"+it.key || k=="remove"+it.key }?.let { s->
+                    when {
+                        k.startsWith("ask")->ext.toRemove=s.key
+                        k.startsWith("remove")->ext.remove(nav,s)
+                        else->ext.toggle(host,nav,s)
+                    }
+                }
+            } else Island.entries.firstOrNull { it.name==k }?.let { app.toggle(nav,it) }
+        }
         now=System.currentTimeMillis()
     }
 }

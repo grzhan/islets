@@ -1,0 +1,87 @@
+package dev.goldpulse
+
+import android.graphics.RectF
+
+private fun Art.cutLabel(s:String,n:Int)=if(s.length>n) s.take(n-1)+"…" else s
+
+internal fun catalog(app:IsletsApp):Art=Art(900,568).apply {
+    val widget=app.external
+    val items=widget.catalogItems()
+    val total=items.size
+    val pages=maxOf(1,(total+5)/6)
+    val page=widget.index.coerceIn(0,pages-1)
+    base(col("162E43"),col("091023"))
+    glow(132f,4f,530f,col("393BA69F"));glow(768f,510f,434f,col("293A78FF"))
+    rect(26f,23f,116f,52f,25f,col("24C0EEFF"))
+    arrow(50f,49f,-1,ice);text("浮岛",70f,56f,19f,ice,640)
+    hit("native","返回浮岛",20,15,130,67)
+    text("Android 组件",164f,59f,27f,ice,680)
+    val status=widget.message.ifEmpty {
+        if(!widget.loaded)"正在查找组件" else "已绑定 ${widget.linked.size} 个    ·    共 ${widget.sources.size} 个"
+    }
+    text(status,720f,56f,17f,if(widget.message.isEmpty())dim else sea,530,right)
+    rect(745f,23f,124f,53f,25f,col("1AFFFFFF"))
+    text("收起",796f,57f,18f,ice,590,center)
+    line(827f,44f,834f,51f,ice,2.3f);line(834f,51f,841f,44f,ice,2.3f)
+    hit("hide","收起",734,15,146,71)
+    if(total==0) text(when {widget.onlyLinked->"还没有绑定，点「全部」选择组件";widget.loaded->"当前没有可添加的 Android 组件";else->"正在加载…"},450f,296f,21f,dim,540,center)
+    for((j,s) in items.drop(page*6).take(6).withIndex()) {
+        val x=26+j%2*432
+        val y=96+j/2*128
+        val bound=widget.linked.containsKey(s.key)
+        val on=s.key in widget.opened
+        val pending=widget.toRemove==s.key
+        g.save();g.translate(x.toFloat(),y.toFloat())
+        tint(0f,0f,416f,114f,24f,if(on)col("234859") else col("27394F"),col("19283D"))
+        rect(1f,1f,414f,112f,23f,if(on)col("C668DBD6") else col("32BED5ED"),1.4f)
+        rect(18f,25f,64f,64f,17f,col("16DCF9FF"))
+        if(s.icon!=null)g.drawBitmap(s.icon,null,RectF(22f,29f,78f,85f),null)
+        else text(s.owner.take(1),50f,65f,25f,ice,660,center)
+        if(pending) {
+            text("解除此组件的绑定？",99f,42f,18f,ice,650)
+            text("取消",142f,86f,17f,dim,600,center)
+            rect(240f,55f,146f,44f,22f,col("34FF766F"))
+            text("确认移除",313f,83f,17f,col("FFA997"),650,center)
+            hit("cancel","取消",x+86,y+50,133,59)
+            hit("remove"+s.key,"确认移除",x+230,y+50,166,59)
+        } else {
+            val label=cutLabel(s.name,if(s.name.any{it.code>255})10 else 16)
+            text(label,98f,49f,19f,ice,640)
+            val subtitle=if(s.priority<6) "飞书   ·   ${s.width} × ${s.height}" else cutLabel(s.owner,9)+"  ·  "+s.size
+            text(subtitle,99f,81f,14.5f,dim,510)
+            val label2=when {on->"关闭";bound->"打开";else->"+ 添加"}
+            val top=if(bound)10f else 32f
+            rect(304f,top,96f,49f,22f,if(on)sea else col("26ACEFFF"))
+            text(label2,352f,top+31f,17f,if(on)col("0E303B") else ice,660,center)
+            hit("use"+s.key,label2+s.name,x+5,y+3,289,105)
+            hit("use"+s.key,label2+s.name,x+294,y+2,117,if(bound)60 else 107)
+            if(bound) {
+                text("移除",352f,90f,15.5f,col("FFC1AE"),600,center)
+                hit("ask"+s.key,"解除绑定",x+294,y+63,117,49)
+            }
+        }
+        g.restore()
+    }
+    rect(26f,489f,120f,55f,24f,col("18FFFFFF"))
+    text("刷新列表",86f,524f,17f,ice,590,center)
+    hit("refresh","刷新组件列表",21,481,135,68)
+    rect(162f,489f,234f,55f,25f,col("16FFFFFF"))
+    for(i in 0..1) {
+        val x=166+i*113
+        val name=if(i==0)"全部" else "已绑定"
+        val active=(i==1)==widget.onlyLinked
+        if(active)rect(x.toFloat(),493f,113f,47f,22f,sea)
+        text(name,x+56f,523f,17f,if(active)col("102837") else ice,620,center)
+        hit(if(i==0)"all" else "linked",name,x,485,112,62)
+    }
+    for(i in 0..1) {
+        val x=if(i==0)584 else 762
+        val enabled=if(i==0)page>0 else page<pages-1
+        val c=if(enabled)ice else col("6D8298")
+        rect(x.toFloat(),489f,112f,55f,24f,col("15FFFFFF"))
+        text(if(i==0)"上一页" else "下一页",x+56f,523f,17f,c,600,center)
+        if(enabled)hit(if(i==0)"prev" else "next","翻页",x,482,112,68)
+    }
+    text("${page+1}/$pages",729f,523f,15f,dim,600,center)
+    frame()
+}

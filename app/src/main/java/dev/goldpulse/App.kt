@@ -40,6 +40,10 @@ internal fun restoreSelection(saved:Set<String>):Set<Island> =
         .filter { it.name in saved }.toSet()
 
 class LaunchActivity : SpatialLaunchActivity() {
+    override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?) {
+        super.onActivityResult(requestCode,resultCode,data)
+        if(requestCode==BIND_CODE || requestCode==CONFIG_CODE) (application as IsletsApp).external.result(this,requestCode,resultCode==RESULT_OK)
+    }
     override fun onStart() {
         super.onStart()
         (application as IsletsApp).hub=this
@@ -77,6 +81,7 @@ private fun WindowContainerScope.fixed(w:Int,h:Int)=Modifier.windowConstraints(
     minWidth=w.dp,minHeight=h.dp,maxWidth=w.dp,maxHeight=h.dp)
 
 class IsletsApp : Application() {
+    internal val external by lazy { ExternalWidgets(this) }
     internal val daily by lazy { Daily(this) }
     var hub by mutableStateOf<LaunchActivity?>(null)
     private val prefs by lazy { getSharedPreferences("islands",0) }
@@ -153,8 +158,25 @@ class IsletsApp : Application() {
         val saved=prefs.getStringSet("open",setOf("Gold","Bitcoin")).orEmpty()
         selected=restoreSelection(saved)
         Log.i("Islets","Restoring $selected")
+        external.reload()
         launch {
             DefaultWindowContainer { PicoTheme { Hub(this@IsletsApp,fixed(900,568)) } }
+            WindowContainer(
+                id=CARD,form=Form.Planar,defaultSize=WindowContainerSize(width=470.dp,height=297.dp),
+                resizeType=ContainerResizeType.ContentSize,enableMaterialBackground=false,
+                targetActivity=AndroidCardActivity::class.java,
+                placement={
+                    val ref=containers.firstOrNull { it.id==CARD } ?: containers.firstOrNull { it.id=="Default" }
+                    if(ref==null) Placement.none() else Placement.placement(ref,Placement.Orientation.Right,Dp.Unspecified)
+                }
+            ) {
+                val id=bundle?.getInt("isletsId",0)?:0
+                val ext=this@IsletsApp.external
+                val source=ext.sources.firstOrNull { ext.linked[it.key]==id }
+                val width=(source?.width?:442)+28
+                val height=(source?.height?:216)+81
+                PicoTheme { AndroidPanel(this@IsletsApp,id,source,fixed(width,height),width,height) }
+            }
             for(item in Island.entries) {
                 WindowContainer(
                     id=item.name, form=Form.Planar,
