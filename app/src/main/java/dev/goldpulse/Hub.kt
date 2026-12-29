@@ -89,12 +89,15 @@ internal fun hubArt(app:IsletsApp,now:Long):Art=Art(900,568).apply {
     text("Android 组件",357f,56f,17f,sea,650)
     arrow(493f,49f,1,sea)
     hit("android","Android 组件",330,15,194,68)
-    if(app.warning.isNotEmpty()) text(app.warning.take(11),725f,57f,15f,coral,580,right)
+    if(!app.restored || app.groups.switching || app.warning.isNotEmpty()) text(app.warning.ifEmpty { "正在打开组件…" }.take(11),725f,57f,15f,sea,580,right)
     else {
-        val count=app.selected.size+app.external.opened.size
-        dot(546f,50f,4.5f,if(count>0)sea else dim)
-        text("已打开 $count 个",560f,57f,17f,ice,580)
-        text("自动记忆",657f,57f,16f,dim,500)
+        rect(535f,23f,190f,52f,25f,col("2C9381FF"))
+        rect(558f,39f,10f,20f,3f,ice,1.8f)
+        rect(573f,39f,10f,9f,2f,ice,1.8f)
+        rect(573f,52f,10f,7f,2f,ice,1.8f)
+        text("分组模式",596f,56f,18f,ice,640)
+        arrow(703f,49f,1,ice)
+        hit("groups","切换分组模式",530,15,200,68)
     }
     rect(745f,23f,124f,53f,25f,col("1AFFFFFF"))
     text("收起",796f,57f,18f,ice,590,center)
@@ -163,6 +166,7 @@ internal fun hubArt(app:IsletsApp,now:Long):Art=Art(900,568).apply {
 
 @Composable
 internal fun Hub(app:IsletsApp,m:Modifier) {
+    val groups=app.groups
     val nav=LocalSpatialNavigator.current
     val host=app.hub
     val ext=app.external
@@ -173,18 +177,7 @@ internal fun Hub(app:IsletsApp,m:Modifier) {
         if(!app.restored) {
             restoring=true
             delay(450)
-            for(i in app.selected.toList()) {
-                if(i in app.selected && !app.active(i)) {
-                    app.open(nav,i)
-                    delay(380)
-                }
-            }
-            for(s in ext.sources.filter { it.key in ext.opened }) {
-                if(s.key in ext.opened) {
-                    ext.show(nav,s)
-                    delay(350)
-                }
-            }
+            app.restoreWindows(nav)
             ext.requested=null
             app.restored=true
             restoring=false
@@ -213,6 +206,10 @@ internal fun Hub(app:IsletsApp,m:Modifier) {
             }
         }
     }
+    LaunchedEffect(app.restored,host) {
+        if(host!=null && app.restored && java.io.File(app.filesDir,"rail-preview").delete())
+            runCatching { checkGroupPreview(app) }.onFailure { android.util.Log.e("Islets","Preview check failed",it) }
+    }
     // On-device preview generation is opt-in via an app-private marker.
     LaunchedEffect(host) {
         val marker=java.io.File(app.filesDir,"preview")
@@ -237,12 +234,23 @@ internal fun Hub(app:IsletsApp,m:Modifier) {
     LaunchedEffect(host,ext.loaded,ext.requested,restoring) {
         if(host==null || !ext.loaded || restoring || !app.restored) return@LaunchedEffect
         val id=ext.requested?:return@LaunchedEffect
-        ext.sources.firstOrNull { ext.linked[it.key]==id }?.let { ext.show(nav,it) }
+        ext.sources.firstOrNull { ext.linked[it.key]==id }?.let {
+            if(groups.enabled) {
+                groups.addSource(nav,it)
+                groups.page=groups.orderedCards().indexOfFirst { c->c.key==it.key }.coerceAtLeast(0)/6
+                ext.androidPage=false
+            } else ext.show(nav,it)
+        }
         ext.requested=null
     }
-    val art by remember { derivedStateOf { if(ext.androidPage) catalog(app) else hubArt(app,now) } }
+    val art by remember { derivedStateOf { if(ext.androidPage) catalog(app) else if(groups.enabled) groupArt(app) else hubArt(app,now) } }
     CanvasPanel(art,m,"浮岛组件中心") { k->
+        if(groups.switching || restoring || !app.restored) return@CanvasPanel
+        app.warning=""
         when(k) {
+            "groups"->groups.switch(nav)
+            "previousGroup"->{groups.note="";groups.page=(groups.page-1).coerceAtLeast(0)}
+            "nextGroup"->{groups.note="";groups.page++}
             "hide"->host?.finish()
             "android"->{ext.androidPage=true;ext.message="";ext.toRemove=null;ext.reload()}
             "native"->{ext.androidPage=false;ext.toRemove=null}
@@ -257,6 +265,12 @@ internal fun Hub(app:IsletsApp,m:Modifier) {
                         k.startsWith("remove")->ext.remove(nav,s)
                         else->ext.toggle(host,nav,s)
                     }
+                }
+            } else if(groups.enabled) {
+                val r=Rail.entries.firstOrNull { k.startsWith(it.id) }
+                if(r!=null) {
+                    val key=k.removePrefix(r.id)
+                    if(key.isEmpty())groups.toggle(nav,r) else groups.assign(nav,key,r)
                 }
             } else Island.entries.firstOrNull { it.name==k }?.let { app.toggle(nav,it) }
         }

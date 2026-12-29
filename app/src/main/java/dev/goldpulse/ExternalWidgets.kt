@@ -85,6 +85,7 @@ internal class ExternalWidgets(val app:IsletsApp) {
         override fun onAppWidgetRemoved(appWidgetId:Int) {
             val key=linked.entries.firstOrNull { it.value==appWidgetId }?.key?:return
             linked=linked-key
+            app.groups.remove(key)
             setOpen(opened-key)
             prefs.edit().remove("id/"+key).apply()
         }
@@ -150,7 +151,14 @@ internal class ExternalWidgets(val app:IsletsApp) {
     fun detach(view:WidgetSurface) {
         if(attached.remove(view) && attached.isEmpty()) runCatching { host.stopListening();releaseIfClosed() }
     }
+    fun park(nav:SpatialNavigator) {
+        for(key in opened) {
+            val id=linked[key]?:continue
+            runCatching { nav.closeWindowContainer(id=CARD,tag="widget-$id") }
+        }
+    }
     fun closeBySystem(id:Int) {
+        if(app.groups.enabled)return
         val k=linked.entries.firstOrNull { it.value==id }?.key ?:return
         setOpen(opened-k)
         releaseIfClosed()
@@ -176,8 +184,10 @@ internal class ExternalWidgets(val app:IsletsApp) {
     fun remove(nav:SpatialNavigator,s:Source) {
         toRemove=null
         val id=linked[s.key]?:return
-        if(s.key in opened && !close(nav,s))return
+        if(!app.groups.enabled && s.key in opened && !close(nav,s))return
         if(runCatching {host.deleteAppWidgetId(id)}.isFailure){message="移除失败，请重试";return}
+        app.groups.remove(s.key,nav)
+        setOpen(opened-s.key)
         linked=linked-s.key
         prefs.edit().remove("id/"+s.key).apply()
         message="已解除此组件的绑定"
@@ -186,6 +196,7 @@ internal class ExternalWidgets(val app:IsletsApp) {
         if(busy)return
         toRemove=null;message=""
         when {
+            app.groups.enabled && s.key in linked->{androidPage=false;app.groups.page=(app.groups.orderedCards().indexOfFirst { it.key==s.key }.coerceAtLeast(0))/6}
             s.key in opened->close(nav,s)
             linked.containsKey(s.key)->show(nav,s)
             else->begin(activity,s)
@@ -243,7 +254,7 @@ internal class ExternalWidgets(val app:IsletsApp) {
         check(manager.getAppWidgetInfo(id)?.provider?.flattenToString()==key)
         prefs.edit().putInt("id/"+key,id).remove("pending").remove("key").apply()
         linked=linked+(key to id)
-        setOpen(opened+key)
+        if(!app.groups.enabled)setOpen(opened+key)
         busy=false;message="";requested=id
         Log.i("IsletsHost","Bound id=$id")
     }

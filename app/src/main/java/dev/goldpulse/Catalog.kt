@@ -29,7 +29,7 @@ internal fun catalog(app:IsletsApp):Art=Art(900,568).apply {
         val x=26+j%2*432
         val y=96+j/2*128
         val bound=widget.linked.containsKey(s.key)
-        val on=s.key in widget.opened
+        val on=if(app.groups.enabled)app.groups.owner(s.key)!=null else s.key in widget.opened
         val pending=widget.toRemove==s.key
         g.save();g.translate(x.toFloat(),y.toFloat())
         tint(0f,0f,416f,114f,24f,if(on)col("234859") else col("27394F"),col("19283D"))
@@ -49,7 +49,7 @@ internal fun catalog(app:IsletsApp):Art=Art(900,568).apply {
             text(label,98f,49f,19f,ice,640)
             val subtitle=if(s.priority<6) "飞书   ·   ${s.width} × ${s.height}" else cutLabel(s.owner,9)+"  ·  "+s.size
             text(subtitle,99f,81f,14.5f,dim,510)
-            val label2=when {on->"关闭";bound->"打开";else->"+ 添加"}
+            val label2=when {bound && app.groups.enabled->"分组";on->"关闭";bound->"打开";else->"+ 添加"}
             val top=if(bound)10f else 32f
             rect(304f,top,96f,49f,22f,if(on)sea else col("26ACEFFF"))
             text(label2,352f,top+31f,17f,if(on)col("0E303B") else ice,660,center)

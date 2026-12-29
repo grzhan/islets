@@ -81,6 +81,7 @@ private fun WindowContainerScope.fixed(w:Int,h:Int)=Modifier.windowConstraints(
     minWidth=w.dp,minHeight=h.dp,maxWidth=w.dp,maxHeight=h.dp)
 
 class IsletsApp : Application() {
+    internal val groups by lazy { Groups(this) }
     internal val external by lazy { ExternalWidgets(this) }
     internal val daily by lazy { Daily(this) }
     var hub by mutableStateOf<LaunchActivity?>(null)
@@ -89,14 +90,14 @@ class IsletsApp : Application() {
     private val shown=mutableStateMapOf<Island,Boolean>()
     val visible get()=active(Island.Gold)
     val spotVisible get()=active(Island.Bitcoin)
-    fun active(item:Island)=shown[item]==true
+    fun active(item:Island)=if(groups.enabled) groups.active(item.name) else shown[item]==true
     var selected by mutableStateOf(emptySet<Island>())
         private set
-    var restored=false
+    var restored by mutableStateOf(false)
     var warning by mutableStateOf("")
     var goldPrice by mutableStateOf<Quote?>(null)
     var btcPrice by mutableStateOf<Book?>(null)
-    private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+    internal val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private val pending=mutableMapOf<Island,Job>()
 
     private fun choose(i:Island,on:Boolean) {
@@ -110,7 +111,7 @@ class IsletsApp : Application() {
         pending.remove(i)?.cancel()
         owners[i]=WeakReference(a)
         shown[i]=true
-        choose(i,true)
+        if(!groups.enabled) choose(i,true)
         Log.i("Islets","Started $i")
     }
     fun stopped(i:Island,a:IslandActivity,finished:Boolean) {
@@ -118,9 +119,36 @@ class IsletsApp : Application() {
         shown.remove(i)
         if(finished) {
             owners.remove(i)
-            if(!pending.containsKey(i)) choose(i,false)
+            if(!groups.enabled && !pending.containsKey(i)) choose(i,false)
         } else if(a.isDestroyed || a.isChangingConfigurations) owners.remove(i)
         Log.i("Islets","Stopped $i finished=$finished")
+    }
+    internal fun parkSingles(nav:SpatialNavigator) {
+        pending.values.forEach { it.cancel() }
+        pending.clear()
+        selected.toList().forEach { i->
+            runCatching { nav.closeWindowContainer(id=i.name,tag=i.tag) }
+                .onFailure { owners[i]?.get()?.finish() }
+        }
+    }
+    internal suspend fun restoreWindows(nav:SpatialNavigator) {
+        if(groups.enabled) {
+            for(r in Rail.entries) if(groups.visible(r)) {
+                groups.open(nav,r)
+                delay(380)
+            }
+            return
+        }
+        for(i in selected.toList()) if(i in selected && !active(i)) {
+            open(nav,i)
+            delay(380)
+        }
+        for(s in external.sources.filter { it.key in external.opened }) {
+            if(s.key in external.opened) {
+                external.show(nav,s)
+                delay(350)
+            }
+        }
     }
     fun bringHub() {
         startActivity(Intent(this,LaunchActivity::class.java).addFlags(
@@ -177,6 +205,29 @@ class IsletsApp : Application() {
                 val height=(source?.height?:216)+81
                 PicoTheme { AndroidPanel(this@IsletsApp,id,source,fixed(width,height),width,height) }
             }
+            for(r in Rail.entries) {
+                WindowContainer(
+                    id=r.id,form=Form.Planar,
+                    defaultSize=WindowContainerSize(width=r.w.dp,height=(r.h+BAR).dp),
+                    resizeType=ContainerResizeType.ContentSize,enableMaterialBackground=false,
+                    targetActivity=when(r){
+                        Rail.Left->LeftRailActivity::class.java
+                        Rail.Right->RightRailActivity::class.java
+                        Rail.Top->TopRailActivity::class.java
+                    },
+                    placement={
+                        val ref=containers.firstOrNull { it.id=="Default" }
+                        if(ref==null)Placement.none() else Placement.placement(ref,
+                            when(r) {
+                                Rail.Left->Placement.Orientation.Left
+                                Rail.Right->Placement.Orientation.Right
+                                Rail.Top->Placement.Orientation.Top
+                            },Dp.Unspecified)
+                    }
+                ) {
+                    PicoTheme { Board(this@IsletsApp,r,fixed(r.w,r.h+BAR)) }
+                }
+            }
             for(item in Island.entries) {
                 WindowContainer(
                     id=item.name, form=Form.Planar,
@@ -217,7 +268,7 @@ class IsletsApp : Application() {
 }
 
 @Composable
-private fun Watch(app: IsletsApp, modifier: Modifier) {
+internal fun Watch(app: IsletsApp, modifier: Modifier) {
     var quote by remember { mutableStateOf<Quote?>(null) }
     var offline by remember { mutableStateOf(false) }
     val prefs = remember { app.getSharedPreferences("gold",0) }
