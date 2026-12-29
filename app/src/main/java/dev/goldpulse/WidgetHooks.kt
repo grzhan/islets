@@ -12,7 +12,7 @@ internal fun Pad.onVisible() {
         release={music.stop()}
     }
     if(id in listOf(72,75,78,79,85,100)) {
-        pause={synth.stop();v.set("playing" to false,"recording" to false)}
+        pause={sequenceJob?.cancel();synth.stop();v.set("playing" to false,"recording" to false,"lit" to -1)}
         release={synth.stop()}
     }
 }
@@ -44,6 +44,9 @@ internal fun Pad.advance(ms:Long):Long {
         85->if(ms-v.l("last")<2000)65 else 30000
         87->if(ms-v.l("spin")<2250)46 else 30000
         88->if(ms-v.l("roll")<500)62 else 30000
+        92->if(d.l("start")>0 && d.n("status")==0)500 else 30000
+        93->if(ms<v.l("hide"))100 else 30000
+        100->if(v.b("playing") || ms-v.l("at")<360)47 else 30000
         21->15000
         22->5000
         23,26,28,29,30->1000

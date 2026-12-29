@@ -231,5 +231,10 @@ internal fun Pad.example() {
         88->d.save(listOf(6,8,12,20,6,6).mapIndexed{i,t->obj("sides" to t,"n" to i+1,"hold" to (i==1))})
         89->d.save(List(today.dayOfMonth){obj("day" to today.minusDays(it.toLong()).toString(),"index" to it*it%5)})
         90->d.save(listOf("周末快乐","给下一年的我").mapIndexed{i,t->obj("title" to t,"date" to today.plusDays(i*365L).toString())})
+        92->{val mines=setOf(3,11,19,25,34,43,46,55,57,59);d.set("cells" to reveal(".".repeat(64),mines,8,0),"mines" to mines.map{it.toString()})}
+        93->d.set("matched" to listOf("1","6","2","8"),"moves" to 6)
+        94->d.set("moves" to listOf("60","59","70","71","50","40","72","61","37"))
+        98->d.set("level" to 5)
+        99->d.set("progress" to ".1.1.11111.111.**1.......".replace('*','.'))
     }
 }
