@@ -185,8 +185,18 @@ class IsletsApp : Application() {
             Log.w("Islets",warning,it)
         }
     }
+    internal val appearance by lazy { AppearanceState(prefs,resources.configuration) }
+    internal val colors get()=appearance.colors
+
+    override fun onConfigurationChanged(newConfig:android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        appearance.update(newConfig)
+        Log.i("Islets","Appearance updated mode=${appearance.mode} dark=${colors.dark}")
+    }
+
     override fun onCreate() {
         super.onCreate()
+        Log.i("Islets","Appearance mode=${appearance.mode} systemDark=${appearance.systemDark}")
         val saved=prefs.getStringSet("open",setOf("Gold","Bitcoin")).orEmpty()
         selected=restoreSelection(saved)
         Log.i("Islets","Restoring $selected")
@@ -346,8 +356,9 @@ internal fun Watch(app: IsletsApp, modifier: Modifier) {
     val bars = history?.takeIf { it.source == data?.source }
     val failed = historyError || (bars!=null && data!=null && period.historical &&
         chartPoints(data,period,bars).isEmpty())
-    val frame = remember(data,period,offline,clock,bars,failed) {
-        drawPanel(data,period,offline,clock,bars,failed)
+    val colors=app.colors
+    val frame = remember(colors,data,period,offline,clock,bars,failed) {
+        drawPanel(colors,data,period,offline,clock,bars,failed)
     }
     LaunchedEffect(data?.source,bars,offline) {
         if (developerPreview && data != null && bars != null && File(app.filesDir,"preview").exists()) {
@@ -357,7 +368,7 @@ internal fun Watch(app: IsletsApp, modifier: Modifier) {
                     val points = chartPoints(data,view,bars)
                     Log.i("GoldPulse","${view.name} n=${points.size} start=${points.firstOrNull()?.time} end=${points.lastOrNull()?.time} price=${points.lastOrNull()?.px}")
                     File(app.filesDir,view.name.lowercase()+".png").outputStream().use {
-                        drawPanel(data,view,offline,snapshotTime,bars,false).compress(Bitmap.CompressFormat.PNG,100,it)
+                        drawPanel(colors,data,view,offline,snapshotTime,bars,false).compress(Bitmap.CompressFormat.PNG,100,it)
                     }
                 }
             }

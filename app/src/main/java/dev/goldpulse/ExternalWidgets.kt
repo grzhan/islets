@@ -336,13 +336,14 @@ internal fun AndroidPanel(app:IsletsApp,id:Int,s:Source?,m:Modifier,w:Int,h:Int)
     val remote=app.external
     val activity=context.activityForCard()
     SideEffect { activity?.cardId=id }
-    val bg=remember(s,w,h,remote.loaded) {
-        Art(w,h).apply {
+    val colors=app.colors
+    val bg=remember(colors,s,w,h,remote.loaded) {
+        Art(w,h,colors).apply {
             panelSurface()
             val short=s?.name?:"Android 组件"
-            text(if(short.length>13) short.take(12)+"…" else short,23f,41f,19f,primaryText,630)
+            text(if(short.length>13) short.take(12)+"…" else short,23f,41f,19f,colors.primaryText,630)
             grid(w-34,34)
-            if(s==null)text(if(remote.loaded)"请从组件中心重新添加" else "正在连接组件",w*.5f,h*.56f,18f,secondaryText,500,center)
+            if(s==null)text(if(remote.loaded)"请从组件中心重新添加" else "正在连接组件",w*.5f,h*.56f,18f,colors.secondaryText,500,center)
             frame()
         }
     }

@@ -18,14 +18,14 @@ internal fun Art.brand(app:IsletsApp) {
     g.drawCircle(57f,49f,30f,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
         this.shader=shader
     })
-    text("浮岛",102f,62f,33f,primaryText,720)
-    line(191f,35f,191f,64f,divider,1.3f)
+    text("浮岛",102f,62f,33f,colors.primaryText,720)
+    line(191f,35f,191f,64f,colors.divider,1.3f)
 }
 
 private fun Art.miniCalendar(d:LocalDate) {
-    cardSurface(col("F0EDE8"),col("E5E3E4"))
-    val c=primaryText
-    text("${d.monthValue} 月",23f,37f,20f,warmInk,690)
+    cardSurface(colors.tone("F0EDE8","393639"),colors.tone("E5E3E4","2C2B30"))
+    val c=colors.primaryText
+    text("${d.monthValue} 月",23f,37f,20f,colors.warmInk,690)
     text("${d.dayOfMonth}",21f,100f,62f,c,600,spacing=-.04f)
     text(weekday(d),24f,132f,17f,c,580)
     val first=d.withDayOfMonth(1)
@@ -33,8 +33,8 @@ private fun Art.miniCalendar(d:LocalDate) {
         val idx=first.dayOfWeek.value-2+i
         val x=115f+idx%7*22
         val y=24f+idx/7*21
-        if(i==d.dayOfMonth) dot(x,y,10.2f,sunFill)
-        text("$i",x,y+4f,12f,if(i==d.dayOfMonth)primaryText else if(idx%7>=5)warmInk else c,610,center)
+        if(i==d.dayOfMonth) dot(x,y,10.2f,colors.sunFill)
+        text("$i",x,y+4f,12f,if(i==d.dayOfMonth)colors.onSun else if(idx%7>=5)colors.warmInk else c,610,center)
     }
 }
 private fun Art.bullion(x:Float,y:Float) {
@@ -49,10 +49,10 @@ private fun Art.bullion(x:Float,y:Float) {
     g.restore()
 }
 private fun Art.marketCard(gold:Boolean,app:IsletsApp,now:Long,on:Boolean) {
-    val c=if(gold)goldTint else actionInk
-    cardSurface(if(gold)col("EFEBE4") else col("EAF0F4"),if(gold)col("E2DFD9") else col("DAE2EB"))
+    val c=if(gold)colors.goldTint else colors.actionInk
+    cardSurface(if(gold)colors.tone("EFEBE4","3A352D") else colors.tone("EAF0F4","2C3948"),if(gold)colors.tone("E2DFD9","292829") else colors.tone("DAE2EB","24282F"))
     glow(228f,90f,125f,if(gold)col("26F1A452") else col("1B6D9DE9"))
-    for(j in 0..4) line(0f,18f+22*j,272f,18f+22*j,col("0A373F4D"))
+    for(j in 0..4) line(0f,18f+22*j,272f,18f+22*j,colors.tone("0A373F4D","0CFFFFFF"))
     if(gold) {
         g.save();g.translate(176f,38f);g.scale(.82f,.82f)
         bullion(21f,3f);bullion(0f,34f);bullion(7f,0f)
@@ -72,7 +72,7 @@ private fun Art.marketCard(gold:Boolean,app:IsletsApp,now:Long,on:Boolean) {
     val age=now-((if(gold) q?.time else book?.time)?:0L)
     text(if(gold)"GC  /  USD" else "BTC  /  USD",20f,39f,15f,c,700,spacing=.05f)
     val display=if(value!=null && on) moneyText(value) else if(gold)"黄金期货" else "比特币"
-    text(display,18f,88f,if(display.length>=9)27f else 31f,primaryText,670,spacing=-.035f)
+    text(display,18f,88f,if(display.length>=9)27f else 31f,colors.primaryText,670,spacing=-.035f)
     text(when{
         !on -> if(gold)"延迟行情" else "买卖中间价"
         value==null->"正在连接"
@@ -82,52 +82,83 @@ private fun Art.marketCard(gold:Boolean,app:IsletsApp,now:Long,on:Boolean) {
     },20f,125f,16f,c,570)
 }
 
-internal fun hubArt(app:IsletsApp,now:Long,ready:Boolean=app.restored):Art=Art(900,568).apply {
+internal fun Art.hubHeader(app:IsletsApp,grouped:Boolean,ready:Boolean=true) {
+    brand(app)
+    val ink=colors.primaryText
+    text(if(grouped)"分组模式" else "组件中心",210f,58f,22f,ink,610)
+    fun button(key:String,label:String,x:Int,width:Int,offset:Float=0f) {
+        rect(x.toFloat(),23f,width.toFloat(),52f,26f,colors.buttonFill)
+        text(label,x+width*.5f+offset,56f,17f,ink,620,center)
+        hit(key,label,x,20,width,58)
+    }
+    button("android","Android 组件",323,155,-9f)
+    arrow(455f,49f,1,ink)
+    if(!ready || app.groups.switching || app.warning.isNotEmpty()) {
+        text(app.warning.ifEmpty { "正在打开组件…" }.take(10),563f,55f,15f,ink,580,center)
+    } else {
+        button("groups",if(grouped)"独立模式" else "分组模式",488,150,16f)
+        rect(513f,39f,10f,20f,3f,ink,1.8f)
+        rect(528f,39f,10f,9f,2f,ink,1.8f)
+        rect(528f,52f,10f,7f,2f,ink,1.8f)
+    }
+    button("appearance","外观",648,112,14f)
+    dot(678f,49f,10f,ink,1.9f)
+    g.drawArc(668f,39f,688f,59f,90f,180f,true,Paint(Paint.ANTI_ALIAS_FLAG).apply { color=ink })
+    button("hide","收起",770,104,-10f)
+    line(841f,46f,847f,52f,ink,2.2f);line(847f,52f,853f,46f,ink,2.2f)
+}
+
+internal fun Art.appearanceMenu(mode:Appearance,systemDark:Boolean) {
+    targets.clear()
+    hit("dismiss","关闭外观菜单",0,0,w,h)
+    rect(0f,0f,w.toFloat(),h.toFloat(),34f,col("5406090E"))
+    rect(519f,92f,350f,212f,29f,col("27000000"))
+    rect(520f,85f,348f,212f,28f,colors.tone("F6F7F8","2D2F34"))
+    rect(521f,86f,346f,210f,27f,colors.rim,1.3f)
+    for((i,item) in Appearance.entries.withIndex()) {
+        val y=97+i*64
+        val active=mode==item
+        val ink=if(active)colors.onAccent else colors.primaryText
+        if(active) rect(532f,y.toFloat(),324f,60f,21f,colors.selectedFill)
+        text(item.label,554f,y+37f,19f,ink,620)
+        if(item==Appearance.System) {
+            text(if(systemDark)"当前深色" else "当前浅色",785f,y+36f,16f,if(active)ink else colors.secondaryText,510,right)
+        }
+        if(active) {
+            line(812f,y+30f,819f,y+37f,ink,2.8f)
+            line(819f,y+37f,832f,y+23f,ink,2.8f)
+        }
+        hit("theme/"+item.name,item.label,532,y,324,60)
+    }
+}
+
+internal fun hubArt(app:IsletsApp,now:Long,ready:Boolean=app.restored,theme:Palette=app.colors):Art=Art(900,568,theme).apply {
     val tools=app.daily
     val current=Instant.ofEpochMilli(now)
     val local=current.atZone(ZoneId.systemDefault())
     val date=local.toLocalDate()
     hubSurface()
-    brand(app)
-    text("组件中心",212f,59f,22f,primaryText,570)
-    rect(338f,23f,179f,52f,25f,buttonFill)
-    text("Android 组件",357f,56f,17f,primaryText,650)
-    arrow(493f,49f,1,primaryText)
-    hit("android","Android 组件",330,15,194,68)
-    if(!ready || app.groups.switching || app.warning.isNotEmpty()) text(app.warning.ifEmpty { "正在打开组件…" }.take(11),725f,57f,15f,primaryText,580,right)
-    else {
-        rect(535f,23f,190f,52f,25f,buttonFill)
-        rect(558f,39f,10f,20f,3f,primaryText,1.8f)
-        rect(573f,39f,10f,9f,2f,primaryText,1.8f)
-        rect(573f,52f,10f,7f,2f,primaryText,1.8f)
-        text("分组模式",596f,56f,18f,primaryText,640)
-        arrow(703f,49f,1,primaryText)
-        hit("groups","切换分组模式",530,15,200,68)
-    }
-    rect(745f,23f,124f,53f,25f,buttonFill)
-    text("收起",796f,57f,18f,primaryText,590,center)
-    line(827f,44f,834f,51f,primaryText,2.3f);line(834f,51f,841f,44f,primaryText,2.3f)
-    hit("hide","收起组件中心",734,15,146,71)
+    hubHeader(app,false,ready)
     for((n,i) in Island.entries.withIndex()){
         val on=i in app.selected
         val left=26+n%3*288
         val top=96+n/3*231
         g.save();g.translate(left.toFloat(),top.toFloat())
         clip(0f,0f,272f,214f,25f)
-        rect(0f,0f,272f,214f,0f,col("E9EBED"))
+        rect(0f,0f,272f,214f,0f,colors.tone("E9EBED","282A2F"))
         clip(0f,0f,272f,154f,0f)
         when(i){
             Island.Clock->{
-                cardSurface(col("E1ECEC"),col("D5DFE2"))
+                cardSurface(colors.tone("E1ECEC","2D3A40"),colors.tone("D5DFE2","232A30"))
                 val t=current.atZone(zones[tools.zone].second)
                 face(74f,77f,60f,t,false)
-                text(zones[tools.zone].first,155f,48f,16f,actionInk,620)
-                text(two(t.hour)+":"+two(t.minute),153f,94f,36f,primaryText,650,spacing=-.04f)
-                text("${t.monthValue} 月 ${t.dayOfMonth} 日",156f,125f,15.5f,primaryText)
+                text(zones[tools.zone].first,155f,48f,16f,colors.actionInk,620)
+                text(two(t.hour)+":"+two(t.minute),153f,94f,36f,colors.primaryText,650,spacing=-.04f)
+                text("${t.monthValue} 月 ${t.dayOfMonth} 日",156f,125f,15.5f,colors.primaryText)
             }
             Island.Weather->{
                 val q=tools.weather
-                val label=if(q?.day==true)primaryText else onAccent
+                val label=colors.skyLabel(q?.day==true)
                 skyline(272f,154f,q?.day?:false,(q?.code?:0)>=51,tools.city==0)
                 text(cities[tools.city].name,20f,39f,20f,label,630)
                 text(if(q==null)"—" else "${q.temp}°",17f,99f,54f,label,560)
@@ -137,33 +168,33 @@ internal fun hubArt(app:IsletsApp,now:Long,ready:Boolean=app.restored):Art=Art(9
             }
             Island.Calendar->miniCalendar(date)
             Island.Timer->{
-                cardSurface(col("F2E9E2"),col("E6DEDB"))
+                cardSurface(colors.tone("F2E9E2","40332E"),colors.tone("E6DEDB","29262A"))
                 val f=tools.focus
                 val leftMs=f.left(now)
                 progress(75f,77f,53f,leftMs/(f.minutes*60000f))
                 for(sign in listOf(-1,1)) {
                     val y=77f+19*sign
-                    line(61f,y,89f,y,primaryText,3f)
-                    line(65f,y,65f,77f+11*sign,primaryText,2.5f)
-                    line(85f,y,85f,77f+11*sign,primaryText,2.5f)
-                    line(65f,77f+11*sign,85f,77f-11*sign,primaryText,2.5f)
+                    line(61f,y,89f,y,colors.primaryText,3f)
+                    line(65f,y,65f,77f+11*sign,colors.primaryText,2.5f)
+                    line(85f,y,85f,77f+11*sign,colors.primaryText,2.5f)
+                    line(65f,77f+11*sign,85f,77f-11*sign,colors.primaryText,2.5f)
                 }
-                poly(sunFill,66f,94f,75f,85f,84f,94f)
+                poly(colors.sunFill,66f,94f,75f,85f,84f,94f)
                 poly(col("FFBE82"),68f,66f,82f,66f,75f,73f)
-                text(when {leftMs==0L->"时间到";f.until>0->"专注中";f.remaining<f.minutes*60000L->"已暂停";else->"倒计时"},147f,60f,17f,warmInk,610)
-                text(countdown(leftMs),144f,104f,35f,primaryText,660,spacing=-.04f)
+                text(when {leftMs==0L->"时间到";f.until>0->"专注中";f.remaining<f.minutes*60000L->"已暂停";else->"倒计时"},147f,60f,17f,colors.warmInk,610)
+                text(countdown(leftMs),144f,104f,35f,colors.primaryText,660,spacing=-.04f)
             }
             else->marketCard(i==Island.Gold,app,now/1000,on)
         }
         g.restore()
-        text(i.title,18f,191f,19f,primaryText,630)
-        val c=if(on)onAccent else primaryText
-        rect(167f,164f,91f,40f,20f,if(on)selectedFill else col("D9FFFFFF"))
+        text(i.title,18f,191f,19f,colors.primaryText,630)
+        val c=if(on)colors.onAccent else colors.primaryText
+        rect(167f,164f,91f,40f,20f,if(on)colors.selectedFill else colors.tone("D9FFFFFF","20FFFFFF"))
         line(183f,184f,195f,184f,c,2.4f)
         if(!on)line(189f,178f,189f,190f,c,2.4f)
         text(if(on)"关闭" else "打开",223f,190f,16f,c,660,center)
         g.restore()
-        rect(1f,1f,270f,212f,24f,if(on)col("C4377AC6") else rim,if(on)1.6f else 1f)
+        rect(1f,1f,270f,212f,24f,if(on)colors.tone("C4377AC6","E584C6FF") else colors.rim,if(on)1.6f else 1f)
         g.restore()
         hit(i.name,(if(on)"关闭" else "打开")+i.title,left,top,272,214)
     }
@@ -176,6 +207,7 @@ internal fun Hub(app:IsletsApp,m:Modifier) {
     val nav=LocalSpatialNavigator.current
     val host=app.hub
     val ext=app.external
+    var menu by remember(host) { mutableStateOf(false) }
     var restoring by remember { mutableStateOf(false) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(host,ext.loaded) {
@@ -222,10 +254,10 @@ internal fun Hub(app:IsletsApp,m:Modifier) {
         val n=System.currentTimeMillis()
         val local=Instant.ofEpochMilli(n).atZone(ZoneId.systemDefault())
         val views=mapOf("center" to hubArt(app,n),
-            "weather" to Art(500,370).apply { sky(d.city,d.weather,d.failed,n/1000) },
-            "clock" to Art(400,400).apply { clockPanel(local.withZoneSameInstant(zones[d.zone].second),zones[d.zone].first) },
-            "timer" to Art(408,414).apply { timerPanel(d.focus,n) },
-            "calendar" to Art(420,406).apply { calendarPanel(local.toLocalDate(),0) })
+            "weather" to Art(500,370,app.colors).apply { sky(d.city,d.weather,d.failed,n/1000) },
+            "clock" to Art(400,400,app.colors).apply { clockPanel(local.withZoneSameInstant(zones[d.zone].second),zones[d.zone].first) },
+            "timer" to Art(408,414,app.colors).apply { timerPanel(d.focus,n) },
+            "calendar" to Art(420,406,app.colors).apply { calendarPanel(local.toLocalDate(),0) })
         withContext(Dispatchers.IO) {
             for((key,a) in views) java.io.File(app.filesDir,key+".png").outputStream().use {
                 a.bmp.compress(Bitmap.CompressFormat.PNG,100,it)
@@ -245,11 +277,25 @@ internal fun Hub(app:IsletsApp,m:Modifier) {
         }
         ext.requested=null
     }
-    val art by remember { derivedStateOf { if(ext.androidPage) catalog(app) else if(groups.enabled) groupArt(app) else hubArt(app,now) } }
+    val art by remember { derivedStateOf {
+        val a=when {
+            ext.androidPage -> catalog(app)
+            groups.enabled -> groupArt(app)
+            else -> hubArt(app,now)
+        }
+        if(menu && !ext.androidPage) a.appearanceMenu(app.appearance.mode,app.appearance.systemDark)
+        a
+    } }
     CanvasPanel(art,m,"浮岛组件中心") { k->
         if(groups.switching || restoring || !app.restored) return@CanvasPanel
         app.warning=""
         when(k) {
+            "appearance"->menu=true
+            "dismiss"->menu=false
+            "theme/System","theme/Light","theme/Dark"->{
+                app.appearance.select(Appearance.valueOf(k.substringAfter('/')))
+                menu=false
+            }
             "groups"->groups.switch(nav)
             "previousGroup"->{groups.note="";groups.page=(groups.page-1).coerceAtLeast(0)}
             "nextGroup"->{groups.note="";groups.page++}

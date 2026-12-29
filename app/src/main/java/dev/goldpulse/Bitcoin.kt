@@ -168,14 +168,15 @@ fun BitcoinWindow(app:IsletsApp,m:Modifier) {
     }
     val rows=history(span)
     val stale=snap==null || clock-snap.time>20 || snap.time-clock>10
-    val picture=remember(snap,rows,span,stale) { drawSpot(snap,rows,span,stale) }
+    val colors=app.colors
+    val picture=remember(colors,snap,rows,span,stale) { drawSpot(colors,snap,rows,span,stale) }
     LaunchedEffect(longer,minute,snap?.open) {
         if(checkFrame && snap?.open!=null && longer.size==2 && File(app.filesDir,"preview").exists()) {
             val frames=Span.entries.associateWith { history(it) }
             withContext(Dispatchers.IO) {
                 frames.forEach { (view,series) ->
                     File(app.filesDir,"btc-$view.png").outputStream().use {
-                        drawSpot(snap,series,view,stale).compress(Bitmap.CompressFormat.PNG,100,it)
+                        drawSpot(colors,snap,series,view,stale).compress(Bitmap.CompressFormat.PNG,100,it)
                     }
                 }
             }

@@ -11,9 +11,27 @@ internal suspend fun checkGroupPreview(app:IsletsApp) {
     val test="rail-preview-test"
     app.deleteSharedPreferences(test)
     try {
+        val prefs=app.getSharedPreferences(test,0)
+        fun config(night:Int)=android.content.res.Configuration(app.resources.configuration).apply {
+            uiMode=(uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK.inv()) or night
+        }
+        val day=config(android.content.res.Configuration.UI_MODE_NIGHT_NO)
+        val night=config(android.content.res.Configuration.UI_MODE_NIGHT_YES)
+        val state=AppearanceState(prefs,day)
+        check(state.mode==Appearance.System && state.colors==Palette.Light)
+        state.update(night)
+        check(state.colors==Palette.Dark)
+        state.select(Appearance.Light)
+        check(state.colors==Palette.Light && AppearanceState(prefs,night).colors==Palette.Light)
+        state.select(Appearance.Dark)
+        state.update(day)
+        check(state.colors==Palette.Dark && AppearanceState(prefs,day).colors==Palette.Dark)
+        state.select(Appearance.System)
+        check(state.colors==Palette.Light && AppearanceState(prefs,night).colors==Palette.Dark)
+        val theme=app.colors
         val r=Rail.Left
         val group=groupArt(app,ready=true)
-        val controls=barArt(r,true,3,true)
+        val controls=barArt(theme,r,true,3,true)
         val now=System.currentTimeMillis()
         val local=java.time.ZonedDateTime.now()
         val main=hubArt(app,now,ready=true)
@@ -42,7 +60,16 @@ internal suspend fun checkGroupPreview(app:IsletsApp) {
         check(restarted.applyPlan(r,restarted.preview(r,Grid(2,2))))
         check(restarted.plan(r)==quad)
         val panel=app.groups.plan(Rail.Right)
-        val dialog=if(panel.keys.size==3)layoutPicker(Rail.Right,panel,null,all) else layoutPicker(r,quad,null,all)
+        val dialog=if(panel.keys.size==3)layoutPicker(theme,Rail.Right,panel,null,all) else layoutPicker(theme,r,quad,null,all)
+        val dark=Palette.Dark
+        val darkHome=hubArt(app,now,ready=true,theme=dark)
+        val darkGroup=groupArt(app,ready=true,theme=dark)
+        val darkPicker=layoutPicker(dark,r,quad,null,all)
+        val menu=hubArt(app,now,ready=true,theme=Palette.Light)
+        check(listOf(menu,darkHome,darkGroup).all { a->a.targets.count { it.key=="appearance" }==1 })
+        menu.appearanceMenu(app.appearance.mode,app.appearance.systemDark)
+        check(menu.targets.map { it.key }==listOf("dismiss","theme/System","theme/Light","theme/Dark"))
+        Log.i("Islets","Appearance check passed: configuration, overrides, reload, menu")
         val zone=zones[app.daily.zone]
         val city=app.daily.city
         val weather=app.daily.weather
@@ -53,15 +80,25 @@ internal suspend fun checkGroupPreview(app:IsletsApp) {
                     a.bmp.compress(Bitmap.CompressFormat.PNG,100,it)
                 }
             }
+            write("dark-home",darkHome)
+            write("dark-group",darkGroup)
+            write("dark-picker",darkPicker)
+            write("dark-clock",Art(400,400,dark).apply { clockPanel(local.withZoneSameInstant(zone.second),zone.first) })
+            write("dark-calendar",Art(420,406,dark).apply { calendarPanel(local.toLocalDate(),0) })
+            write("dark-timer",Art(408,414,dark).apply { timerPanel(focus,now) })
+            write("dark-day",Art(500,210,dark).apply { skyline(500f,210f,true,false,city==0) })
+            write("dark-weather",Art(500,370,dark).apply { sky(city,weather,false,now/1000) })
+            write("dark-edit",barArt(dark,r,true,3,true))
+            write("menu",menu)
             write("group",group)
             write("edit",controls)
             write("home",main)
             write("picker",dialog)
-            write("calendar",Art(420,406).apply { calendarPanel(local.toLocalDate(),0) })
-            write("clock",Art(400,400).apply { clockPanel(local.withZoneSameInstant(zone.second),zone.first) })
-            write("timer",Art(408,414).apply { timerPanel(focus,now) })
-            write("weather",Art(500,370).apply { sky(city,weather,false,now/1000) })
-            write("day",Art(500,210).apply { skyline(500f,210f,true,false,city==0) })
+            write("calendar",Art(420,406,theme).apply { calendarPanel(local.toLocalDate(),0) })
+            write("clock",Art(400,400,theme).apply { clockPanel(local.withZoneSameInstant(zone.second),zone.first) })
+            write("timer",Art(408,414,theme).apply { timerPanel(focus,now) })
+            write("weather",Art(500,370,theme).apply { sky(city,weather,false,now/1000) })
+            write("day",Art(500,210,theme).apply { skyline(500f,210f,true,false,city==0) })
         }
         Log.i("Islets","Group check passed: empty slot, resize, drag, reload, templates")
     } finally { app.deleteSharedPreferences(test) }

@@ -6,26 +6,6 @@ import java.util.Locale
 import kotlin.math.*
 
 internal fun col(hex:String)=Color.parseColor("#$hex")
-// Shared roles for the PICO window surface, opaque standalone widgets and thumbnails.
-// Keep accent ink separate from fills: labels must remain legible over light backgrounds.
-internal val primaryText=col("212328")
-internal val secondaryText=col("41464D")
-internal val quietText=col("5A6066")
-internal val onAccent=col("FAFBFC")
-internal val paper=col("ECEDEF")
-internal val porcelain=col("D9DBDE")
-internal val buttonFill=col("73FFFFFF")
-internal val selectedFill=col("303238")
-internal val rim=col("A6FFFFFF")
-internal val divider=col("30292C32")
-internal val actionInk=col("125BA8")
-internal val blueInk=col("234EB2")
-internal val warmInk=col("96360D")
-internal val sunFill=col("FF8B45")
-internal val alertInk=col("AC3830")
-internal val goldTint=col("86500A")
-internal val rising=col("00654F")
-internal val falling=col("A9253C")
 internal val center=Paint.Align.CENTER
 internal val right=Paint.Align.RIGHT
 internal fun two(n:Int)=n.toString().padStart(2,'0')
@@ -33,7 +13,7 @@ internal fun weekday(d:LocalDate)="周"+"一二三四五六日"[d.dayOfWeek.valu
 internal fun moneyText(v:Double)=String.format(Locale.US,"%,.2f",v)
 internal data class Hit(val key:String,val label:String,val x:Int,val y:Int,val w:Int,val h:Int)
 
-internal class Art(val w:Int,val h:Int) {
+internal class Art(val w:Int,val h:Int,val colors:Palette) {
     val bmp=Bitmap.createBitmap(w*2,h*2,Bitmap.Config.ARGB_8888)
     val g=Canvas(bmp).apply { scale(2f,2f) }
     val targets=mutableListOf<Hit>()
@@ -44,7 +24,7 @@ internal class Art(val w:Int,val h:Int) {
         p.shader=shader; p.color=c; p.strokeWidth=s; p.strokeCap=Paint.Cap.ROUND
         p.style=if(s>0f) Paint.Style.STROKE else Paint.Style.FILL
     }
-    fun text(v:String,x:Float,y:Float,size:Float,c:Int=primaryText,weight:Int=550,a:Paint.Align=Paint.Align.LEFT,spacing:Float=0f) {
+    fun text(v:String,x:Float,y:Float,size:Float,c:Int=colors.primaryText,weight:Int=550,a:Paint.Align=Paint.Align.LEFT,spacing:Float=0f) {
         paint(c); p.typeface=Typeface.create(face,weight,false); p.textSize=size
         p.textAlign=a; p.letterSpacing=spacing
         g.drawText(v,x,y,p)
@@ -82,24 +62,24 @@ internal class Art(val w:Int,val h:Int) {
     }
     // Only the hub gets PICO's window material. An added tint bounds contrast over passthrough.
     fun hubSurface() {
-        base(col("D8DFE0E2"),col("E2CCCED1"))
-        glow(w*.05f,-h*.15f,w*.7f,col("29FFFFFF"))
+        base(colors.tone("D8DFE0E2","E137393E"),colors.tone("E2CCCED1","E81B1C20"))
+        glow(w*.05f,-h*.15f,w*.7f,colors.tone("29FFFFFF","0FFFFFFF"))
     }
     fun panelSurface() {
-        base(paper,porcelain)
-        glow(w*.12f,0f,w*.6f,col("34FFFFFF"))
+        base(colors.paper,colors.porcelain)
+        glow(w*.12f,0f,w*.6f,colors.tone("34FFFFFF","0FFFFFFF"))
     }
-    fun cardSurface(start:Int=paper,end:Int=porcelain) {
+    fun cardSurface(start:Int=colors.paper,end:Int=colors.porcelain) {
         tint(0f,0f,272f,154f,0f,start,end)
     }
     fun frame() {
         g.restore()
-        rect(1f,1f,w-2f,h-2f,33f,rim,1.6f)
+        rect(1f,1f,w-2f,h-2f,33f,colors.rim,1.6f)
     }
     fun grid(x:Int,y:Int,night:Boolean=false) {
-        dot(x.toFloat(),y.toFloat(),20f,if(night)col("3EFFFFFF") else buttonFill)
+        dot(x.toFloat(),y.toFloat(),20f,if(night)col("3EFFFFFF") else colors.buttonFill)
         for(i in listOf(-9,1)) for(j in listOf(-9,1))
-            rect((x+i).toFloat(),(y+j).toFloat(),8f,8f,2.4f,if(night)onAccent else primaryText)
+            rect((x+i).toFloat(),(y+j).toFloat(),8f,8f,2.4f,if(night)colors.skyLight else colors.primaryText)
         hit("hub","组件中心",x-28,y-28,56,56)
     }
     fun arrow(x:Float,y:Float,dir:Int,c:Int) {
@@ -107,18 +87,18 @@ internal class Art(val w:Int,val h:Int) {
     }
 
     fun face(x:Float,y:Float,r:Float,time:ZonedDateTime,large:Boolean) {
-        val ink=primaryText
+        val ink=colors.primaryText
         g.save();g.translate(x,y);g.scale(r/150f,r/150f)
         dot(0f,2f,152f,col("300D141B"))
         paint(Color.WHITE,shader=LinearGradient(-110f,-120f,104f,145f,
-            intArrayOf(col("FFFFFF"),col("A1A6AE"),col("F8F9FA"),col("828691")),null,Shader.TileMode.CLAMP))
+            intArrayOf(colors.tone("FFFFFF","969BA3"),colors.tone("A1A6AE","484C53"),colors.tone("F8F9FA","757B85"),colors.tone("828691","464952")),null,Shader.TileMode.CLAMP))
         g.drawCircle(0f,0f,150f,p)
-        dot(0f,0f,145f,col("959AA2"))
-        paint(Color.WHITE,shader=RadialGradient(-36f,-56f,210f,col("FAFBFB"),col("DFE2E6"),Shader.TileMode.CLAMP))
+        dot(0f,0f,145f,colors.tone("959AA2","141518"))
+        paint(Color.WHITE,shader=RadialGradient(-36f,-56f,210f,colors.tone("FAFBFB","383B42"),colors.tone("DFE2E6","15171A"),Shader.TileMode.CLAMP))
         g.drawCircle(0f,0f,142f,p)
         for(i in 0..59){
             g.save();g.rotate(i*6f)
-            line(0f,-132f,0f,if(i%5==0)-122f else -128f,if(i%5==0) ink else col("818893"),if(i%5==0) 3.8f else 1.6f)
+            line(0f,-132f,0f,if(i%5==0)-122f else -128f,if(i%5==0) ink else colors.tone("818893","8C919A"),if(i%5==0) 3.8f else 1.6f)
             g.restore()
         }
         for(i in 1..12) if(large || i%3==0) {
@@ -126,13 +106,13 @@ internal class Art(val w:Int,val h:Int) {
             text("$i",(sin(a)*102).toFloat(),(-cos(a)*102+9).toFloat(),if(large)25f else 31f,ink,620,center)
         }
         if(large) {
-            text("浮 岛",0f,-51f,13f,secondaryText,600,center)
+            text("浮 岛",0f,-51f,13f,colors.secondaryText,600,center)
         }
         fun hand(angle:Float,len:Float,bottom:Float,c:Int,s:Float) {
             g.save();g.rotate(angle);line(0f,bottom,0f,-len,c,s);g.restore()
         }
         hand(time.hour*30f+time.minute/2f,65f,8f,ink,10f)
-        hand(time.minute*6f+time.second/10f,95f,10f,actionInk,7f)
+        hand(time.minute*6f+time.second/10f,95f,10f,colors.actionInk,7f)
         hand(time.second*6f,117f,28f,col("F37028"),2.6f)
         dot(0f,0f,7f,col("F37028"));dot(0f,0f,3f,ink)
         g.restore()
@@ -140,14 +120,14 @@ internal class Art(val w:Int,val h:Int) {
 
     fun progress(x:Float,y:Float,r:Float,amount:Float) {
         glow(x,y,r*1.43f,col("16FFAB65"))
-        dot(x,y,r,col("27282C31"),r*.11f)
+        dot(x,y,r,colors.tone("27282C31","2AFFFFFF"),r*.11f)
         for(i in 0..59){
             g.save(); g.rotate(i*6f,x,y)
-            line(x,y-r*.83f,x,y-r*(if(i%5==0).76f else .805f),if(i%5==0)col("AB585D64") else col("785B6169"),r*.012f)
+            line(x,y-r*.83f,x,y-r*(if(i%5==0).76f else .805f),if(i%5==0)colors.tone("AB585D64","B8EDF0F4") else colors.tone("785B6169","77D4D9E3"),r*.012f)
             g.restore()
         }
         if(amount<=0f) return
-        paint(Color.WHITE,r*.105f,SweepGradient(x,y,intArrayOf(col("FF994A"),sunFill,col("E45A20"),sunFill,col("FF994A")),null))
+        paint(Color.WHITE,r*.105f,SweepGradient(x,y,intArrayOf(col("FF994A"),colors.sunFill,col("E45A20"),colors.sunFill,col("FF994A")),null))
         g.drawArc(x-r,y-r,x+r,y+r,-90f,amount*360f,false,p)
         val t=amount*2*PI
         dot(x+sin(t).toFloat()*r,y-cos(t).toFloat()*r,r*.039f,col("FFE5BC"))
@@ -156,7 +136,7 @@ internal class Art(val w:Int,val h:Int) {
     // Layered skyline, drawn in a common 500 by 210 viewport for both card sizes.
     fun skyline(width:Float,height:Float,day:Boolean,wet:Boolean,shanghaiView:Boolean) {
         g.save();g.scale(width/500f,height/210f)
-        val sky=if(day) intArrayOf(col("76BAEB"),col("A4DEEE"),col("F4D6AD"))
+        val sky=if(day) intArrayOf(colors.tone("76BAEB","42739A"),colors.tone("A4DEEE","6BA0BA"),colors.tone("F4D6AD","D49D7D"))
             else intArrayOf(col("263552"),col("496184"),col("DCA994"))
         paint(Color.WHITE,shader=LinearGradient(0f,0f,0f,210f,sky,null,Shader.TileMode.CLAMP))
         g.drawRect(0f,0f,500f,210f,p)
@@ -190,8 +170,8 @@ internal class Art(val w:Int,val h:Int) {
         line(306f,58f,306f,190f,deep,4f)
         line(306f,51f,306f,88f,col("FFB899"),1.3f)
         for((cy,r) in listOf(90f to 5f,117f to 11f,153f to 17f)){
-            dot(306f,cy,r,deep);arc(306f,cy,r-2,195f,125f,warmInk,2.6f)
-            line(306f-r,cy,306f+r,cy,sunFill,2f)
+            dot(306f,cy,r,deep);arc(306f,cy,r-2,195f,125f,colors.warmInk,2.6f)
+            line(306f-r,cy,306f+r,cy,colors.sunFill,2f)
         }
         } else {
             for(i in 0..7) {
@@ -204,7 +184,7 @@ internal class Art(val w:Int,val h:Int) {
         }
         for(i in 0..9) line(248f+23*i,205f,256f+23*i,205f,col("EDFFC079"),2.2f)
         // The left-hand weather readout remains legible even on a clear day.
-        val veil=if(day)col("A8E6F2F8") else col("A01B263C")
+        val veil=if(day)colors.tone("A8E6F2F8","CC1F3042") else col("A01B263C")
         paint(Color.WHITE,shader=LinearGradient(0f,0f,371f,0f,
             intArrayOf(veil,veil,veil and 0x00FFFFFF),floatArrayOf(0f,.72f,1f),Shader.TileMode.CLAMP))
         g.drawRect(0f,0f,500f,210f,p)

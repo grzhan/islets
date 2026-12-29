@@ -171,10 +171,11 @@ internal fun Everyday(app:IsletsApp,item:Island,m:Modifier) {
     val fail=daily.failed
     val zone=daily.zone
     val city=daily.city
-    val art=remember(now,offset,picker,f,weather,fail,zone,city) {
+    val colors=app.colors
+    val art=remember(colors,now,offset,picker,f,weather,fail,zone,city) {
         val instant=Instant.ofEpochMilli(now)
         val time=instant.atZone(zones[zone].second)
-        Art(item.w,item.h).apply {
+        Art(item.w,item.h,colors).apply {
             when(item) {
                 Island.Weather->if(picker) choices("选择城市",cities.map { it.name },city,3)
                     else sky(city,weather,fail,now/1000)
