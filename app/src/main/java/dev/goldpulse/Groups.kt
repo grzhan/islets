@@ -11,7 +11,8 @@ import org.json.JSONObject
 import kotlin.math.*
 
 internal enum class BoardSize(val w:Int,val h:Int) {
-    Tall(648,984), Wide(1352,448)
+    Tall(648,984), Wide(1352,448), Single(648,500), Quad(1060,804),
+    Landscape(1488,748), Portrait(988,1120), Stack(648,1570), Strip(1860,448)
 }
 internal enum class Rail(val title:String,val initial:BoardSize) {
     Left("左侧栏",BoardSize.Tall), Right("右侧栏",BoardSize.Tall), Top("顶部栏",BoardSize.Wide);
@@ -44,71 +45,107 @@ internal data class Tile(val key:String,val x:Float,val y:Float,val width:Float)
     }
 }
 
-// Select a row/column arrangement with the largest common scale, preserving aspect ratios.
-internal fun arrange(r:BoardSize,cards:List<Card>):List<Tile> {
-    if(cards.isEmpty()) return emptyList()
-    val gap=14f
-    var best=-1f
-    var result=emptyList<Tile>()
-    if(r==BoardSize.Wide) {
-        // Even a mixed row of tall calendars and wide charts stays on a single line.
-        val room=r.w-gap*(cards.size+1)
-        var lo=0f
-        var hi=r.h-gap*2
-        repeat(22) {
-            val mid=(lo+hi)*.5f
-            val need=cards.sumOf { max(160f,mid/it.ratio).toDouble() }
-            if(need<=room) lo=mid else hi=mid
-        }
-        val widths=cards.map { max(160f,lo/it.ratio) }
-        var x=gap+(room-widths.sum())/2
-        return cards.mapIndexed { index,c->
-            val width=widths[index]
-            val t=Tile(c.key,x,(r.h-width*c.ratio)*.5f,width)
-            x+=width+gap
-            t.fit(r,c)
-        }
+// A template describes the slots. Pixel positions and drawing order are independent.
+internal data class Grid(val rows:Int,val cols:Int) {
+    val code get()="${rows}x$cols"
+    val label get()="$rows × $cols"
+    val capacity get()=rows*cols
+    val board get()=when {
+        rows==1 && cols==1->BoardSize.Single
+        rows==1->if(cols<=3)BoardSize.Wide else BoardSize.Strip
+        cols==1->if(rows<=3)BoardSize.Tall else BoardSize.Stack
+        rows==2 && cols==2->BoardSize.Quad
+        rows==2->BoardSize.Landscape
+        else->BoardSize.Portrait
     }
-    val outer=r.w
-    val along=r.h
-    for(n in 1..cards.size) {
-        val across=(outer-gap*(n+1))/n
-        val lines=List(n){ j->cards.filterIndexed { index,_->index%n==j } }
-        fun aspect(c:Card)=c.ratio
-        val breadth=lines.minOf { line->
-            min(across,(along-gap*(line.size+1))/line.sumOf{aspect(it).toDouble()}.toFloat())
-        }
-        if(breadth<=best) continue
-        val tiles=mutableListOf<Tile>()
-        for((j,line) in lines.withIndex()) {
-            var pos=gap
-            val start=gap+j*(across+gap)+(across-breadth)/2
-            for(c in line) {
-                val length=breadth*aspect(c)
-                val t=Tile(c.key,start,pos,breadth)
-                tiles.add(t.fit(r,c))
-                pos+=length+gap
-            }
-        }
-        best=breadth
-        result=cards.map { c->tiles.first { it.key==c.key } }
-    }
-    return result
 }
 
-internal fun appendTile(r:BoardSize,tiles:List<Tile>,c:Card,all:Map<String,Card>):List<Tile>? {
-    val boxes=tiles.mapNotNull { t-> all[t.key]?.let { t to t.height(it) } }
-    val xs=listOf(14f)+boxes.map { it.first.x+it.first.width+14f }
-    val ys=listOf(14f)+boxes.map { it.first.y+it.second+14f }
-    for(w in listOf(c.w.toFloat(),480f,396f,312f,240f,180f).distinct().sortedDescending()) {
-        for(y in ys.sorted()) for(x in xs.sorted()) {
-            val t=Tile(c.key,x,y,w)
-            if(t.fit(r,c)!=t) continue
-            if(boxes.none { (a,h)->x<a.x+a.width+8 && x+w+8>a.x && y<a.y+h+8 && y+t.height(c)+8>a.y })
-                return tiles+t
+internal fun templates(count:Int):List<Grid> {
+    if(count<2)return listOf(Grid(1,1))
+    return buildList {
+        add(Grid(1,count))
+        if(count in 3..4)add(Grid(2,2))
+        if(count in 5..6){add(Grid(2,3));add(Grid(3,2))}
+        add(Grid(count,1))
+    }
+}
+internal fun defaultGrid(count:Int,rail:Rail):Grid = when(count) {
+    0,1->Grid(1,1)
+    2->if(rail==Rail.Top)Grid(1,2) else Grid(2,1)
+    3,4->Grid(2,2)
+    else->if(rail==Rail.Top)Grid(2,3) else Grid(3,2)
+}
+internal data class Plan(val grid:Grid,val slots:List<String>) {
+    val keys get()=slots.filter { it.isNotEmpty() }
+    fun swap(i:Int,j:Int):Plan {
+        val order=slots.toMutableList()
+        order[i]=slots[j]; order[j]=slots[i]
+        return copy(slots=order)
+    }
+    fun add(key:String,rail:Rail):Plan {
+        val space=slots.indexOf("")
+        if(space>=0)return copy(slots=slots.mapIndexed { i,s->if(i==space)key else s })
+        val n=keys.size+1
+        val next=when {
+            slots.size==1->defaultGrid(n,rail)
+            grid.rows==1->Grid(1,n)
+            grid.cols==1->Grid(n,1)
+            else->defaultGrid(n,rail)
+        }
+        return planFor(next,keys+key)
+    }
+    fun without(key:String,rail:Rail):Plan {
+        val rest=keys-key
+        if(grid in templates(rest.size))return copy(slots=slots.map { if(it==key)"" else it })
+        val next=when {
+            rest.size<=1->Grid(1,1)
+            grid.rows==1->Grid(1,rest.size)
+            grid.cols==1->Grid(rest.size,1)
+            else->defaultGrid(rest.size,rail)
+        }
+        return planFor(next,rest)
+    }
+}
+internal fun planFor(grid:Grid,order:List<String>)=Plan(grid,List(grid.capacity) { order.getOrNull(it).orEmpty() })
+
+internal fun pack(plan:Plan,all:Map<String,Card>):List<Tile> {
+    val g=plan.grid
+    val dim=g.board
+    val gap=14f
+    val cards=plan.keys.map { all.getValue(it) }
+    if(cards.isEmpty())return emptyList()
+    // One-dimensional layouts share the same height or width to avoid excessive gaps.
+    if(g.rows==1 || g.cols==1) {
+        val horizontal=g.rows==1
+        val room=(if(horizontal)dim.w else dim.h)-gap*(cards.size+1)
+        var lo=0f
+        var hi=(if(horizontal)dim.h else dim.w)-2*gap
+        fun width(c:Card,b:Float)=max(160f,if(horizontal)b/c.ratio else b)
+        fun length(c:Card,b:Float)=width(c,b)*(if(horizontal)1f else c.ratio)
+        repeat(22) {
+            val mid=(lo+hi)*.5f
+            if(cards.sumOf { length(it,mid).toDouble() }<=room)lo=mid else hi=mid
+        }
+        var pos=gap+(room-cards.sumOf { length(it,lo).toDouble() }.toFloat())*.5f
+        return cards.map { c->
+            val w=width(c,lo)
+            val t=if(horizontal)Tile(c.key,pos,(dim.h-w*c.ratio)*.5f,w)
+                else Tile(c.key,(dim.w-w)*.5f,pos,w)
+            pos+=length(c,lo)+gap
+            t.fit(dim,c)
         }
     }
-    return null
+    // Empty cells participate in sizing. Never stretch a card or centre a partial row.
+    val cw=(dim.w-gap*(g.cols+1))/g.cols
+    val ch=(dim.h-gap*(g.rows+1))/g.rows
+    return plan.slots.mapIndexedNotNull { index,key->
+        if(key.isEmpty())return@mapIndexedNotNull null
+        val card=all.getValue(key)
+        val w=min(cw,ch/card.ratio)
+        val x=gap+(index%g.cols)*(cw+gap)+(cw-w)/2
+        val y=gap+(index/g.cols)*(ch+gap)+(ch-w*card.ratio)/2
+        Tile(key,x,y,w).fit(dim,card)
+    }
 }
 
 internal class Groups(private val app:IsletsApp,storage:String="groups") {
@@ -118,6 +155,7 @@ internal class Groups(private val app:IsletsApp,storage:String="groups") {
     private var initialized=prefs.getBoolean("initialized",false)
     private val sizes=mutableStateMapOf<Rail,BoardSize>()
     fun size(r:Rail)=sizes[r]?:r.initial
+    private val plans=mutableStateMapOf<Rail,Plan>()
     private val layouts=mutableStateMapOf<Rail,List<Tile>>()
     private val shown=mutableStateMapOf<Rail,Boolean>()
     private val live=mutableMapOf<Rail,GroupActivity>()
@@ -130,6 +168,7 @@ internal class Groups(private val app:IsletsApp,storage:String="groups") {
         for(r in Rail.entries) {
             sizes[r]=BoardSize.entries.firstOrNull { it.name==prefs.getString("size/"+r.name,null) }?:r.initial
             layouts[r]=readTiles(r.name).filter { used.add(it.key) }
+            readPlan("current/"+r.name,tiles(r))?.let { plans[r]=it }
             shown[r]=prefs.getBoolean("show"+r.name,false)
         }
     }
@@ -158,29 +197,88 @@ internal class Groups(private val app:IsletsApp,storage:String="groups") {
         layouts[r]=list
         prefs.edit().putString(r.name,encode(list)).apply()
     }
-    fun flip(r:Rail) {
+    private fun encodePlan(p:Plan)=JSONObject().put("rows",p.grid.rows)
+        .put("cols",p.grid.cols).put("slots",JSONArray(p.slots)).toString()
+    private fun readPlan(name:String,ts:List<Tile>):Plan?=runCatching {
+        val raw=prefs.getString(name,null)?:return null
+        val obj=JSONObject(raw)
+        val grid=Grid(obj.getInt("rows"),obj.getInt("cols"))
+        if(grid !in templates(ts.size))return null
+        val a=obj.getJSONArray("slots")
+        val p=Plan(grid,List(grid.capacity){ a.getString(it) })
+        p.takeIf { it.keys.size==ts.size && it.keys.toSet()==ts.map { t->t.key }.toSet() }
+    }.getOrNull()
+    // A 3.2 / 3.3 install has positions and z-order, but no logical slots.
+    fun plan(r:Rail):Plan {
+        plans[r]?.let { return it }
         val old=tiles(r)
-        val all=app.cards().associateBy { it.key }
-        if(old.any { it.key !in all }) { note="组件加载中，请稍后再试";return }
-        val next=if(size(r)==BoardSize.Wide)BoardSize.Tall else BoardSize.Wide
-        val keys=old.map { it.key }.toSet()
-        val saved=readTiles("other/"+r.name).filter { it.key in keys }
-        // Spatial order matters here. The last touched widget is drawn last, not necessarily last in a row.
-        val ordered=if(next==BoardSize.Wide)old.sortedWith(compareBy({it.y},{it.x}))
-            else old.sortedWith(compareBy({it.x},{it.y}))
-        val cards=ordered.map { all.getValue(it.key) }
-        var restored=saved
-        if(saved.isNotEmpty()) for(c in cards) {
-            if(restored.any { it.key==c.key })continue
-            restored=appendTile(next,restored,c,all)?:break
+        val horizontal=size(r)==BoardSize.Wide
+        val order=if(horizontal)old.sortedBy { it.x } else old.sortedBy { it.y }
+        val grid=if(horizontal)templates(old.size).first() else templates(old.size).last()
+        return planFor(grid,order.map { it.key })
+    }
+    private fun slot(r:Rail,g:Grid)="layout/"+r.name+"/"+g.code
+    fun preview(r:Rail,g:Grid):Plan {
+        val current=plan(r)
+        if(current.grid==g)return current
+        return readPlan(slot(r,g),tiles(r))?.takeIf { it.grid==g }?:planFor(g,current.keys)
+    }
+    private fun install(r:Rail,next:Plan,dim:BoardSize,target:List<Tile>) {
+        val old=plan(r)
+        val ed=prefs.edit()
+        if(old.keys.isNotEmpty()) {
+            val key=slot(r,old.grid)
+            ed.putString(key,encodePlan(old)).putString(key+"/tiles",encode(tiles(r))).putString(key+"/size",size(r).name)
         }
-        val target=if(restored.size==old.size)restored else arrange(next,cards)
-        prefs.edit().putString("other/"+r.name,encode(old))
-            .putString("size/"+r.name,next.name).putString(r.name,encode(target)).apply()
-        sizes[r]=next
+        ed.putString("current/"+r.name,encodePlan(next)).putString("size/"+r.name,dim.name)
+            .putString(r.name,encode(target)).apply()
+        sizes[r]=dim
+        plans[r]=next
         layouts[r]=target
-        note=""
-        Log.i("Islets","Rail ${r.name} ${next.name} count=${target.size}")
+        Log.i("Islets","Rail ${r.name} ${next.grid.code} count=${target.size}")
+    }
+    fun applyPlan(r:Rail,p:Plan,reset:Boolean=false):Boolean {
+        val all=app.cards().associateBy { it.key }
+        val old=plan(r)
+        if(old.keys.toSet()!=p.keys.toSet() || p.keys.size!=old.keys.size || p.keys.any { it !in all }) {
+            note="请先确认组件可用";return false
+        }
+        if(!reset && old==p)return true
+        val key=slot(r,p.grid)
+        if(!reset && old.grid!=p.grid) {
+            val cache=readPlan(key,tiles(r))
+            val legacy=cache==null && !prefs.contains(key) &&
+                ((p.grid.rows==1 && size(r)==BoardSize.Tall) || (p.grid.cols==1 && size(r)==BoardSize.Wide))
+            val saved=readTiles(if(legacy)"other/"+r.name else key+"/tiles")
+            val dim=if(legacy) (if(p.grid.rows==1) BoardSize.Wide else BoardSize.Tall)
+                else BoardSize.entries.firstOrNull { it.name==prefs.getString(key+"/size",null) }
+            if(dim!=null && (cache==p || legacy && p.keys==old.keys) && saved.map { it.key }.toSet()==p.keys.toSet()) {
+                install(r,p,dim,saved)
+                return true
+            }
+        }
+        install(r,p,p.grid.board,pack(p,all))
+        return true
+    }
+    fun aligned(r:Rail,all:Map<String,Card>):List<Tile> {
+        val p=plan(r)
+        if(p.keys.any { it !in all })return tiles(r)
+        return pack(p,all).map { it.fit(size(r),all.getValue(it.key)) }
+    }
+    private fun updateMembers(r:Rail,p:Plan,all:Map<String,Card>) {
+        val dim=p.grid.board
+        val same=plan(r).grid==p.grid && size(r)==dim
+        val previous=tiles(r).filter { it.key in p.keys }
+        val fresh=if(p.keys.all { it in all })pack(p,all) else emptyList()
+        val additions=fresh.filter { t->previous.none { it.key==t.key } }
+        val preserve=same && additions.none { t->
+            previous.any { a->
+                val ac=all[a.key]?:return@any true
+                t.x<a.x+a.width && t.x+t.width>a.x && t.y<a.y+a.height(ac) && t.y+t.height(all.getValue(t.key))>a.y
+            }
+        }
+        if(preserve || fresh.isEmpty())install(r,p,if(fresh.isEmpty())size(r) else dim,previous+additions)
+        else install(r,p,dim,fresh)
     }
     private fun mark(r:Rail,on:Boolean) {
         shown[r]=on
@@ -214,7 +312,7 @@ internal class Groups(private val app:IsletsApp,storage:String="groups") {
     }
     fun remove(k:String,nav:SpatialNavigator?=null) {
         val r=owner(k)?:return
-        save(r,tiles(r).filterNot { it.key==k })
+        updateMembers(r,plan(r).without(k,r),app.cards().associateBy { it.key })
         if(tiles(r).isEmpty()) {
             if(enabled && nav!=null)close(nav,r)
             else { mark(r,false); live[r]?.finish() }
@@ -222,20 +320,14 @@ internal class Groups(private val app:IsletsApp,storage:String="groups") {
     }
     fun assign(nav:SpatialNavigator,k:String,r:Rail) {
         val all=app.cards().associateBy { it.key }
-        val card=all[k]?:return
+        if(k !in all)return
         note=""
         if(owner(k)==r) { remove(k,nav); return }
         if(tiles(r).size>=LIMIT) { note="每组最多 6 个，请先移出一个";return }
-        val prior=tiles(r)
-        val mode=size(r)
-        val lineup=prior.sortedBy { it.x }.mapNotNull { all[it.key] }
-        val autoRow=mode==BoardSize.Wide && prior.sortedBy { it.x }==arrange(mode,lineup)
-        val next=if(autoRow)arrange(mode,lineup+card) else appendTile(mode,prior,card,all)?:run {
-            note="空间不足，已自动排列"+r.title
-            arrange(mode,if(mode==BoardSize.Wide)lineup+card else prior.mapNotNull { all[it.key] }+card)
-        }
+        if(tiles(r).any { it.key !in all }) { note="请先确认组件可用";return }
+        val next=plan(r).add(k,r)
         remove(k,nav)
-        save(r,next)
+        updateMembers(r,next,all)
         if(!visible(r))open(nav,r)
     }
     fun orderedCards()=app.cards().sortedBy { c->
@@ -258,7 +350,11 @@ internal class Groups(private val app:IsletsApp,storage:String="groups") {
                 Rail.entries.filter { lists.getValue(it).size<LIMIT }.minByOrNull { lists.getValue(it).size }?:break
             lists.getValue(dest).add(c)
         }
-        for((r,cards) in lists) { save(r,arrange(size(r),cards));mark(r,cards.isNotEmpty()) }
+        for((r,cards) in lists) {
+            val p=planFor(defaultGrid(cards.size,r),cards.map { it.key })
+            install(r,p,p.grid.board,pack(p,all))
+            mark(r,cards.isNotEmpty())
+        }
         initialized=true
         prefs.edit().putBoolean("initialized",true).apply()
     }

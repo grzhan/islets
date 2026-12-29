@@ -133,7 +133,26 @@ internal class ExternalWidgets(val app:IsletsApp) {
                 linked=known
                 if(list.isNotEmpty() && !known.keys.containsAll(opened)) setOpen(opened.intersect(known.keys))
             }
+            if(!loaded && list.isNotEmpty()) {
+                // Provision a one-time preview only on a developer-marked installation.
+                val preset=java.io.File(app.filesDir,"initial-horizontal")
+                if(preset.exists() && app.groups.enabled) {
+                    for(r in Rail.entries) {
+                        val n=app.groups.tiles(r).size
+                        val grid=when {
+                            r==Rail.Left && n==2->Grid(1,2)
+                            r==Rail.Right && n==3->Grid(2,2)
+                            else->continue
+                        }
+                        app.groups.applyPlan(r,app.groups.preview(r,grid))
+                    }
+                    preset.delete()
+                }
+            }
             loaded=true
+            if(java.io.File(app.filesDir,"rail-preview").delete()) {
+                runCatching { checkGroupPreview(app) }.onFailure { Log.e("Islets","Preview check failed",it) }
+            }
             Log.i("IsletsHost","Available=${list.size} calendar=${list.count { it.priority<2 }} linked=${linked.size}")
         }
     }

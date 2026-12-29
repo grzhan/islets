@@ -1,6 +1,9 @@
 package dev.goldpulse
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
@@ -80,7 +83,7 @@ internal class Editor(val gs:Groups,val r:Rail) {
                 gs.save(r,undo.removeAt(undo.lastIndex))
                 selected=gs.tiles(r).lastOrNull()?.key
             }
-            "arrange"->commit(arrange(size,(if(size==BoardSize.Wide)list.sortedBy { it.x } else list.sortedBy { it.y }).mapNotNull { all[it.key] }))
+            "arrange"->commit(gs.aligned(r,all))
             "less","more"->if(pick!=null && c!=null)
                 commit(list-pick+pick.scaled(size,c,if(k=="less")1/1.1f else 1.1f))
         }
@@ -94,18 +97,22 @@ internal fun Board(app:IsletsApp,r:Rail,m:Modifier) {
     val all=remember(ext.sources,ext.linked) { app.cards().associateBy { it.key } }
     val membership=gs.tiles(r).map { it.key }.toSet()
     val dim=gs.size(r)
-    val editor=remember(r,membership,dim) { Editor(gs,r) }
+    val current=gs.plan(r)
+    var picker by remember(r,current) { mutableStateOf<Plan?>(null) }
+    var selected by remember(picker) { mutableStateOf<Int?>(null) }
+    var failed by remember(picker) { mutableStateOf(false) }
+    val editor=remember(r,membership,dim,current) { Editor(gs,r) }
     val list=editor.tiles
     val count=list.size
     val editing=editor.editing
     val canUndo=editor.undo.isNotEmpty()
-    val bar=remember(editing,count,canUndo,dim) { barArt(r,editing,count,canUndo,dim) }
+    val bar=remember(editing,count,canUndo,dim,current.grid) { barArt(r,editing,count,canUndo,dim,current.grid) }
     Box(m.size(dim.w.dp,(dim.h+BAR).dp).onSizeChanged {
         android.util.Log.i("Islets","Board ${r.name} ${dim.name} measured ${it.width}x${it.height}")
     }) {
         CanvasPanel(bar,Modifier,r.title) { k->
             if(k=="home") { ext.androidPage=false;app.bringHub() }
-            else if(k=="flip")gs.flip(r)
+            else if(k=="layout")picker=current
             else editor.run(k,all)
         }
         Box(Modifier.offset(y=BAR.dp).size(dim.w.dp,dim.h.dp)) {
@@ -122,6 +129,31 @@ internal fun Board(app:IsletsApp,r:Rail,m:Modifier) {
                 }
             }
             if(editing) Handles(dim,editor,all)
+        }
+        picker?.let { p->
+            Box(Modifier.fillMaxSize().background(Color(0xB4081122)).clickable { picker=null },
+                contentAlignment=Alignment.Center) {
+                val art=remember(p,selected,all,failed) { layoutPicker(r,p,selected,all,failed) }
+                CanvasPanel(art,Modifier.clickable { },"选择布局") { action->
+                    when {
+                        action=="cancel"->picker=null
+                        action=="apply"->if(gs.applyPlan(r,p))picker=null else failed=true
+                        action.startsWith("slot")-> {
+                            val i=action.drop(4).toInt()
+                            val j=selected
+                            if(j==null)selected=i
+                            else {
+                                if(i!=j)picker=p.swap(j,i)
+                                selected=null
+                            }
+                        }
+                        else->templates(count).firstOrNull { it.code==action }?.let { g->
+                            picker=gs.preview(r,g)
+                            selected=null
+                        }
+                    }
+                }
+            }
         }
     }
 }

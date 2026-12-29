@@ -177,14 +177,6 @@ internal fun Hub(app:IsletsApp,m:Modifier) {
         if(!app.restored) {
             restoring=true
             delay(450)
-            // Optional one-time provisioning on upgrade. Keep the previous layout for the reverse switch.
-            val preset=java.io.File(app.filesDir,"initial-horizontal")
-            if(preset.exists()) {
-                val names=preset.readText().trim().split(",")
-                for(r in Rail.entries) if(r.name in names && groups.size(r)!=BoardSize.Wide)
-                    groups.flip(r)
-                preset.delete()
-            }
             app.restoreWindows(nav)
             ext.requested=null
             app.restored=true
@@ -213,10 +205,6 @@ internal fun Hub(app:IsletsApp,m:Modifier) {
                     }
             }
         }
-    }
-    LaunchedEffect(app.restored,host) {
-        if(host!=null && app.restored && java.io.File(app.filesDir,"rail-preview").delete())
-            runCatching { checkGroupPreview(app) }.onFailure { android.util.Log.e("Islets","Preview check failed",it) }
     }
     // On-device preview generation is opt-in via an app-private marker.
     LaunchedEffect(host) {

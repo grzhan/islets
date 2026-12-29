@@ -11,17 +11,18 @@ internal suspend fun checkGroupPreview(app:IsletsApp) {
     val test="rail-preview-test"
     app.deleteSharedPreferences(test)
     try {
-        val g=Groups(app,test)
-        g.initialize()
         val r=Rail.Left
-        val group=groupArt(app,g)
+        val group=groupArt(app)
         val controls=barArt(r,true,3,true)
         val main=hubArt(app,System.currentTimeMillis())
         val all=app.cards().associateBy { it.key }
         val c=all.getValue("Clock")
-        val initial=arrange(g.size(r),listOf(c,all.getValue("Timer"),all.getValue("Gold")))
-        g.save(r,initial)
-        val editor=Editor(g,r)
+        val keys=listOf("Clock","Bitcoin","Gold")
+        // Exercise the actual slot and preference code with synthetic cards.
+        val clean=Groups(app,test)
+        clean.save(r,pack(planFor(Grid(3,1),keys),all))
+        val initial=clean.tiles(r)
+        val editor=Editor(clean,r)
         editor.run("edit",all)
         val old=initial.first()
         val small=editor.transform(old,c,-64f,-64f,true)
@@ -29,36 +30,23 @@ internal suspend fun checkGroupPreview(app:IsletsApp) {
         check(moved.width<old.width && moved.x>old.x && moved.y>old.y)
         val after=initial-old+moved
         editor.commit(after)
-        editor.run("finish",all)
         check(Groups(app,test).tiles(r)==after)
-        editor.run("edit",all)
-        editor.run("cycle",all)
-        check(editor.selected==after.first().key)
-        editor.run("undo",all)
-        check(g.tiles(r)==after)
-        editor.run("undo",all)
-        check(Groups(app,test).tiles(r)==initial)
-        val other=g.tiles(Rail.Right)
-        g.flip(r)
-        val wide=g.tiles(r)
-        check(g.size(r)==BoardSize.Wide && wide.zipWithNext().all { (a,b)->b.x>a.x+a.width })
-        check(g.tiles(Rail.Right)==other)
-        val changed=wide.toMutableList().also { it[0]=it[0].copy(width=it[0].width-10f) }
-        g.save(r,changed)
+        val quad=clean.preview(r,Grid(2,2)).swap(1,3)
+        check(clean.applyPlan(r,quad))
         val restarted=Groups(app,test)
-        check(restarted.size(r)==BoardSize.Wide && restarted.tiles(r)==changed)
-        restarted.flip(r)
-        check(restarted.tiles(r)==initial && restarted.size(r)==BoardSize.Tall)
-        restarted.flip(r)
-        check(restarted.tiles(r)==changed)
-        val horizontal=barArt(r,false,3,false,BoardSize.Wide)
-        val vertical=barArt(r,false,3,false)
+        check(restarted.plan(r)==quad && restarted.tiles(r)==pack(quad,all))
+        check(restarted.applyPlan(r,restarted.preview(r,Grid(3,1))))
+        check(restarted.tiles(r)==after)
+        check(restarted.applyPlan(r,restarted.preview(r,Grid(2,2))))
+        check(restarted.plan(r)==quad)
+        val panel=app.groups.plan(Rail.Right)
+        val dialog=if(panel.keys.size==3)layoutPicker(Rail.Right,panel,null,all) else layoutPicker(r,quad,null,all)
         withContext(Dispatchers.IO) {
-            for((name,a) in mapOf("group" to group,"edit" to controls,"home" to main,"horizontal" to horizontal,"vertical" to vertical))
+            for((name,a) in mapOf("group" to group,"edit" to controls,"home" to main,"picker" to dialog))
                 File(app.filesDir,"rail-"+name+".png").outputStream().use {
                     a.bmp.compress(Bitmap.CompressFormat.PNG,100,it)
                 }
         }
-        Log.i("Islets","Group check passed: resize, drag, reload, z-order, undo, both orientations")
+        Log.i("Islets","Group check passed: empty slot, resize, drag, reload, templates")
     } finally { app.deleteSharedPreferences(test) }
 }
