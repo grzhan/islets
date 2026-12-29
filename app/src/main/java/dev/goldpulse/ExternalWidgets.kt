@@ -338,11 +338,11 @@ internal fun AndroidPanel(app:IsletsApp,id:Int,s:Source?,m:Modifier,w:Int,h:Int)
     SideEffect { activity?.cardId=id }
     val bg=remember(s,w,h,remote.loaded) {
         Art(w,h).apply {
-            oceanBase()
+            panelSurface()
             val short=s?.name?:"Android 组件"
-            text(if(short.length>13) short.take(12)+"…" else short,23f,41f,19f,ice,630)
+            text(if(short.length>13) short.take(12)+"…" else short,23f,41f,19f,primaryText,630)
             grid(w-34,34)
-            if(s==null)text(if(remote.loaded)"请从组件中心重新添加" else "正在连接组件",w*.5f,h*.56f,18f,dim,500,center)
+            if(s==null)text(if(remote.loaded)"请从组件中心重新添加" else "正在连接组件",w*.5f,h*.56f,18f,secondaryText,500,center)
             frame()
         }
     }

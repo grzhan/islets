@@ -7,10 +7,7 @@ import java.util.Locale
 import kotlin.math.*
 
 private fun c(s:String)=Color.parseColor("#$s")
-private val cream=ice
 private val gold=goldTint
-private val muted=dim
-private val faint=col("98B5CF")
 private val up=rising
 private val down=falling
 private fun money(x:Double) = String.format(Locale.US,"%,.2f",x)
@@ -58,11 +55,11 @@ fun drawPanel(q:Quote?, period:PeriodView, offline:Boolean, now:Long,
     val right=Paint.Align.RIGHT
     val center=Paint.Align.CENTER
     cv.clipPath(Path().apply {addRoundRect(0f,0f,640f,420f,36f,36f,Path.Direction.CW)})
-    ink(Color.WHITE,shader=LinearGradient(0f,0f,180f,420f,marine,deepSea,Shader.TileMode.CLAMP))
+    ink(Color.WHITE,shader=LinearGradient(0f,0f,180f,420f,paper,porcelain,Shader.TileMode.CLAMP))
     cv.drawPaint(p)
     halo(90f,-60f,363f,c("1EE5AB65"))
-    halo(610f,122f,295f,c("20428BDD"))
-    // Gold remains the chart accent. Navigation uses the common sea palette.
+    halo(610f,122f,295f,c("35FFFFFF"))
+    // Gold remains the chart accent. Navigation uses the shared action color.
     val x=53f
     halo(x,41f,42f,c("28F6B325"))
     for (k in 0..1) {
@@ -75,14 +72,14 @@ fun drawPanel(q:Quote?, period:PeriodView, offline:Boolean, now:Long,
             line(x,y+9,x+21,y-2,c("FF352B1D"),2.8f)
         }
     }
-    txt("COMEX 黄金",87f,50f,25f,cream,660)
+    txt("COMEX 黄金",87f,50f,25f,primaryText,660)
     rect(246f,25f,294f,54f,9f,c("24F0BD58"))
     txt("GC",270f,46f,17f,gold,680,center,.04f)
-    rect(309f,21f,390f,59f,14f,glass)
-    txt("组件",340f,46f,17f,sea,640,center)
-    line(363f,45f,374f,34f,sea,2f)
-    line(364f,34f,374f,34f,sea,2f)
-    line(374f,34f,374f,44f,sea,2f)
+    rect(309f,21f,390f,59f,14f,buttonFill)
+    txt("组件",340f,46f,17f,actionInk,640,center)
+    line(363f,45f,374f,34f,actionInk,2f)
+    line(364f,34f,374f,34f,actionInk,2f)
+    line(374f,34f,374f,44f,actionInk,2f)
     val age = if(q!=null) max(0L,now-q.time) else 0L
     val old=age>1200
     val status=when {
@@ -97,23 +94,23 @@ fun drawPanel(q:Quote?, period:PeriodView, offline:Boolean, now:Long,
     ink(tint,1.6f); cv.drawCircle(cx,40f,8.5f,p)
     p.strokeCap=Paint.Cap.ROUND
     line(cx,35f,cx,40f,tint,1.6f); line(cx,40f,cx+3.5f,42f,tint,1.6f)
-    ink(muted,2f); cv.drawArc(587f,31f,605f,49f,-40f,285f,false,p)
-    poly(muted,605f,29f,605f,37f,597f,36f)
+    ink(secondaryText,2f); cv.drawArc(587f,31f,605f,49f,-40f,285f,false,p)
+    poly(secondaryText,605f,29f,605f,37f,597f,36f)
     if(q==null) {
-        txt(if(offline) "暂时无法获取黄金期货报价" else "正在获取 COMEX 行情",320f,210f,27f,cream,600,center)
-        txt(if(offline) "轻点重试 · 也会自动重新连接" else "GC   /   美元每金衡盎司",320f,252f,18f,muted,440,center)
-        rect(1f,1f,639f,419f,36f,edgeBlue,1.5f)
+        txt(if(offline) "暂时无法获取黄金期货报价" else "正在获取 COMEX 行情",320f,210f,27f,primaryText,600,center)
+        txt(if(offline) "轻点重试 · 也会自动重新连接" else "GC   /   美元每金衡盎司",320f,252f,18f,secondaryText,440,center)
+        rect(1f,1f,639f,419f,36f,rim,1.5f)
         return b
     }
     val diff=q.last-q.previous
-    val accent=if(diff>0) up else if(diff<0) down else muted
+    val accent=if(diff>0) up else if(diff<0) down else secondaryText
     val n=money(q.last)
-    val big=txt(n.substringBefore("."),30f,129f,78f,cream,600,spacing=-.033f)
+    val big=txt(n.substringBefore("."),30f,129f,78f,primaryText,600,spacing=-.033f)
     val sm=txt("."+n.substringAfter("."),31f+big,129f,56f,gold,570,spacing=-.025f)
-    txt("USD/oz",45f+big+sm,127f,20f,muted,490)
+    txt("USD/oz",45f+big+sm,127f,20f,secondaryText,490)
     val pct=signed(diff*100/q.previous)+"%"
     val pctW=if(pct.length>6) 158f else 142f
-    rect(608f-pctW,76f,608f,121f,14f, (accent and 0xffffff) or 0x21000000)
+    rect(608f-pctW,76f,608f,121f,14f, (accent and 0xffffff) or 0x12000000)
     txt(pct,608f-pctW/2,108f,28f,accent,650,center)
     val reference = if(q.source == "Yahoo Finance") "昨收" else "昨结"
     txt(signed(diff)+"  较"+reference,606f,151f,18f,accent,550,right)
@@ -124,10 +121,10 @@ fun drawPanel(q:Quote?, period:PeriodView, offline:Boolean, now:Long,
         history?.hourlyFor(q,period)==true -> "  ·  小时线"
         else -> "  ·  日线"
     }
-    txt(q.source+"  ·  北京时间 "+time(q.time,stamp)+sampling,34f,160f,16.5f,muted,450)
+    txt(q.source+"  ·  北京时间 "+time(q.time,stamp)+sampling,34f,160f,16.5f,secondaryText,450)
     if(points.isEmpty()) {
         txt(if(historyError) "历史行情暂不可用" else "正在加载${period.label}走势…",
-            320f,237f,22f,cream,530,center)
+            320f,237f,22f,primaryText,530,center)
         if(historyError) txt("轻点图表重试",320f,274f,17f,gold,480,center)
     } else {
         val first=points.first().time
@@ -140,7 +137,7 @@ fun drawPanel(q:Quote?, period:PeriodView, offline:Boolean, now:Long,
         val lastY=yAt(q.last)
         for(j in 0..3) {
             val y=top+(bottom-top)*j/3
-            ink(c("2C9ACAE8"),.8f)
+            ink(divider,.8f)
             p.pathEffect=DashPathEffect(floatArrayOf(3f,6f),0f)
             cv.drawLine(left,y,end,y,p)
         }
@@ -149,7 +146,7 @@ fun drawPanel(q:Quote?, period:PeriodView, offline:Boolean, now:Long,
             val tx=left+(end-left)*j/3
             val tm=if(period.historical) points[(points.lastIndex*j/3f).roundToInt()].time else first+span*j/3
             val labelAlign=when(j){0->Paint.Align.LEFT;3->right;else->center}
-            txt(time(tm,if(period.historical) "MM/dd" else "HH:mm"),tx,310f,16f,if(j==3)gold else faint,500,labelAlign)
+            txt(time(tm,if(period.historical) "MM/dd" else "HH:mm"),tx,310f,16f,if(j==3)gold else secondaryText,500,labelAlign)
         }
         if(points.size>1) {
             val path=Path()
@@ -172,30 +169,30 @@ fun drawPanel(q:Quote?, period:PeriodView, offline:Boolean, now:Long,
             ink(c("12FFAC2A"),10f); cv.drawPath(path,p)
             ink(c("21FFBC33"),5.6f); cv.drawPath(path,p)
             ink(Color.WHITE,if(points.size<150)2.8f else 2.1f,LinearGradient(left,0f,end,0f,
-                intArrayOf(c("EF9D4F"),c("FBC274"),c("FFD898")),null,Shader.TileMode.CLAMP))
+                intArrayOf(c("9A5300"),c("BB6506"),c("985007")),null,Shader.TileMode.CLAMP))
             cv.drawPath(path,p)
         }
         halo(end,lastY,24f,c("5AF9B551"))
         ink(c("47FFCB65")); cv.drawCircle(end,lastY,10f,p)
         ink(c("FFCC56")); cv.drawCircle(end,lastY,5.5f,p)
-        ink(cream); cv.drawCircle(end,lastY,3.2f,p)
+        ink(primaryText); cv.drawCircle(end,lastY,3.2f,p)
     }
-    line(33f,328f,607f,328f,c("26FFFFFF"))
+    line(33f,328f,607f,328f,divider)
     listOf("日高" to q.high,"日低" to q.low,reference to q.previous).forEachIndexed { i,(title,price) ->
         val xpos=31f+i*98f
-        txt(title,xpos,359f,16f,muted,460)
-        txt(money(price),xpos,389f,20f,cream,570)
+        txt(title,xpos,359f,16f,secondaryText,460)
+        txt(money(price),xpos,389f,20f,primaryText,570)
     }
     val tabs = PeriodView.entries
-    rect(TAB_X.toFloat(),343f,(TAB_X+tabs.size*TAB_W).toFloat(),397f,18f,glass)
+    rect(TAB_X.toFloat(),343f,(TAB_X+tabs.size*TAB_W).toFloat(),397f,18f,buttonFill)
     tabs.forEachIndexed { index, view ->
         val x0 = (TAB_X+index*TAB_W).toFloat()
         val selected = view == period
-        if(selected) rect(x0+2.5f,346.5f,x0+TAB_W-2.5f,393.5f,14.5f,selectedBlue)
-        txt(view.label,x0+TAB_W/2,376.5f,17f,if(selected)ice else muted,600,center)
+        if(selected) rect(x0+2.5f,346.5f,x0+TAB_W-2.5f,393.5f,14.5f,selectedFill)
+        txt(view.label,x0+TAB_W/2,376.5f,17f,if(selected)onAccent else secondaryText,600,center)
     }
     ink(Color.WHITE,1.6f,LinearGradient(10f,0f,500f,420f,
-        intArrayOf(c("70A6D2F3"),c("299FC4EB"),edgeBlue),null,Shader.TileMode.CLAMP))
+        intArrayOf(c("C4FFFFFF"),c("50FFFFFF"),rim),null,Shader.TileMode.CLAMP))
     cv.drawRoundRect(1f,1f,639f,419f,36f,36f,p)
     return b
 }

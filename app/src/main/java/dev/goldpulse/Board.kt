@@ -117,9 +117,9 @@ internal fun Board(app:IsletsApp,r:Rail,m:Modifier) {
         }
         Box(Modifier.offset(y=BAR.dp).size(dim.w.dp,dim.h.dp)) {
             if(editing) Canvas(Modifier.fillMaxSize()) {
-                drawRoundRect(Color(0xD00B1D35),cornerRadius=CornerRadius(27.dp.toPx()))
+                drawRoundRect(Color(0xDDD9DADD),cornerRadius=CornerRadius(27.dp.toPx()))
                 for(y in 20 until dim.h step 32) for(x in 20 until dim.w step 32)
-                    drawCircle(Color(0x557BBFED),1.6.dp.toPx(),Offset(x.dp.toPx(),y.dp.toPx()))
+                    drawCircle(Color(0x48383D43),1.6.dp.toPx(),Offset(x.dp.toPx(),y.dp.toPx()))
             }
             list.forEach { raw->
                 val c=all[raw.key]?:return@forEach
@@ -131,7 +131,7 @@ internal fun Board(app:IsletsApp,r:Rail,m:Modifier) {
             if(editing) Handles(dim,editor,all)
         }
         picker?.let { p->
-            Box(Modifier.fillMaxSize().background(Color(0xB4081122)).clickable { picker=null },
+            Box(Modifier.fillMaxSize().background(Color(0x99313539)).clickable { picker=null },
                 contentAlignment=Alignment.Center) {
                 val art=remember(p,selected,all,failed) { layoutPicker(r,p,selected,all,failed) }
                 CanvasPanel(art,Modifier.clickable { },"选择布局") { action->
@@ -203,16 +203,16 @@ private fun Handles(r:BoardSize,e:Editor,all:Map<String,Card>) {
             val c=all[raw.key]?:continue
             val t=raw.fit(r,c)
             val selected=raw.key==e.selected
-            val color=if(selected)Color(sea) else Color(0xBBD9E9F9)
+            val color=if(selected)Color(actionInk) else Color(0x995A5E64)
             val x=t.x.dp.toPx()
             val y=t.y.dp.toPx()
             val w=t.width.dp.toPx()
             val h=t.height(c).dp.toPx()
             val corner=CornerRadius(20.dp.toPx())
-            drawRoundRect(Color(if(selected)0x284EB6EE else 0x44101B32),Offset(x,y),Size(w,h),corner)
+            drawRoundRect(Color(if(selected)0x123C98FF else 0x17252B32),Offset(x,y),Size(w,h),corner)
             drawRoundRect(color,Offset(x,y),Size(w,h),corner,Stroke(if(selected)3.5.dp.toPx() else 2.dp.toPx()))
             val handle=Offset(x+w-32.dp.toPx(),y+h-32.dp.toPx())
-            drawCircle(Color(0xFF102A41),28.dp.toPx(),handle)
+            drawCircle(Color(paper),28.dp.toPx(),handle)
             drawCircle(color,27.dp.toPx(),handle,style=Stroke(2.dp.toPx()))
             fun lineAt(a:Int,b:Int,xx:Int,yy:Int) {
                 drawLine(color,handle+Offset(a.dp.toPx(),b.dp.toPx()),handle+Offset(xx.dp.toPx(),yy.dp.toPx()),3.dp.toPx())
@@ -223,9 +223,9 @@ private fun Handles(r:BoardSize,e:Editor,all:Map<String,Card>) {
             if(selected) {
                 val centerX=x+w/2
                 val mid=y+h/2
-                drawCircle(Color(0xD9102A41),25.dp.toPx(),Offset(centerX,mid))
+                drawCircle(Color(0xEC323338),25.dp.toPx(),Offset(centerX,mid))
                 for(i in -1..1)for(j in 0..1)
-                    drawCircle(color,2.7.dp.toPx(),Offset(centerX+(j*10-5).dp.toPx(),mid+(i*9).dp.toPx()))
+                    drawCircle(Color(onAccent),2.7.dp.toPx(),Offset(centerX+(j*10-5).dp.toPx(),mid+(i*9).dp.toPx()))
             }
         }
     }
