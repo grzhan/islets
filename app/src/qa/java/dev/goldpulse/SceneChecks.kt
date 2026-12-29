@@ -237,7 +237,21 @@ internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Pale
                     109->{check(pad.d.n("growth")==1);delay(470);snap("watering")}
                     75->check(pad.d.n("heat")==2)
                     37->{tap(id,"俯视");delay(390);check(content.pages().isEmpty());continue}
-                    36->{tap(id,"后一天");delay(360)}
+                    36->{
+                        val checkZoom=page.inspect("JSON.stringify({zoom:window.currentScene.view.zoom,terrain:window.currentScene.sphere.geometry.attributes.position.count})")
+                        check(checkZoom.getDouble("zoom")>1.9 && checkZoom.getInt("terrain")>51000)
+                        tap(id,"后一天");delay(360)
+                        val labels=mutableListOf<String>()
+                        val day0=java.time.LocalDate.of(2026,12,1)
+                        for(j in 0..30){
+                            val ms=day0.plusDays(j.toLong()).atTime(12,0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+                            val moment=io.github.cosinekitty.astronomy.Time.fromMillisecondsSince1970(ms)
+                            labels+=moonLabel(ms,io.github.cosinekitty.astronomy.moonPhase(moment))
+                        }
+                        check(labels.toSet().size==8){"Lunar labels $labels"}
+                        check(labels.count{it=="满月"}==1)
+                        check(labels.windowed(2).none{it[0]==it[1] && it[0] in setOf("满月","新月","上弦月","下弦月")})
+                    }
                     82->{
                         check(pad.v.l("happy")>0)
                         tap(id,"喂食");check(pad.d.n("food")==99)

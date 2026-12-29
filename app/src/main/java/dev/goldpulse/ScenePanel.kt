@@ -108,7 +108,12 @@ private object SceneFiles {
     }
     private fun data(context:Context,name:String):String {
         return source.get(name)?:context.assets.open("scenes/$name").use {
-            "data:image/jpeg;base64,"+Base64.encodeToString(it.readBytes(),Base64.NO_WRAP)
+            val mime=when(name.substringAfterLast('.')){
+                "png"->"data:image/png;base64,"
+                "bin"->""
+                else->"data:image/jpeg;base64,"
+            }
+            mime+Base64.encodeToString(it.readBytes(),Base64.NO_WRAP)
         }.also {source.put(name,it)}
     }
 
@@ -124,7 +129,10 @@ private object SceneFiles {
         // Only numeric/boolean state is used in the page. The fixed placeholder
         // origin provides a secure context without WebView file or network access.
         val config=obj("id" to card.id,"initial" to card.props,"gpu" to !glOnly)
-        if(card.id==36)config.put("map",org.json.JSONArray(listOf(data(context,"lroc_color_2k.jpg"),data(context,"ldem_3_8bit.jpg"))))
+        if(card.id==36){
+            config.put("map",org.json.JSONArray(listOf(data(context,"lroc.jpg"),data(context,"lola.png"))))
+            config.put("terrain",data(context,"luna.bin"))
+        }
         val raw=buildString {
             append("window.CONFIG=");append(config);append(";\n")
             if(card.id==37)append("window.CONFIG.stars="+text(context,"stars.json")+";\n")

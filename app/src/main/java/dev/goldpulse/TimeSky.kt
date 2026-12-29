@@ -254,12 +254,36 @@ private fun Face.sun() {
     middle(if(am=="—" && pm=="—")"当天没有完整的黄金时段" else "黄金时段    $am    $pm",268,18,accent)
     buttons(city.name to {pad.pickCity()},"今天" to {v.set("days" to 0)},"${date.monthValue}/${date.dayOfMonth}  ＋1 日" to {v.cycle("days",366)})
 }
+// Mark each quarter on its local calendar day. Rounding the phase angle
+// to the nearest eighth used to call several successive dates a full moon.
+internal fun moonLabel(ms:Long,phase:Double):String {
+    val at=local(ms)
+    val day=at.toLocalDate()
+    val start=day.atStartOfDay(at.zone).toInstant().toEpochMilli()
+    val end=day.plusDays(1).atStartOfDay(at.zone).toInstant().toEpochMilli()
+    val event=(phase/90.0).roundToInt()
+    if(abs(phase-event*90.0)<18.0){
+        val quarter=event%4
+        val crossing=searchMoonPhase(quarter*90.0,Time.fromMillisecondsSince1970(start),
+            (end-start).toDouble()/DAY_MS)?.toMillisecondsSince1970()
+        if(crossing!=null && crossing in start until end){
+            return when(quarter){0->"新月";1->"上弦月";2->"满月";else->"下弦月"}
+        }
+    }
+    return when {
+        phase<90 -> "娥眉月"
+        phase<180 -> "盈凸月"
+        phase<270 -> "亏凸月"
+        else -> "残月"
+    }
+}
+
 private fun Face.moon() {
     val ms=now+v.n("delta")*DAY_MS
     val t=Time.fromMillisecondsSince1970(ms)
     val f=illumination(Body.Moon,t).phaseFraction.coerceIn(0.0,1.0)
     val phase=moonPhase(t)
-    val name="新月 娥眉月 上弦月 盈凸月 满月 亏凸月 下弦月 残月".split(" ")[(phase/45).roundToInt()%8]
+    val name=moonLabel(ms,phase)
     val age=(ms-(searchMoonPhase(0.0,t,-31.0)?:t).toMillisecondsSince1970())/DAY_MS.toDouble()
     val full=((searchMoonPhase(180.0,t,31.0)?:t).toMillisecondsSince1970()-ms)/DAY_MS.toDouble()
     clip(20f,63f,218f,216f,26f)

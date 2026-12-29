@@ -105,6 +105,8 @@
    const now=++epoch;
    studioNow=studio(THREE,conf.id,!!conf.volume,queued);
    window.currentScene=studioNow;
+   if(studioNow.ready)await studioNow.ready;
+   if(retired || epoch!==now)return;
    if(gpu&&navigator.gpu&&typeof gpuPipelines!=='undefined'&&gpuPipelines[conf.id]){
      const timer=setTimeout(()=>fallback(Error('GPU initialization timeout'),now),4500);
      try{

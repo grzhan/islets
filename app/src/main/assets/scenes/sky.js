@@ -1,74 +1,152 @@
 
-// North-up map. Keep the illumination in the observer's frame: dragging
-// examines another longitude without changing the requested illuminated area.
+// The relief grid and both texture layers use the same 0-degree meridian.
+// Keep illumination in the observer's frame while inspecting the globe.
 scenes[36]=function(k) {
  const {T,camera,state:s,view,root,PI,tau,sin,cos,abs,sqrt,min,max,clamp,vec,shader,backdrop}=k;
  const conf=window.CONFIG;
- const sun=vec();
+ const sun=vec(),north=vec(),pan=new T.Vector2();
  const maps=conf.map.map(src=>{
-   const m=new T.TextureLoader().load(src,()=>window.redrawScene?.(),undefined,()=>{window.renderState.errors.push('Moon texture')});
-   m.wrapS=T.RepeatWrapping;m.colorSpace=T.NoColorSpace;
-   return m
+   const data=new Image(),texture=new T.Texture(data);
+   data.src=src;
+   texture.wrapS=T.RepeatWrapping;texture.colorSpace=T.NoColorSpace;
+   texture.minFilter=T.LinearFilter;texture.generateMipmaps=false;
+   return texture
  });
- const phase={sun:{value:sun},surface:{value:maps[0]},relief:{value:maps[1]}};
- const sphere=shader(root,new T.SphereGeometry(1,112,76),`
-   varying vec3 n;varying vec2 st;
+ const ready=Promise.all(maps.map(async m=>{
+   await m.image.decode();
+   m.needsUpdate=true
+ }));
+ const cols=320,rows=160;
+ const geo=new T.SphereGeometry(1,cols,rows);
+ const height=atob(conf.terrain);
+ if(height.length!==cols*(rows+1))throw Error('Incomplete LOLA grid');
+ const pos=geo.attributes.position;
+ for(let y=0;y<=rows;y++)for(let x=0;x<=cols;x++){
+   const i=y*(cols+1)+x;
+   const km=22.4*(height.charCodeAt(y*cols+x%cols)/255-.5);
+   const r=1+km/1737.4;
+   pos.setXYZ(i,pos.getX(i)*r,pos.getY(i)*r,pos.getZ(i)*r)
+ }
+ const phase={sun:{value:sun},north:{value:north},surface:{value:maps[0]},relief:{value:maps[1]}};
+ const sphere=shader(root,geo,`
+   varying vec3 n;
+   varying vec2 st;
    void main(){
      st=uv;n=normalize(mat3(modelMatrix)*normal);
      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
    }
  `,`
-   uniform vec3 sun;uniform sampler2D surface,relief;
+   uniform vec3 sun,north;
+   uniform sampler2D surface,relief;
    varying vec3 n;varying vec2 st;
+   float elevation(vec2 p){return texture2D(relief,p).r;}
+   vec3 colorAt(vec2 p){return texture2D(surface,p).rgb;}
    void main(){
      vec3 N=normalize(n);
-     vec3 tangent=normalize(cross(vec3(0.,1.,0.),N));
-     vec3 slope=normalize(cross(N,tangent));
-     vec2 delta=vec2(.000975,.001899);
-     vec2 grad=vec2(
-       texture2D(relief,st+vec2(delta.x,0.)).r-texture2D(relief,st-vec2(delta.x,0.)).r,
-       texture2D(relief,st+vec2(0.,delta.y)).r-texture2D(relief,st-vec2(0.,delta.y)).r);
-     vec3 bump=normalize(N-(tangent*grad.x+slope*grad.y)*.78);
-     float d=dot(N,sun),r=dot(bump,sun);
-     float light=smoothstep(-.018,.083,d*.52+r*.48)*(.192+.78*pow(max(0.,.64*d+.36*r),.345));
-     vec3 rock=texture2D(surface,st).rgb;
-     vec3 albedo=clamp((rock-.56)*1.16+.603,.04,.944);
-     vec3 dark=vec3(.057,.073,.11)+albedo*vec3(.059,.072,.097);
-     vec3 c=mix(dark,albedo*vec3(1.03,1.019,1.),light);
-     gl_FragColor=vec4(c,1.);
+     // One meridian texel is 3.55 km, or .15864 units of the 22.4 km
+     // height range. Sample in equal surface distances towards each pole.
+     vec3 east=cross(north,N);
+     vec3 T=east/max(length(east),.000001);
+     vec3 B=cross(N,T);
+     vec2 px=vec2(.00032552083/max(.137,length(east)),.00065104167);
+     vec2 du=vec2(px.x,0.);
+     vec2 dv=vec2(0.,px.y);
+     float center=elevation(st);
+     float gx=elevation(st+du)-elevation(st-du);
+     float gy=elevation(st+dv)-elevation(st-dv);
+     vec3 rockN=normalize(N-3.151*(T*gx+B*gy));
+     float d=dot(N,sun);
+     float r=dot(rockN,sun);
+     vec2 projected=vec2(dot(T,sun),dot(B,sun));
+     float speed=max(length(projected),.002);
+     vec2 stepUV=px*projected/speed;
+     float slope=.15864*d/speed;
+     float shadow=0.;
+     // Horizon test along the local solar azimuth. Include curvature over
+     // longer rays. Avoid projecting relief onto the far side of the Moon.
+     if(d<.658&&d>-.069){
+       for(int i=0;i<11;i++){
+         float j=float(i);
+         float dist=1.+.77*j+.042*j*j*j;
+         float obstruction=elevation(st+stepUV*dist)-center-dist*(slope+.000162*dist);
+         shadow=max(shadow,smoothstep(.002,.019+dist*.0015,obstruction));
+       }
+     }
+     float viewCos=max(.003,rockN.z);
+     float incident=max(0.,r);
+     float ls=2.*incident/(incident+viewCos);
+     float sunny=smoothstep(-.041,.02,d)*smoothstep(-.022,.031,r)*(1.-shadow*.983);
+     float scatter=.777*ls+.223*incident;
+     float grazing=pow(clamp(scatter,.0,1.42),.397);
+     // A compact, rotated four-tap footprint avoids sparkling when a full
+     // 4096-pixel map is projected on a small widget without mip levels.
+     vec2 ax=vec2(.000198,.000169);
+     vec2 ay=vec2(-.000085,.000396);
+     vec3 source=.25*(colorAt(st+ax)+colorAt(st-ax)+colorAt(st+ay)+colorAt(st-ay));
+     vec3 regolith=clamp((source-.679)*1.32+.668,vec3(.084),vec3(.998));
+     float earth=.108+.071*(1.-sun.z);
+     vec3 pale=vec3(.557,.726,.985)*earth*regolith*(.514+.486*max(.0,rockN.z));
+     vec3 dark=vec3(.022,.033,.064)+pale;
+     vec3 bright=regolith*vec3(1.045,1.016,.989)*(.028+.999*grazing);
+     // Retain a small amount of diffuse fill on shadowed slopes on
+     // the sun-facing hemisphere. Roll off bright ejecta before clipping.
+     vec3 indirect=regolith*smoothstep(-.002,.087,d)*(.142+.132*max(d,0.));
+     vec3 exposed=mix(dark+indirect,max(bright,dark),sunny);
+     vec3 excess=max(exposed-.854,vec3(0.));
+     vec3 result=exposed-excess+excess/(1.+excess*5.937);
+     gl_FragColor=vec4(result,1.);
    }
  `,phase);
  sphere.userData.gpuDraw=true;
- const u={aspect:{value:1},uT:{value:0},zoom:{value:1}};
+ const u={pan:{value:pan},aspect:{value:1},uT:{value:0},zoom:{value:1},sun:{value:sun}};
  backdrop(`
-   uniform float zoom;
+   uniform float zoom;uniform vec3 sun;uniform vec2 pan;
    void main(){
-     vec2 p=(vUv-.5)*vec2(aspect,1.);
+     vec2 uv=vUv;
+     vec2 p=(uv-.5)*vec2(aspect,1.)+pan*(.40453*zoom);
      float d=length(p);
-     float r=.404*zoom;
-     vec3 c=mix(vec3(.017,.029,.071),vec3(.058,.113,.19),1.-vUv.y);
-     c+=vec3(.099,.144,.206)*exp(-11.*abs(d-r));
-     vec2 q=p*16.;
-     vec2 n=fract(sin(vec2(dot(floor(q),vec2(25.81,34.14)),dot(floor(q),vec2(78.52,6.17))))*5648.223);
-     c+=.69*(1.-smoothstep(.011,.028,length(fract(q)-(.2+.6*n))))*pow(n.x,3.);
+     float r=.40453*zoom;
+     vec2 ray=normalize(p+vec2(.00001));
+     float brightLimb=max(0.,dot(ray,sun.xy)+.33*sun.z);
+     float aura=.306+.23*sun.z+.736*brightLimb;
+     vec3 c=mix(vec3(.018,.025,.069),vec3(.063,.079,.166),1.-uv.y);
+     c+=vec3(.079,.127,.184)*exp(-5.24*abs(d-r))*aura;
+     c+=vec3(.147,.173,.201)*exp(-52.*abs(d-r))*aura;
+     for(int i=0;i<2;i++){
+       vec2 q=p*(15.6+14.833*float(i));
+       vec2 id=floor(q);
+       vec2 random=fract(sin(vec2(dot(id,vec2(515.13,97.53)),dot(id,vec2(321.17,59.27))))*4356.673);
+       float dist=length(fract(q)-(.13+.74*random));
+       float power=pow(max(.0001,random.x),4.);
+       c+=mix(vec3(.57,.713,1.),vec3(1.,.93,.781),random.y)*power*
+         (.185*exp(-36.*dist)+.743*exp(-1972.*dist*dist))/(1.+.67*float(i));
+     }
      gl_FragColor=vec4(c,1.);
    }
  `,u);
- const reset=()=>{view.yaw=0;view.pitch=0;view.zoom=1};
+ const reset=()=>{view.yaw=0;view.pitch=0;view.zoom=1;pan.set(0,0)};
  return {
-   still:true,sun,reset,maps,sphere,
+   still:true,sun,north,pan,reset,maps,sphere,ready,
    release(){maps.forEach(m=>m.dispose())},
-   drag(dx,dy){view.yaw+=dx*tau*.73;view.pitch=clamp(view.pitch+dy*2.5,-1.5,1.5)},
-   tap(){if(view.zoom>1.1)reset();else view.zoom=1.76},
+   drag(dx,dy){view.yaw+=dx*tau*.693/view.zoom;view.pitch=clamp(view.pitch+dy*2.687/view.zoom,-1.569,1.569)},
+   tap(x=.5,y=.5){
+     if(view.zoom>1.1){view.zoom=1;pan.set(0,0);return}
+     // Pan the projection, so a tapped crater keeps the exact lighting
+     // and apparent orientation it had in the full view.
+     pan.set((x-.5)*view.aspect*2.472,(.5-y)*2.472);
+     if(pan.lengthSq()>1.)pan.set(0,0);
+     view.zoom=2.17
+   },
    sync(st,prev){if(st.reset!==prev.reset)reset()},
    draw(){
      const fraction=clamp(s.fraction??.637);
      sun.set((s.waxing===false?-1:1)*2*sqrt(fraction*(1-fraction)),0,2*fraction-1);
      sphere.rotation.set(view.pitch,view.yaw-PI*.5,0,'XYZ');
+     north.set(0,1,0).applyQuaternion(sphere.quaternion);
      camera.position.set(0,0,4);camera.lookAt(0,0,0);
      const w=1.236/view.zoom;
      u.aspect.value=view.aspect;u.zoom.value=view.zoom;
-     camera.projectionMatrix.makeOrthographic(-w*view.aspect,w*view.aspect,w,-w,.01,10);
+     camera.projectionMatrix.makeOrthographic(pan.x-w*view.aspect,pan.x+w*view.aspect,pan.y+w,pan.y-w,.01,10);
      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
    }
  }

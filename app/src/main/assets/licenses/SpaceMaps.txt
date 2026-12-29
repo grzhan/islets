@@ -6,7 +6,12 @@ LRO WAC imagery from NASA/GSFC/Arizona State University
 LOLA terrain data from NASA/GSFC/MIT
 https://svs.gsfc.nasa.gov/4720/
 
-Source maps lroc_color_2k.jpg and ldem_3_8bit.jpg.
+The 3D globes use lroc_color_2k.jpg. The interactive lunar phase display
+uses derivatives of lroc_color_16bit_srgb_4k.tif and ldem_16_uint.tif.
+Both are re-encoded for offline use. The LOLA heights drive a displacement
+mesh, a separate per-pixel slope field and a horizon shadow approximation.
+https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004700/a004720/lroc_color_16bit_srgb_4k.tif
+https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004700/a004720/ldem_16_uint.tif
 Islets shades this idealized north-up globe using the computed illuminated fraction.
 The surface view is illustrative and does not model libration or a local horizon angle.
 
