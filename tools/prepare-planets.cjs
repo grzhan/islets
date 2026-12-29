@@ -5,7 +5,7 @@
 // See assets/licenses/SpaceMaps.txt. Only the projected maps ship.
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),sharp=require('sharp');
-const inDir=path.resolve(process.argv[2]),outDir=path.resolve(__dirname,'../app/src/main/assets/scenes/orbit');
+const inDir=path.resolve(process.argv[2]),outDir=path.resolve(__dirname,'planet-maps/orbit');
 fs.mkdirSync(outDir,{recursive:true});
 const {max,min,abs,PI,pow,sin,cos,sqrt,exp,floor}=Math;
 const input=f=>path.join(inDir,f),dest=f=>path.join(outDir,f);

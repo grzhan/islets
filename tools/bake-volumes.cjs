@@ -123,7 +123,7 @@ function bake(id,variant){
    const {p,n,uv,idx,tag}=rawMeshes.get(m);
    let tex=0;
    if(tag){
-     if(!textures.has(tag))textures.set(tag,image(fs.readFileSync(path.join(assets,'scenes',tag)),tag.endsWith('.png')?'image/png':'image/jpeg'));
+     if(!textures.has(tag))textures.set(tag,image(fs.readFileSync(path.join(__dirname,'planet-maps',tag)),tag.endsWith('.png')?'image/png':'image/jpeg'));
      tex=textures.get(tag)
    }else atlas.resolve(uv);
    const k=m.material.userData.finish||0,a=m.material.opacity,transparent=a<1;

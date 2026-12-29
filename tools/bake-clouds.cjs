@@ -46,6 +46,6 @@ function chunk(code,data){
   for(let i of d){crc^=i;for(let n=0;n<8;n++)crc=(crc>>>1)^((crc&1)?0xedb88320:0)}
   return Buffer.concat([int(data.length),d,int(~crc)])
 }
-fs.writeFileSync(path.resolve(__dirname,'../app/src/main/assets/scenes/clouds.png'),
+fs.writeFileSync(path.resolve(__dirname,'planet-maps/clouds.png'),
   Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',Buffer.concat([int(W),int(H),Buffer.from([8,6,0,0,0])])),
     chunk('IDAT',zlib.deflateSync(raw,{level:9})),chunk('IEND',Buffer.alloc(0))]))
