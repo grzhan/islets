@@ -36,6 +36,11 @@ func TestPairAndDrop(t *testing.T) {
 	call(false, key, "state", "", nil, 401)
 	call(false, key, "pair", "", nil, 200)
 	call(false, key, "state", "", nil, 401)
+	call(false, key, "disconnect", "", nil, 200)
+	if b.pending != "" || b.code != "" {
+		t.Fatal("pending pair was not cancelled")
+	}
+	call(false, key, "pair", "", nil, 200)
 	call(true, b.admin, "approve", "", map[string]string{"X-Code": "bad"}, 409)
 	call(true, b.admin, "approve", "", map[string]string{"X-Code": b.code}, 200)
 	call(false, key, "state", "", nil, 200)

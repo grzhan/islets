@@ -175,6 +175,10 @@ func (b *bridge) handler(admin bool) http.HandlerFunc {
 				reject(w, 401)
 				return
 			}
+		} else if r.URL.Path == "/disconnect" && b.token == "" && host == b.candidate && hmac.Equal([]byte(key), []byte(b.pending)) {
+			b.reset()
+			writeJSON(w, map[string]bool{"ok": true})
+			return
 		} else if r.URL.Path == "/pair" && b.token == "" {
 			if b.pending != "" && (b.pending != key || b.candidate != host) {
 				reject(w, 409)

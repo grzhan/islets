@@ -19,13 +19,14 @@ header,aside{display:flex;justify-content:space-between;align-items:center;gap:1
 <section id="pair">
 <h2>连接 PICO 头显</h2>
 <p>在浮岛打开电脑互联组件，点配对，输入以下局域网地址和校验码。两端出现相同的六位数后，在这里允许连接。</p>
-<div><code id="address"></code></div>
-<p>校验码随客户端启动更新。仅在可信的局域网内使用。</p>
+<aside><code id="address"></code><button id="copy" class="secondary">复制配对信息</button></aside>
+<p>校验码随程序启动更新。仅在可信的局域网内使用，请勿转发。</p>
 <div id="authorize" hidden><b id="peer"></b>　<code id="digits"></code>
 <div><button id="yes">允许此头显</button><button id="no" class="secondary">拒绝</button></div></div>
 </section>
 <section id="session" hidden>
 <aside><h2 id="device"></h2><button id="end" class="secondary">断开连接</button></aside>
+<p id="stats"></p>
 <div><label><input type="checkbox" id="keyboard"> 允许头显使用预设快捷键</label></div>
 <p>只支持音量、媒体、翻页、截图和切换窗口或桌面。快捷键作用于当前电脑，断开后自动关闭授权。</p></section>
 <main hidden id="drop">
@@ -38,6 +39,19 @@ header,aside{display:flex;justify-content:space-between;align-items:center;gap:1
 <p>每次传一个文件，上限 12 MB。待接收内容暂存在内存，退出程序或断开连接会清空。关闭黑色控制台窗口可退出程序。</p>
 <script>
 const el=id=>document.getElementById(id), secret=location.hash.slice(1);
+el('copy').onclick=async()=>{
+  try {
+    await navigator.clipboard.writeText(state.pair)
+    el('copy').textContent='已复制'
+  } catch {
+    const r=document.createRange()
+    r.selectNodeContents(el('address'))
+    getSelection().removeAllRanges()
+    getSelection().addRange(r)
+    el('copy').textContent='按 Ctrl+C 复制'
+  }
+  setTimeout(()=>el('copy').textContent='复制配对信息',2600)
+};
 let state={}, busy=false;
 async function req(path,body=null,headers={},binary=false){
  const r=await fetch('/'+path,{method:'POST',headers:{Authorization:'Bearer '+secret,...headers},body});
@@ -50,7 +64,16 @@ async function refresh(){
  try{
   const s=await req('local');state=s;
   el('status').textContent=s.paired?'已连接':s.pending?'请核对验证码':'等待配对';
-  el('address').textContent=s.pair;el('pair').hidden=!!s.paired;
+  if(el('address').textContent!==s.pair)el('address').textContent=s.pair
+  el('pair').hidden=!!s.paired;
+  const m=s.metrics || {}
+  el('stats').textContent=[
+    Number.isFinite(m.cpu)?'CPU '+Math.round(m.cpu)+'%':'',
+    m.ramTotal?'内存 '+(m.ram/1073741824).toFixed(1)+' / '+(m.ramTotal/1073741824).toFixed(1)+' GB':'',
+    Number.isFinite(m.gpu)?'GPU '+Math.round(m.gpu)+'%':'',
+    Number.isFinite(m.temperature)?'显卡 '+m.temperature+' °C':''
+  ].filter(Boolean).join('　·　')
+
   el('authorize').hidden=!s.pending;el('peer').textContent=s.pending;el('digits').textContent=s.code;
   el('session').hidden=el('drop').hidden=!s.paired;
   el('device').textContent='头显  '+s.paired;el('keyboard').checked=s.keys;
@@ -58,7 +81,7 @@ async function refresh(){
   el('outgoing').textContent=s.out?'等待头显接收  '+name(s.out):'';
   el('cancel').hidden=!s.out;el('incoming').textContent=s.in?name(s.in)+'    '+s.in.size+' B':'暂无内容';
   el('get').hidden=el('dismiss').hidden=!s.in
-  if(!s.paired)el('content').textContent='';
+  if(!s.paired){el('content').textContent='';if(s.pending){el('text').value='';el('file').value=''}}
  }catch{el('status').textContent='本机服务已断开';el('drop').hidden=el('session').hidden=el('pair').hidden=true}
  finally{busy=false}
 }
