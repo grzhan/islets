@@ -79,7 +79,7 @@ fun drawPanel(q:Quote?, period:PeriodView, offline:Boolean, now:Long,
     rect(246f,25f,294f,54f,9f,c("24F0BD58"))
     txt("GC",270f,46f,17f,gold,680,center,.04f)
     rect(309f,21f,390f,59f,14f,c("19FFA347"))
-    txt("BTC",340f,46f,17f,c("FFBF7A"),640,center)
+    txt("组件",340f,46f,17f,c("FFBF7A"),640,center)
     line(363f,45f,374f,34f,c("FFBF7A"),2f)
     line(364f,34f,374f,34f,c("FFBF7A"),2f)
     line(374f,34f,374f,44f,c("FFBF7A"),2f)

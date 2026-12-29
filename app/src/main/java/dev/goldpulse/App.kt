@@ -1,13 +1,16 @@
 package dev.goldpulse
 
+import com.pico.spatial.ui.platform.containers.WindowContainerScope
 import android.app.Application
 import android.content.Intent
+import android.graphics.Bitmap
+import android.util.Log
 import com.pico.spatial.ui.foundation.dsl.*
 import com.pico.spatial.ui.platform.resize.ContainerResizeType
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
+import com.pico.spatial.ui.platform.containers.SpatialNavigator
 import androidx.compose.ui.unit.Dp
-import android.graphics.Bitmap
-import android.util.Log
+import java.lang.ref.WeakReference
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -21,51 +24,170 @@ import com.pico.spatial.ui.design.PicoTheme
 import kotlinx.coroutines.*
 import java.io.File
 
+enum class Island(val title:String,val w:Int,val h:Int,val target:Class<out IslandActivity>) {
+    Weather("天气",500,370,WeatherActivity::class.java),
+    Clock("世界时钟",400,400,ClockActivity::class.java),
+    Calendar("月历",420,406,CalendarActivity::class.java),
+    Timer("专注计时",408,414,TimerActivity::class.java),
+    Gold("COMEX 黄金",640,420,GoldActivity::class.java),
+    Bitcoin("BTC 现货",640,420,SpotActivity::class.java);
+    val tag get()=name.lowercase()
+}
+
+// Empty means the user closed the last component. Only a missing preference uses migration defaults.
+internal fun restoreSelection(saved:Set<String>):Set<Island> =
+    listOf(Island.Gold,Island.Bitcoin,Island.Weather,Island.Clock,Island.Calendar,Island.Timer)
+        .filter { it.name in saved }.toSet()
+
 class LaunchActivity : SpatialLaunchActivity() {
     override fun onStart() {
         super.onStart()
-        (application as IsletsApp).visible = true
+        (application as IsletsApp).hub=this
     }
     override fun onStop() {
-        (application as IsletsApp).visible = false
+        val app=application as IsletsApp
+        if(app.hub===this) app.hub=null
         super.onStop()
     }
 }
-class SpotActivity : SpatialLaunchActivity() {
-    override fun onStart() { super.onStart(); (application as IsletsApp).spotVisible=true }
-    override fun onStop() { (application as IsletsApp).spotVisible=false; super.onStop() }
+
+abstract class IslandActivity(val item:Island) : SpatialLaunchActivity() {
+    private val host get()=application as IsletsApp
+    override fun onStart() {
+        super.onStart()
+        host.started(item,this)
+    }
+    override fun onStop() {
+        host.stopped(item,this,isFinishing)
+        super.onStop()
+    }
+    override fun onDestroy() {
+        host.stopped(item,this,isFinishing)
+        super.onDestroy()
+    }
 }
+class SpotActivity : IslandActivity(Island.Bitcoin)
+class GoldActivity : IslandActivity(Island.Gold)
+class WeatherActivity : IslandActivity(Island.Weather)
+class ClockActivity : IslandActivity(Island.Clock)
+class CalendarActivity : IslandActivity(Island.Calendar)
+class TimerActivity : IslandActivity(Island.Timer)
+
+private fun WindowContainerScope.fixed(w:Int,h:Int)=Modifier.windowConstraints(
+    minWidth=w.dp,minHeight=h.dp,maxWidth=w.dp,maxHeight=h.dp)
 
 class IsletsApp : Application() {
-    var spotVisible by mutableStateOf(false)
-    var openedPair = false
-    fun bringGold() {
+    internal val daily by lazy { Daily(this) }
+    var hub by mutableStateOf<LaunchActivity?>(null)
+    private val prefs by lazy { getSharedPreferences("islands",0) }
+    private val owners=mutableMapOf<Island,WeakReference<IslandActivity>>()
+    private val shown=mutableStateMapOf<Island,Boolean>()
+    val visible get()=active(Island.Gold)
+    val spotVisible get()=active(Island.Bitcoin)
+    fun active(item:Island)=shown[item]==true
+    var selected by mutableStateOf(emptySet<Island>())
+        private set
+    var restored=false
+    var warning by mutableStateOf("")
+    var goldPrice by mutableStateOf<Quote?>(null)
+    var btcPrice by mutableStateOf<Book?>(null)
+    private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+    private val pending=mutableMapOf<Island,Job>()
+
+    private fun choose(i:Island,on:Boolean) {
+        val next=if(on) selected+i else selected-i
+        if(next==selected) return
+        selected=next
+        prefs.edit().putStringSet("open",next.map { it.name }.toSet()).apply()
+        Log.i("Islets","Selected $next")
+    }
+    fun started(i:Island,a:IslandActivity) {
+        pending.remove(i)?.cancel()
+        owners[i]=WeakReference(a)
+        shown[i]=true
+        choose(i,true)
+        Log.i("Islets","Started $i")
+    }
+    fun stopped(i:Island,a:IslandActivity,finished:Boolean) {
+        if(owners[i]?.get()!==a) return
+        shown.remove(i)
+        if(finished) {
+            owners.remove(i)
+            if(!pending.containsKey(i)) choose(i,false)
+        } else if(a.isDestroyed || a.isChangingConfigurations) owners.remove(i)
+        Log.i("Islets","Stopped $i finished=$finished")
+    }
+    fun bringHub() {
         startActivity(Intent(this,LaunchActivity::class.java).addFlags(
             Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP))
     }
-    var visible by mutableStateOf(false)
+    fun toggle(nav:SpatialNavigator,i:Island) {
+        warning=""
+        if(i !in selected) open(nav,i) else {
+            pending.remove(i)?.cancel()
+            runCatching { nav.closeWindowContainer(id=i.name,tag=i.tag) }
+                .onSuccess { choose(i,false) }
+                .onFailure { warning="关闭失败，请重试"; Log.w("Islets",warning,it) }
+        }
+    }
+    fun open(nav:SpatialNavigator,i:Island) {
+        if(active(i) || i in pending) return
+        choose(i,true)
+        pending[i]=scope.launch {
+            delay(8500)
+            pending.remove(i)
+            if(owners[i]?.get()==null) {
+                choose(i,false)
+                warning="${i.title} 未能打开，请重试"
+            }
+        }
+        runCatching { nav.openWindowContainer(id=i.name,tag=i.tag) }.onFailure {
+            pending.remove(i)?.cancel()
+            choose(i,false)
+            warning="${i.title} 未能打开，请重试"
+            Log.w("Islets",warning,it)
+        }
+    }
     override fun onCreate() {
         super.onCreate()
+        val saved=prefs.getStringSet("open",setOf("Gold","Bitcoin")).orEmpty()
+        selected=restoreSelection(saved)
+        Log.i("Islets","Restoring $selected")
         launch {
-            DefaultWindowContainer {
-                PicoTheme {
-                    Watch(this@IsletsApp, Modifier.windowConstraints(
-                        minWidth=640.dp, minHeight=420.dp, maxWidth=640.dp, maxHeight=420.dp))
-                }
-            }
-            WindowContainer(
-                id="Bitcoin", form=Form.Planar, defaultSize=WindowContainerSize(width=640.dp,height=420.dp),
-                resizeType=ContainerResizeType.ContentSize, enableMaterialBackground=false,
-                targetActivity=SpotActivity::class.java,
-                placement={
-                    containers.firstOrNull { it.id=="Default" }?.let {
-                        Placement.placement(it,Placement.Orientation.Right,Dp.Unspecified)
-                    } ?: Placement.none()
-                }
-            ) {
-                PicoTheme {
-                    BitcoinWindow(this@IsletsApp,Modifier.windowConstraints(
-                        minWidth=640.dp,minHeight=420.dp,maxWidth=640.dp,maxHeight=420.dp))
+            DefaultWindowContainer { PicoTheme { Hub(this@IsletsApp,fixed(900,568)) } }
+            for(item in Island.entries) {
+                WindowContainer(
+                    id=item.name, form=Form.Planar,
+                    defaultSize=WindowContainerSize(width=item.w.dp,height=item.h.dp),
+                    resizeType=ContainerResizeType.ContentSize, enableMaterialBackground=false,
+                    targetActivity=item.target,
+                    placement={
+                        val direction=when(item) {
+                            Island.Gold->Placement.Orientation.Left
+                            Island.Bitcoin->Placement.Orientation.Right
+                            Island.Weather->Placement.Orientation.Top
+                            Island.Clock->if(containers.any { it.id=="Bitcoin" }) Placement.Orientation.Top else Placement.Orientation.Right
+                            Island.Timer->if(containers.any { it.id=="Gold" }) Placement.Orientation.Bottom else Placement.Orientation.Left
+                            else->Placement.Orientation.Bottom
+                        }
+                        val preferred=when(item) {
+                            Island.Clock->"Bitcoin"
+                            Island.Timer->"Gold"
+                            else->"Default"
+                        }
+                        val ref=containers.firstOrNull { it.id==preferred }
+                            ?:containers.firstOrNull { it.id=="Default" }
+                        if(ref==null) Placement.none() else Placement.placement(ref,direction,Dp.Unspecified)
+                    }
+                ) {
+                    PicoTheme {
+                        val m=fixed(item.w,item.h)
+                        when(item) {
+                            Island.Gold -> Watch(this@IsletsApp,m)
+                            Island.Bitcoin -> BitcoinWindow(this@IsletsApp,m)
+                            else -> Everyday(this@IsletsApp,item,m)
+                        }
+                    }
                 }
             }
         }
@@ -89,18 +211,7 @@ private fun Watch(app: IsletsApp, modifier: Modifier) {
     var clock by remember { mutableLongStateOf(System.currentTimeMillis()/1000) }
     var busy by remember { mutableStateOf(false) }
     val visible = app.visible
-    val navigator=LocalSpatialNavigator.current
-    fun openBitcoin() {
-        runCatching { navigator.openWindowContainer(id="Bitcoin",tag="spot") }
-            .onFailure { Log.e("Islets","BTC window failed",it) }
-            .onSuccess { app.openedPair=true; Log.i("Islets","Requested Bitcoin window") }
-    }
-    LaunchedEffect(visible) {
-        if (visible && !app.openedPair) {
-            delay(650)
-            if (!app.openedPair) openBitcoin()
-        }
-    }
+    LaunchedEffect(quote) { app.goldPrice=quote }
     LaunchedEffect(request,visible) {
         if (!visible) return@LaunchedEffect
         clock = System.currentTimeMillis()/1000
@@ -190,7 +301,7 @@ private fun Watch(app: IsletsApp, modifier: Modifier) {
                 .clickable(onClickLabel="重试历史行情") { historyRetry++ })
         }
         Box(Modifier.offset(408.dp,6.dp).size(220.dp,66.dp).clickable(enabled=!busy,onClickLabel="刷新行情"){request++; if (failed) historyRetry++})
-        Box(Modifier.offset(302.dp,6.dp).size(97.dp,66.dp).clickable(onClickLabel="打开比特币窗口"){openBitcoin()})
+        Box(Modifier.offset(302.dp,6.dp).size(97.dp,66.dp).clickable(onClickLabel="打开组件中心"){app.bringHub()})
         if (quote == null && offline) Box(Modifier.offset(0.dp,80.dp).size(640.dp,340.dp).clickable(enabled=!busy,onClickLabel="重试"){request++})
     }
 }

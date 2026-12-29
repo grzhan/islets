@@ -159,6 +159,7 @@ fun BitcoinWindow(app:IsletsApp,m:Modifier) {
         }
     }
     val snap=remember(quote,minute) { quote?.let { spot(it,minute) } }
+    LaunchedEffect(quote) { app.btcPrice=quote }
     val day=remember(minute) { rollup(minute,900) }
     fun history(view:Span)=when(view) {
         Span.HOUR->minute
@@ -182,7 +183,7 @@ fun BitcoinWindow(app:IsletsApp,m:Modifier) {
     }
     Box(m.size(640.dp,420.dp)) {
         Image(remember(picture){picture.asImageBitmap()},contentDescription="BTC/USD 现货 ${snap?.last ?: "连接中"}，${span.label}",modifier=Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)
-        Box(Modifier.offset(302.dp,6.dp).size(97.dp,66.dp).clickable(onClickLabel="打开黄金窗口"){app.bringGold()})
+        Box(Modifier.offset(302.dp,6.dp).size(97.dp,66.dp).clickable(onClickLabel="打开组件中心"){app.bringHub()})
         Box(Modifier.offset(405.dp,6.dp).size(212.dp,66.dp).clickable(onClickLabel="重新连接"){retry++})
         Span.entries.forEachIndexed { i,entry ->
             Box(Modifier.offset((TAB_X+i*TAB_W).dp,336.dp).size(TAB_W.dp,68.dp)

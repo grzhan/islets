@@ -53,7 +53,7 @@ fun drawSpot(q:Spot?,history:List<Bar>,span:Span,stale:Boolean):Bitmap {
     text("现货",259.5f,46f,16.5f,color("D3C8FF"),600,mid)
     box(309f,21f,390f,59f,14f,color("21FACC68"))
     val gold=color("FFDD93")
-    text("黄金",340f,46f,17f,gold,600,mid)
+    text("组件",340f,46f,17f,gold,600,mid)
     line(363f,45f,374f,34f,gold,2f);line(364f,34f,374f,34f,gold,2f);line(374f,34f,374f,44f,gold,2f)
     val title=when {q==null -> "连接行情";stale -> "报价已过期";else -> "实时中间价"}
     val tc=if(stale)orange else cyan

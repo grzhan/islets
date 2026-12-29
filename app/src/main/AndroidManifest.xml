@@ -3,12 +3,62 @@
     <application android:name=".IsletsApp" android:label="浮岛" android:icon="@drawable/islets"
         android:allowBackup="false" android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen">
-        <activity android:name=".LaunchActivity" android:exported="true">
+        <activity android:name=".LaunchActivity" android:launchMode="singleTop" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
             <meta-data android:name="pico.spatial.windowcontainer.id" android:value="Default"/>
+            <meta-data android:name="pico.spatial.windowcontainer.style" android:value="1"/>
+            <meta-data android:name="pico.spatial.windowcontainer.defaultsize" android:value="900x568"/>
+            <meta-data android:name="pico.spatial.windowcontainer.resizetype" android:value="2"/>
+            <meta-data android:name="pico.spatial.windowcontainer.worldscaletype" android:value="1"/>
+            <meta-data android:name="pico.spatial.windowcontainer.materialbackground" android:value="0"/>
+        </activity>
+        <activity android:name=".WeatherActivity" android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen"
+            android:configChanges="screenLayout|screenSize|smallestScreenSize|orientation">
+            <meta-data android:name="pico.spatial.windowcontainer.id" android:value="Weather"/>
+            <meta-data android:name="pico.spatial.windowcontainer.style" android:value="1"/>
+            <meta-data android:name="pico.spatial.windowcontainer.defaultsize" android:value="500x370"/>
+            <meta-data android:name="pico.spatial.windowcontainer.resizetype" android:value="2"/>
+            <meta-data android:name="pico.spatial.windowcontainer.worldscaletype" android:value="1"/>
+            <meta-data android:name="pico.spatial.windowcontainer.materialbackground" android:value="0"/>
+        </activity>
+        <activity android:name=".ClockActivity" android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen"
+            android:configChanges="screenLayout|screenSize|smallestScreenSize|orientation">
+            <meta-data android:name="pico.spatial.windowcontainer.id" android:value="Clock"/>
+            <meta-data android:name="pico.spatial.windowcontainer.style" android:value="1"/>
+            <meta-data android:name="pico.spatial.windowcontainer.defaultsize" android:value="400x400"/>
+            <meta-data android:name="pico.spatial.windowcontainer.resizetype" android:value="2"/>
+            <meta-data android:name="pico.spatial.windowcontainer.worldscaletype" android:value="1"/>
+            <meta-data android:name="pico.spatial.windowcontainer.materialbackground" android:value="0"/>
+        </activity>
+        <activity android:name=".CalendarActivity" android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen"
+            android:configChanges="screenLayout|screenSize|smallestScreenSize|orientation">
+            <meta-data android:name="pico.spatial.windowcontainer.id" android:value="Calendar"/>
+            <meta-data android:name="pico.spatial.windowcontainer.style" android:value="1"/>
+            <meta-data android:name="pico.spatial.windowcontainer.defaultsize" android:value="420x406"/>
+            <meta-data android:name="pico.spatial.windowcontainer.resizetype" android:value="2"/>
+            <meta-data android:name="pico.spatial.windowcontainer.worldscaletype" android:value="1"/>
+            <meta-data android:name="pico.spatial.windowcontainer.materialbackground" android:value="0"/>
+        </activity>
+        <activity android:name=".TimerActivity" android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen"
+            android:configChanges="screenLayout|screenSize|smallestScreenSize|orientation">
+            <meta-data android:name="pico.spatial.windowcontainer.id" android:value="Timer"/>
+            <meta-data android:name="pico.spatial.windowcontainer.style" android:value="1"/>
+            <meta-data android:name="pico.spatial.windowcontainer.defaultsize" android:value="408x414"/>
+            <meta-data android:name="pico.spatial.windowcontainer.resizetype" android:value="2"/>
+            <meta-data android:name="pico.spatial.windowcontainer.worldscaletype" android:value="1"/>
+            <meta-data android:name="pico.spatial.windowcontainer.materialbackground" android:value="0"/>
+        </activity>
+        <activity android:name=".GoldActivity" android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen"
+            android:configChanges="screenLayout|screenSize|smallestScreenSize|orientation">
+            <meta-data android:name="pico.spatial.windowcontainer.id" android:value="Gold"/>
             <meta-data android:name="pico.spatial.windowcontainer.style" android:value="1"/>
             <meta-data android:name="pico.spatial.windowcontainer.defaultsize" android:value="640x420"/>
             <meta-data android:name="pico.spatial.windowcontainer.resizetype" android:value="2"/>
