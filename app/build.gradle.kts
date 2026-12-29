@@ -13,8 +13,8 @@ android {
         applicationId = "dev.goldpulse"
         minSdk = 35
         targetSdk = 35
-        versionCode = 7
-        versionName = "3.2.0"
+        versionCode = 8
+        versionName = "3.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
@@ -87,6 +87,7 @@ spotless {
         ktfmt("0.50").kotlinlangStyle()
     }
 }
+
 
 
 

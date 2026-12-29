@@ -208,7 +208,7 @@ class IsletsApp : Application() {
             for(r in Rail.entries) {
                 WindowContainer(
                     id=r.id,form=Form.Planar,
-                    defaultSize=WindowContainerSize(width=r.w.dp,height=(r.h+BAR).dp),
+                    defaultSize=WindowContainerSize(width=r.initial.w.dp,height=(r.initial.h+BAR).dp),
                     resizeType=ContainerResizeType.ContentSize,enableMaterialBackground=false,
                     targetActivity=when(r){
                         Rail.Left->LeftRailActivity::class.java
@@ -225,7 +225,8 @@ class IsletsApp : Application() {
                             },Dp.Unspecified)
                     }
                 ) {
-                    PicoTheme { Board(this@IsletsApp,r,fixed(r.w,r.h+BAR)) }
+                    val dim=this@IsletsApp.groups.size(r)
+                    PicoTheme { Board(this@IsletsApp,r,fixed(dim.w,dim.h+BAR)) }
                 }
             }
             for(item in Island.entries) {

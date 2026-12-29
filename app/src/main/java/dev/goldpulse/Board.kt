@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import kotlin.math.*
@@ -44,6 +45,7 @@ private fun LiveCard(app:IsletsApp,c:Card) {
 }
 
 internal class Editor(val gs:Groups,val r:Rail) {
+    val size=gs.size(r)
     var editing by mutableStateOf(false)
     var draft by mutableStateOf<List<Tile>?>(null)
     val tiles get()=draft?:gs.tiles(r)
@@ -59,8 +61,8 @@ internal class Editor(val gs:Groups,val r:Rail) {
         draft=null
     }
     fun transform(r0:Tile,c:Card,dx:Float,dy:Float,grow:Boolean):Tile =
-        if(grow) r0.resize(r,c,r0.width+(dx+dy*c.ratio)/(1f+c.ratio*c.ratio))
-        else r0.copy(x=r0.x+dx,y=r0.y+dy).fit(r,c)
+        if(grow) r0.resize(size,c,r0.width+(dx+dy*c.ratio)/(1f+c.ratio*c.ratio))
+        else r0.copy(x=r0.x+dx,y=r0.y+dy).fit(size,c)
 
     fun run(k:String,all:Map<String,Card>) {
         val list=tiles
@@ -78,9 +80,9 @@ internal class Editor(val gs:Groups,val r:Rail) {
                 gs.save(r,undo.removeAt(undo.lastIndex))
                 selected=gs.tiles(r).lastOrNull()?.key
             }
-            "arrange"->commit(arrange(r,list.mapNotNull { all[it.key] }))
+            "arrange"->commit(arrange(size,(if(size==BoardSize.Wide)list.sortedBy { it.x } else list.sortedBy { it.y }).mapNotNull { all[it.key] }))
             "less","more"->if(pick!=null && c!=null)
-                commit(list-pick+pick.scaled(r,c,if(k=="less")1/1.1f else 1.1f))
+                commit(list-pick+pick.scaled(size,c,if(k=="less")1/1.1f else 1.1f))
         }
     }
 }
@@ -91,37 +93,41 @@ internal fun Board(app:IsletsApp,r:Rail,m:Modifier) {
     val ext=app.external
     val all=remember(ext.sources,ext.linked) { app.cards().associateBy { it.key } }
     val membership=gs.tiles(r).map { it.key }.toSet()
-    val editor=remember(r,membership) { Editor(gs,r) }
+    val dim=gs.size(r)
+    val editor=remember(r,membership,dim) { Editor(gs,r) }
     val list=editor.tiles
     val count=list.size
     val editing=editor.editing
     val canUndo=editor.undo.isNotEmpty()
-    val bar=remember(editing,count,canUndo) { barArt(r,editing,count,canUndo) }
-    Box(m.size(r.w.dp,(r.h+BAR).dp)) {
+    val bar=remember(editing,count,canUndo,dim) { barArt(r,editing,count,canUndo,dim) }
+    Box(m.size(dim.w.dp,(dim.h+BAR).dp).onSizeChanged {
+        android.util.Log.i("Islets","Board ${r.name} ${dim.name} measured ${it.width}x${it.height}")
+    }) {
         CanvasPanel(bar,Modifier,r.title) { k->
             if(k=="home") { ext.androidPage=false;app.bringHub() }
+            else if(k=="flip")gs.flip(r)
             else editor.run(k,all)
         }
-        Box(Modifier.offset(y=BAR.dp).size(r.w.dp,r.h.dp)) {
+        Box(Modifier.offset(y=BAR.dp).size(dim.w.dp,dim.h.dp)) {
             if(editing) Canvas(Modifier.fillMaxSize()) {
                 drawRoundRect(Color(0xC5102136),cornerRadius=CornerRadius(27.dp.toPx()))
-                for(y in 20 until r.h step 32) for(x in 20 until r.w step 32)
+                for(y in 20 until dim.h step 32) for(x in 20 until dim.w step 32)
                     drawCircle(Color(0x557FCBDA),1.6.dp.toPx(),Offset(x.dp.toPx(),y.dp.toPx()))
             }
             list.forEach { raw->
                 val c=all[raw.key]?:return@forEach
-                val t=raw.fit(r,c)
+                val t=raw.fit(dim,c)
                 key(raw.key) {
                     Box(Modifier.offset(t.x.dp,t.y.dp).inTile(t,c)) { LiveCard(app,c) }
                 }
             }
-            if(editing) Handles(r,editor,all)
+            if(editing) Handles(dim,editor,all)
         }
     }
 }
 
 @Composable
-private fun Handles(r:Rail,e:Editor,all:Map<String,Card>) {
+private fun Handles(r:BoardSize,e:Editor,all:Map<String,Card>) {
     Canvas(Modifier.fillMaxSize().pointerInput(e,all) {
         awaitEachGesture {
             val down=awaitFirstDown(requireUnconsumed=false)

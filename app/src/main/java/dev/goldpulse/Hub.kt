@@ -177,6 +177,14 @@ internal fun Hub(app:IsletsApp,m:Modifier) {
         if(!app.restored) {
             restoring=true
             delay(450)
+            // Optional one-time provisioning on upgrade. Keep the previous layout for the reverse switch.
+            val preset=java.io.File(app.filesDir,"initial-horizontal")
+            if(preset.exists()) {
+                val names=preset.readText().trim().split(",")
+                for(r in Rail.entries) if(r.name in names && groups.size(r)!=BoardSize.Wide)
+                    groups.flip(r)
+                preset.delete()
+            }
             app.restoreWindows(nav)
             ext.requested=null
             app.restored=true

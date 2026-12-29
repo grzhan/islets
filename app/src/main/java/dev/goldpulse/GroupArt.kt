@@ -28,15 +28,15 @@ internal fun groupArt(app:IsletsApp,gs:Groups=app.groups):Art=Art(900,568).apply
         g.save();g.translate(x.toFloat(),91f)
         rect(0f,0f,272f,73f,21f,col("2AAACFFF"))
         rect(1f,1f,270f,71f,21f,if(visible)c else col("35CEDEEE"),1.4f)
-        if(r==Rail.Top){
+        if(gs.size(r)==BoardSize.Wide){
             rect(18f,24f,36f,23f,5f,c,2f)
             line(29f,30f,29f,41f,c,2f);line(36f,30f,36f,41f,c,2f)
         } else {
             rect(22f,18f,26f,37f,6f,c,2f)
             rect(if(r==Rail.Left)26f else 36f,22f,8f,29f,3f,c)
         }
-        text(r.title,67f,44f,20f,ice,660)
-        text("$n",149f,44f,19f,c,700)
+        text(r.title,67f,33f,19f,ice,660)
+        text((if(gs.size(r)==BoardSize.Wide)"横排" else "竖排")+"  ·  $n 个",67f,56f,15f,c,580)
         text(if(n==0)"空组" else if(visible)"收起" else "展开",223f,43f,17f,if(n==0)dim else c,600,center)
         g.restore()
         if(n>0)hit(r.id,r.title,x,91,272,73)
@@ -44,7 +44,7 @@ internal fun groupArt(app:IsletsApp,gs:Groups=app.groups):Art=Art(900,568).apply
     val tip=when {
         gs.switching || !app.restored->"正在恢复窗口…"
         gs.note.isNotEmpty()->gs.note
-        else->"点左、右、上分配组件，再点移出。点组内「编辑」调整布局。"
+        else->"点左、右、顶分配组件，再点移出。每组顶部可切换横排和竖排。"
     }
     text(tip,32f,199f,16f,if(gs.note.isEmpty())dim else col("FFE5AA"),520)
     for((j,c) in list.drop(6*page).take(6).withIndex()) {
@@ -71,9 +71,9 @@ internal fun groupArt(app:IsletsApp,gs:Groups=app.groups):Art=Art(900,568).apply
     frame()
 }
 
-internal fun barArt(r:Rail,editing:Boolean,count:Int,undo:Boolean)=Art(r.w,BAR).apply {
+internal fun barArt(r:Rail,editing:Boolean,count:Int,undo:Boolean,dimens:BoardSize=r.initial)=Art(dimens.w,BAR).apply {
     val c=r.accent
-    val end=r.w
+    val end=dimens.w
     rect(8f,6f,w-16f,68f,32f,col("F01A2A40"))
     rect(9f,7f,w-18f,66f,31f,col("55BFE5FF"),1.3f)
     if(editing) {
@@ -88,6 +88,7 @@ internal fun barArt(r:Rail,editing:Boolean,count:Int,undo:Boolean)=Art(r.w,BAR).
         dot(39f,40f,6f,c)
         text(r.title,59f,47f,21f,ice,660)
         text("$count 个组件",152f,46f,16f,dim,550)
+        pill("flip",if(dimens==BoardSize.Wide)"改为竖排" else "改为横排",end-418,13,123,54,col("244FCAEA"),c)
         pill("home","组件中心",end-285,13,138,54)
         pill("edit","编辑",end-136,13,116,54,c,col("122B3F"),19f,enabled=count>0)
     }

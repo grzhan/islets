@@ -19,7 +19,7 @@ internal suspend fun checkGroupPreview(app:IsletsApp) {
         val main=hubArt(app,System.currentTimeMillis())
         val all=app.cards().associateBy { it.key }
         val c=all.getValue("Clock")
-        val initial=arrange(r,listOf(c,all.getValue("Timer"),all.getValue("Gold")))
+        val initial=arrange(g.size(r),listOf(c,all.getValue("Timer"),all.getValue("Gold")))
         g.save(r,initial)
         val editor=Editor(g,r)
         editor.run("edit",all)
@@ -38,12 +38,27 @@ internal suspend fun checkGroupPreview(app:IsletsApp) {
         check(g.tiles(r)==after)
         editor.run("undo",all)
         check(Groups(app,test).tiles(r)==initial)
+        val other=g.tiles(Rail.Right)
+        g.flip(r)
+        val wide=g.tiles(r)
+        check(g.size(r)==BoardSize.Wide && wide.zipWithNext().all { (a,b)->b.x>a.x+a.width })
+        check(g.tiles(Rail.Right)==other)
+        val changed=wide.toMutableList().also { it[0]=it[0].copy(width=it[0].width-10f) }
+        g.save(r,changed)
+        val restarted=Groups(app,test)
+        check(restarted.size(r)==BoardSize.Wide && restarted.tiles(r)==changed)
+        restarted.flip(r)
+        check(restarted.tiles(r)==initial && restarted.size(r)==BoardSize.Tall)
+        restarted.flip(r)
+        check(restarted.tiles(r)==changed)
+        val horizontal=barArt(r,false,3,false,BoardSize.Wide)
+        val vertical=barArt(r,false,3,false)
         withContext(Dispatchers.IO) {
-            for((name,a) in mapOf("group" to group,"edit" to controls,"home" to main))
+            for((name,a) in mapOf("group" to group,"edit" to controls,"home" to main,"horizontal" to horizontal,"vertical" to vertical))
                 File(app.filesDir,"rail-"+name+".png").outputStream().use {
                     a.bmp.compress(Bitmap.CompressFormat.PNG,100,it)
                 }
         }
-        Log.i("Islets","Group check passed: resize, drag, reload, z-order, undo")
+        Log.i("Islets","Group check passed: resize, drag, reload, z-order, undo, both orientations")
     } finally { app.deleteSharedPreferences(test) }
 }
