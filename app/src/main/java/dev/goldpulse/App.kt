@@ -3,40 +3,34 @@ package dev.goldpulse
 import com.pico.spatial.ui.platform.containers.WindowContainerScope
 import android.app.Application
 import android.content.Intent
-import android.graphics.Bitmap
 import android.util.Log
 import com.pico.spatial.ui.foundation.dsl.*
 import com.pico.spatial.ui.platform.resize.ContainerResizeType
-import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import com.pico.spatial.ui.platform.containers.SpatialNavigator
 import androidx.compose.ui.unit.Dp
 import java.lang.ref.WeakReference
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import com.pico.spatial.ui.platform.stub.SpatialLaunchActivity
 import com.pico.spatial.ui.design.PicoTheme
 import kotlinx.coroutines.*
-import java.io.File
 
 enum class Island(val title:String,val w:Int,val h:Int,val target:Class<out IslandActivity>) {
     Weather("天气",500,370,WeatherActivity::class.java),
     Clock("世界时钟",400,400,ClockActivity::class.java),
     Calendar("月历",420,406,CalendarActivity::class.java),
     Timer("专注计时",408,414,TimerActivity::class.java),
-    Gold("COMEX 黄金",640,420,GoldActivity::class.java),
-    Bitcoin("BTC 现货",640,420,SpotActivity::class.java);
+    Gold("大宗商品",640,420,GoldActivity::class.java),
+    Bitcoin("加密货币",640,420,SpotActivity::class.java),
+    UsMarket("美股行情",640,420,UsMarketActivity::class.java),
+    ChinaMarket("中国股市",640,420,ChinaMarketActivity::class.java);
     val tag get()=name.lowercase()
 }
 
 // Empty means the user closed the last component. Only a missing preference uses migration defaults.
 internal fun restoreSelection(saved:Set<String>):Set<Island> =
-    listOf(Island.Gold,Island.Bitcoin,Island.Weather,Island.Clock,Island.Calendar,Island.Timer)
+    listOf(Island.Gold,Island.Bitcoin,Island.Weather,Island.Clock,Island.Calendar,Island.Timer,Island.UsMarket,Island.ChinaMarket)
         .filter { it.name in saved }.toSet()
 
 class LaunchActivity : SpatialLaunchActivity() {
@@ -70,6 +64,8 @@ abstract class IslandActivity(val item:Island) : SpatialLaunchActivity() {
         super.onDestroy()
     }
 }
+class UsMarketActivity : IslandActivity(Island.UsMarket)
+class ChinaMarketActivity : IslandActivity(Island.ChinaMarket)
 class SpotActivity : IslandActivity(Island.Bitcoin)
 class GoldActivity : IslandActivity(Island.Gold)
 class WeatherActivity : IslandActivity(Island.Weather)
@@ -93,15 +89,13 @@ class IsletsApp : Application() {
     private val prefs by lazy { getSharedPreferences("islands",0) }
     private val owners=mutableMapOf<Island,WeakReference<IslandActivity>>()
     private val shown=mutableStateMapOf<Island,Boolean>()
-    val visible get()=active(Island.Gold)
-    val spotVisible get()=active(Island.Bitcoin)
+    private val markets=mutableMapOf<Island,MarketShelf>()
+    internal fun market(item:Island)=markets.getOrPut(item){MarketShelf(this,item)}
     fun active(item:Island)=if(groups.enabled) groups.active(item.name) else shown[item]==true
     var selected by mutableStateOf(emptySet<Island>())
         private set
     var restored by mutableStateOf(false)
     var warning by mutableStateOf("")
-    var goldPrice by mutableStateOf<Quote?>(null)
-    var btcPrice by mutableStateOf<Book?>(null)
     internal val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private val pending=mutableMapOf<Island,Job>()
 
@@ -269,8 +263,8 @@ class IsletsApp : Application() {
                     targetActivity=item.target,
                     placement={
                         val direction=when(item) {
-                            Island.Gold->Placement.Orientation.Left
-                            Island.Bitcoin->Placement.Orientation.Right
+                            Island.Gold,Island.UsMarket->Placement.Orientation.Left
+                            Island.Bitcoin,Island.ChinaMarket->Placement.Orientation.Right
                             Island.Weather->Placement.Orientation.Top
                             Island.Clock->if(containers.any { it.id=="Bitcoin" }) Placement.Orientation.Top else Placement.Orientation.Right
                             Island.Timer->if(containers.any { it.id=="Gold" }) Placement.Orientation.Bottom else Placement.Orientation.Left
@@ -278,7 +272,8 @@ class IsletsApp : Application() {
                         }
                         val preferred=when(item) {
                             Island.Clock->"Bitcoin"
-                            Island.Timer->"Gold"
+                            Island.Timer,Island.UsMarket->"Gold"
+                            Island.ChinaMarket->"Bitcoin"
                             else->"Default"
                         }
                         val ref=containers.firstOrNull { it.id==preferred }
@@ -288,127 +283,11 @@ class IsletsApp : Application() {
                 ) {
                     PicoTheme {
                         val m=fixed(item.w,item.h)
-                        when(item) {
-                            Island.Gold -> Watch(this@IsletsApp,m)
-                            Island.Bitcoin -> BitcoinWindow(this@IsletsApp,m)
-                            else -> Everyday(this@IsletsApp,item,m)
-                        }
+                        if(item.isTape) MarketWindow(this@IsletsApp,item,m)
+                        else Everyday(this@IsletsApp,item,m)
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-internal fun Watch(app: IsletsApp, modifier: Modifier) {
-    var quote by remember { mutableStateOf<Quote?>(null) }
-    var offline by remember { mutableStateOf(false) }
-    val prefs = remember { app.getSharedPreferences("gold",0) }
-    var period by remember {
-        mutableStateOf(PeriodView.entries.firstOrNull { it.name == prefs.getString("period",null) }
-            ?: PeriodView.WEEK)
-    }
-    var history by remember { mutableStateOf<History?>(null) }
-    var historyError by remember { mutableStateOf(false) }
-    var historyRetry by remember { mutableIntStateOf(0) }
-    val developerPreview = remember { File(app.filesDir,"preview").exists() }
-    var request by remember { mutableIntStateOf(0) }
-    var clock by remember { mutableLongStateOf(System.currentTimeMillis()/1000) }
-    var busy by remember { mutableStateOf(false) }
-    val visible = app.visible
-    LaunchedEffect(quote) { app.goldPrice=quote }
-    LaunchedEffect(request,visible) {
-        if (!visible) return@LaunchedEffect
-        clock = System.currentTimeMillis()/1000
-        var refreshCount=0
-        while (isActive) {
-            busy = true
-            try {
-                val next = fetchQuote(app.cacheDir,quote,refreshCount++ % 12 == 0)
-                if (next.time >= (quote?.time ?: 0)) {
-                    quote = next
-                    offline = false
-                }
-                Log.i("GoldPulse","GC ${next.source} ${next.last} time=${next.time} ticks=${next.ticks.size}")
-            } catch (e: CancellationException) { throw e }
-            catch (e: Exception) {
-                offline = true
-                if (quote==null) quote=previousQuote(app.cacheDir)
-                Log.w("GoldPulse",e.message.orEmpty())
-            }
-            finally { busy = false }
-            clock = System.currentTimeMillis()/1000
-            if (!visible) break
-            delay(if (offline || clock - (quote?.time ?: clock) > 3600) 90000L else 15000L)
-        }
-    }
-    val data = quote
-    val needBars = period.historical || developerPreview
-    LaunchedEffect(data?.source, data?.time?.div(3600), needBars, historyRetry, visible) {
-        if (!visible || data == null || !needBars) return@LaunchedEffect
-        val cached = history
-        if (cached != null && cached.source == data.source && cached.quoteHour == data.time/3600 &&
-            chartPoints(data,PeriodView.MONTH,cached).isNotEmpty()) return@LaunchedEffect
-        while (isActive) {
-            historyError = false
-            try {
-                val loaded = fetchHistory(data,app.cacheDir)
-                history = loaded
-                Log.i("GoldPulse","GC bars: ${loaded.rows.size} hourly, ${loaded.daily.size} daily from ${loaded.source}")
-                break
-            } catch (e: CancellationException) { throw e }
-            catch (e: Exception) {
-                if(history?.source != data.source) {
-                    history=try { fetchHistory(data,app.cacheDir,true) }
-                    catch(cancel:CancellationException) { throw cancel }
-                    catch(_:Exception) { null }
-                }
-                historyError = true
-                Log.w("GoldPulse","History unavailable: ${e.message}")
-            }
-            if (!visible) break
-            delay(60000L)
-        }
-    }
-    val bars = history?.takeIf { it.source == data?.source }
-    val failed = historyError || (bars!=null && data!=null && period.historical &&
-        chartPoints(data,period,bars).isEmpty())
-    val colors=app.colors
-    val frame = remember(colors,data,period,offline,clock,bars,failed) {
-        drawPanel(colors,data,period,offline,clock,bars,failed)
-    }
-    LaunchedEffect(data?.source,bars,offline) {
-        if (developerPreview && data != null && bars != null && File(app.filesDir,"preview").exists()) {
-            val snapshotTime=clock
-            withContext(Dispatchers.IO) {
-                PeriodView.entries.forEach { view ->
-                    val points = chartPoints(data,view,bars)
-                    Log.i("GoldPulse","${view.name} n=${points.size} start=${points.firstOrNull()?.time} end=${points.lastOrNull()?.time} price=${points.lastOrNull()?.px}")
-                    File(app.filesDir,view.name.lowercase()+".png").outputStream().use {
-                        drawPanel(colors,data,view,offline,snapshotTime,bars,false).compress(Bitmap.CompressFormat.PNG,100,it)
-                    }
-                }
-            }
-        }
-    }
-    Box(modifier.size(640.dp,420.dp)) {
-        Image(remember(frame){frame.asImageBitmap()},contentDescription=if(data == null) "正在连接行情"
-              else "COMEX 黄金期货 ${data.last} 美元每盎司，${period.label}走势，延迟行情",modifier=Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)
-        PeriodView.entries.forEachIndexed { index, view ->
-            Box(Modifier.offset((TAB_X+index*TAB_W).dp,336.dp).size(TAB_W.dp,68.dp)
-                .clickable(onClickLabel=view.label) {
-                    if (view.historical && failed) historyRetry++
-                    period=view
-                    prefs.edit().putString("period",view.name).apply()
-                })
-        }
-        if (period.historical && failed) {
-            Box(Modifier.offset(32.dp,176.dp).size(576.dp,144.dp)
-                .clickable(onClickLabel="重试历史行情") { historyRetry++ })
-        }
-        Box(Modifier.offset(408.dp,6.dp).size(220.dp,66.dp).clickable(enabled=!busy,onClickLabel="刷新行情"){request++; if (failed) historyRetry++})
-        Box(Modifier.offset(302.dp,6.dp).size(97.dp,66.dp).clickable(onClickLabel="打开组件中心"){app.bringHub()})
-        if (quote == null && offline) Box(Modifier.offset(0.dp,80.dp).size(640.dp,340.dp).clickable(enabled=!busy,onClickLabel="重试"){request++})
     }
 }

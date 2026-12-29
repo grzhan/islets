@@ -37,50 +37,31 @@ private fun Art.miniCalendar(d:LocalDate) {
         text("$i",x,y+4f,12f,if(i==d.dayOfMonth)colors.onSun else if(idx%7>=5)colors.warmInk else c,610,center)
     }
 }
-private fun Art.bullion(x:Float,y:Float) {
-    g.save();g.translate(x,y)
-    poly(col("DA7C14"),0f,21f,39f,0f,72f,11f,81f,31f,42f,56f,0f,42f)
-    poly(col("FFB046"),0f,21f,39f,34f,42f,56f,0f,42f)
-    poly(col("F9D38A"),0f,21f,39f,0f,72f,11f,39f,34f)
-    line(1f,21f,39f,34f,col("FFF1BF"),1.7f)
-    line(39f,34f,71f,11f,col("FFF5BB"),1.7f)
-    line(30f,19f,44f,11f,col("DFA63C"),2.3f)
-    line(37f,21f,51f,13f,col("DFA63C"),2.3f)
-    g.restore()
-}
-private fun Art.marketCard(gold:Boolean,app:IsletsApp,now:Long,on:Boolean) {
-    val c=if(gold)colors.goldTint else colors.actionInk
-    cardSurface(if(gold)colors.tone("EFEBE4","3A352D") else colors.tone("EAF0F4","2C3948"),if(gold)colors.tone("E2DFD9","292829") else colors.tone("DAE2EB","24282F"))
-    glow(228f,90f,125f,if(gold)col("26F1A452") else col("1B6D9DE9"))
-    for(j in 0..4) line(0f,18f+22*j,272f,18f+22*j,colors.tone("0A373F4D","0CFFFFFF"))
-    if(gold) {
-        g.save();g.translate(176f,38f);g.scale(.82f,.82f)
-        bullion(21f,3f);bullion(0f,34f);bullion(7f,0f)
-        g.restore()
-    } else {
-        g.save();g.rotate(13f,214f,82f)
-        dot(219f,84f,43f,col("C25A16"))
-        dot(214f,81f,43f,col("F88B41"))
-        dot(214f,81f,38f,col("FFD3A1"),1.4f)
-        text("B",214f,99f,52f,col("FFF2DC"),870,center)
-        for(dx in listOf(206f,216f)) line(dx,57f,dx,105f,col("FFF2DC"),3f)
-        g.restore()
+private fun Art.marketCard(item:Island,app:IsletsApp,now:Long,on:Boolean) {
+    val shelf=app.market(item)
+    val a=shelf.current
+    val q=shelf.latest?.takeIf{on && it.asset==a}
+    val accent=a.accent(colors)
+    cardSurface()
+    glow(66f,20f,206f,fade(accent,34))
+    for(i in 0..3)line(0f,18f+31*i,202f,18f+31*i,fade(accent,14))
+    assetBadge(a,35f,35f,20f)
+    fitText(a.label,66f,41f,124f,17f,accent,720)
+    fitText(if(q==null)a.name else a.money(q.last),17f,94f,170f,29f,colors.primaryText,690,minimum=18f)
+    val status=when {
+        q!=null->q.caption(now,shelf.unavailable || !app.active(item))
+        on && shelf.unavailable->"暂时离线"
+        on->"正在连接"
+        a.future->"期货  ·  延迟行情"
+        a.coin->"现货  ·  买卖中间价"
+        else->a.board+"  ·  "+a.kind
     }
-    val q=app.goldPrice
-    val book=app.btcPrice
-    val value=if(gold)q?.last else book?.mid
-    val age=now-((if(gold) q?.time else book?.time)?:0L)
-    text(if(gold)"GC  /  USD" else "BTC  /  USD",20f,39f,15f,c,700,spacing=.05f)
-    val display=if(value!=null && on) moneyText(value) else if(gold)"黄金期货" else "比特币"
-    text(display,18f,88f,if(display.length>=9)27f else 31f,colors.primaryText,670,spacing=-.035f)
-    text(when{
-        !on -> if(gold)"延迟行情" else "买卖中间价"
-        value==null->"正在连接"
-        gold && age in 0..1200 ->"延迟约 ${maxOf(1,(age+30)/60)} 分钟"
-        !gold && age in 0..20->"实时中间价"
-        else->"上次报价"
-    },20f,125f,16f,c,570)
+    fitText(status,18f,130f,167f,15f,accent,570)
 }
+internal const val THUMB_W=202
+internal const val THUMB_H=154
+internal fun thumbX(i:Int)=25+i%4*216
+internal fun thumbY(i:Int)=96+i/4*231
 
 internal fun Art.hubHeader(app:IsletsApp,grouped:Boolean,ready:Boolean=true) {
     brand(app)
@@ -140,36 +121,40 @@ internal fun hubArt(app:IsletsApp,now:Long,ready:Boolean=app.restored,theme:Pale
     hubHeader(app,false,ready)
     for((n,i) in Island.entries.withIndex()){
         val on=i in app.selected
-        val left=26+n%3*288
-        val top=96+n/3*231
+        val left=thumbX(n)
+        val top=thumbY(n)
         g.save();g.translate(left.toFloat(),top.toFloat())
-        clip(0f,0f,272f,214f,25f)
-        rect(0f,0f,272f,214f,0f,colors.tone("E9EBED","282A2F"))
-        clip(0f,0f,272f,154f,0f)
+        clip(0f,0f,202f,214f,25f)
+        rect(0f,0f,202f,214f,0f,colors.tone("E9EBED","282A2F"))
+        clip(0f,0f,202f,154f,0f)
         when(i){
             Island.Clock->{
                 cardSurface(colors.tone("E1ECEC","2D3A40"),colors.tone("D5DFE2","232A30"))
-                val t=current.atZone(zones[tools.zone].second)
-                face(74f,77f,60f,t,false)
-                text(zones[tools.zone].first,155f,48f,16f,colors.actionInk,620)
-                text(two(t.hour)+":"+two(t.minute),153f,94f,36f,colors.primaryText,650,spacing=-.04f)
-                text("${t.monthValue} 月 ${t.dayOfMonth} 日",156f,125f,15.5f,colors.primaryText)
+                val t=current.atZone(tools.clockZone)
+                drawDial(tools.dial,t,53f,77f,44f,true)
+                fitText(tools.clockLabel,110f,48f,83f,16f,colors.actionInk,620)
+                text(two(t.hour)+":"+two(t.minute),110f,92f,29f,colors.primaryText,650,spacing=-.04f)
+                text("${t.monthValue} 月 ${t.dayOfMonth} 日",111f,122f,14.5f,colors.primaryText)
             }
             Island.Weather->{
                 val q=tools.weather
                 val label=colors.skyLight
-                landscape(272f,154f,tools.city,SkyLight.at(tools.city,now,q))
-                fitText(tools.city.headline,20f,39f,129f,20f,label,630)
-                text(if(q==null)"—" else "${q.temp}°",17f,99f,54f,label,560)
+                g.save();g.translate(-30f,0f);landscape(251f,154f,tools.city,SkyLight.at(tools.city,now,q));g.restore()
+                fitText(tools.city.headline,14f,37f,113f,18f,label,630)
+                text(if(q==null)"—" else "${q.temp}°",11f,95f,48f,label,560)
                 text(when {q==null->if(tools.failed)"暂时离线" else "更新中"
                     q.stale(now/1000)||tools.failed->"缓存 · "+q.description
-                    else->q.description},21f,130f,16.5f,label,600)
+                    else->q.description},14f,130f,15f,label,600)
             }
-            Island.Calendar->miniCalendar(date)
+            Island.Calendar->{
+                cardSurface(colors.tone("F0EDE8","393639"),colors.tone("E5E3E4","2C2B30"))
+                g.save();g.translate(0f,19f);g.scale(.743f,.743f);miniCalendar(date);g.restore()
+            }
             Island.Timer->{
                 cardSurface(colors.tone("F2E9E2","40332E"),colors.tone("E6DEDB","29262A"))
                 val f=tools.focus
                 val leftMs=f.left(now)
+                g.save();g.translate(-6f,16f);g.scale(.79f,.79f)
                 progress(75f,77f,53f,leftMs/(f.minutes*60000f))
                 for(sign in listOf(-1,1)) {
                     val y=77f+19*sign
@@ -180,28 +165,29 @@ internal fun hubArt(app:IsletsApp,now:Long,ready:Boolean=app.restored,theme:Pale
                 }
                 poly(colors.sunFill,66f,94f,75f,85f,84f,94f)
                 poly(col("FFBE82"),68f,66f,82f,66f,75f,73f)
-                text(when {leftMs==0L->"时间到";f.until>0->"专注中";f.remaining<f.minutes*60000L->"已暂停";else->"倒计时"},147f,60f,17f,colors.warmInk,610)
-                text(countdown(leftMs),144f,104f,35f,colors.primaryText,660,spacing=-.04f)
+                text(when {leftMs==0L->"时间到";f.until>0->"专注中";f.remaining<f.minutes*60000L->"已暂停";else->"倒计时"},133f,60f,18f,colors.warmInk,610)
+                text(countdown(leftMs),130f,104f,35f,colors.primaryText,660,spacing=-.04f)
+                g.restore()
             }
-            else->marketCard(i==Island.Gold,app,now/1000,on)
+            else->marketCard(i,app,now/1000,on)
         }
         g.restore()
-        text(i.title,18f,191f,19f,colors.primaryText,630)
+        fitText(i.title,14f,190f,101f,18f,colors.primaryText,630)
         val c=if(on)colors.onAccent else colors.primaryText
-        rect(167f,164f,91f,40f,20f,if(on)colors.selectedFill else colors.tone("D9FFFFFF","20FFFFFF"))
-        line(183f,184f,195f,184f,c,2.4f)
-        if(!on)line(189f,178f,189f,190f,c,2.4f)
-        text(if(on)"关闭" else "打开",223f,190f,16f,c,660,center)
+        rect(115f,164f,76f,40f,20f,if(on)colors.selectedFill else colors.tone("D9FFFFFF","20FFFFFF"))
+        line(127f,184f,139f,184f,c,2.4f)
+        if(!on)line(133f,178f,133f,190f,c,2.4f)
+        text(if(on)"关闭" else "打开",161f,190f,15f,c,660,center)
         g.restore()
-        rect(1f,1f,270f,212f,24f,if(on)colors.tone("C4377AC6","E584C6FF") else colors.rim,if(on)1.6f else 1f)
+        rect(1f,1f,200f,212f,24f,if(on)colors.tone("C4377AC6","E584C6FF") else colors.rim,if(on)1.6f else 1f)
         g.restore()
-        hit(i.name,(if(on)"关闭" else "打开")+i.title,left,top,272,214)
+        hit(i.name,(if(on)"关闭" else "打开")+i.title,left,top,202,214)
     }
     frame()
 }
 
 @Composable
-internal fun Hub(app:IsletsApp,m:Modifier) {
+internal fun Hub(app:IsletsApp,modifier:Modifier) {
     val groups=app.groups
     val nav=LocalSpatialNavigator.current
     val host=app.hub
@@ -254,7 +240,7 @@ internal fun Hub(app:IsletsApp,m:Modifier) {
         val local=Instant.ofEpochMilli(n).atZone(ZoneId.systemDefault())
         val views=mapOf("center" to hubArt(app,n),
             "weather" to Art(500,370,app.colors).apply { sky(d.city,d.weather,d.failed,n/1000) },
-            "clock" to Art(400,400,app.colors).apply { clockPanel(local.withZoneSameInstant(zones[d.zone].second),zones[d.zone].first) },
+            "clock" to Art(400,400,app.colors).apply { clockPanel(local.withZoneSameInstant(d.clockZone),d.clockLabel,d.dial) },
             "timer" to Art(408,414,app.colors).apply { timerPanel(d.focus,n) },
             "calendar" to Art(420,406,app.colors).apply { calendarPanel(local.toLocalDate(),0) })
         withContext(Dispatchers.IO) {
@@ -277,7 +263,7 @@ internal fun Hub(app:IsletsApp,m:Modifier) {
         ext.requested=null
     }
     if(app.workshop.browsing && !ext.androidPage) {
-        Library(app,m,restoring)
+        Library(app,modifier,restoring)
         return
     }
     val art by remember { derivedStateOf {
@@ -289,7 +275,7 @@ internal fun Hub(app:IsletsApp,m:Modifier) {
         if(menu && !ext.androidPage) a.appearanceMenu(app.appearance.mode,app.appearance.systemDark)
         a
     } }
-    CanvasPanel(art,m,"浮岛组件中心") { k->
+    CanvasPanel(art,modifier,"浮岛组件中心") { k->
         if(groups.switching || restoring || !app.restored) return@CanvasPanel
         app.warning=""
         when(k) {

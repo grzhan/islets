@@ -118,13 +118,15 @@ internal val widgets=listOf(
     WidgetSpec(99,"像素逻辑画","根据行列数字推理填格，揭开隐藏的像素图案",9),
     WidgetSpec(100,"节奏回声","记住亮起的音符顺序，再依次点回，挑战更长旋律",9),
     WidgetSpec(101,"天气","搜索并收藏国内外城市，查看当地天气与五天预报",4, "联网", "上海 气温 地标 城市 天气预报"),
-    WidgetSpec(102,"世界时钟","模拟表盘与所选城市的当地时间。",3),
+    WidgetSpec(102,"世界时钟","九款表盘可选，左右滑动换样式，点击下方切换时区",3,"离线","钟表 翻页 数字 表盘 指针 clock"),
     WidgetSpec(103,"月历","按月翻阅日期，点今天回到本月。",3),
     WidgetSpec(104,"专注计时","快速开启单次倒计时，可暂停和重置。",0),
-    WidgetSpec(105,"COMEX 黄金","查看黄金期货延迟报价及周、月走势。",6, "联网", "gold gc 金价"),
-    WidgetSpec(106,"BTC 现货","查看 BTC/USD 现货中间价与蜡烛图。",6, "联网", "比特币 bitcoin"),
+    WidgetSpec(105,"大宗商品","黄金、白银、铜、原油与农产品等 12 种期货的延迟报价及走势",6, "联网", "COMEX 黄金 金价 gold gc 银价 油价 布伦特 天然气 铂金 钯金 玉米 大豆 小麦 汽油 WTI"),
+    WidgetSpec(106,"加密货币","切换 BTC、ETH 等 12 个美元现货交易对，查看中间价与蜡烛图",6, "联网", "比特币 bitcoin 加密资产 以太坊 SOL XRP DOGE ADA LTC BCH LINK DOT AVAX UNI 狗狗币"),
+    WidgetSpec(107,"美股行情","跟踪纳斯达克、标普和道琼斯指数，支持按代码查看美股和 ETF",6,"联网","纳指 美股行情 股票 Nasdaq IXIC NDX SPX 道指 纽约 美股大盘 AAPL NVDA 特斯拉 英伟达"),
+    WidgetSpec(108,"中国股市","跟踪上证、深证、创业板、沪深 300、恒生等指数，支持沪深港股票代码",6,"联网","A股 港股 沪指 科创板 科创50 中国股票 大盘 行情 恒指 中国股市"),
 )
 internal val widgetsByKey=widgets.associateBy { it.key }
 internal fun spec(id:Int)=widgets[id-1]
-internal val featuredIds=listOf(1,2,11,81,82,73,25,71,72,13,21,33,83,74,91,56,12,62)
-internal val originalIds=listOf(101,102,103,104,105,106)
+internal val featuredIds=listOf(1,2,11,81,82,73,105,106,107,108,102,101,25,71,72,13,21,33,83,74,91,56,12,62)
+internal val originalIds=Island.entries.map { 101+it.ordinal }

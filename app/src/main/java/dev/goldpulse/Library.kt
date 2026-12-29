@@ -35,9 +35,9 @@ private fun Art.libraryTile(shop:Workshop,w:WidgetSpec,x:Int,y:Int,showPreview:B
     if(showPreview) {
         if(w.legacy!=null){
             val i=w.id-101
-            val left=26+i%3*288;val top=96+i/3*231
+            val left=thumbX(i);val top=thumbY(i)
             clip(10f,18f,150f,109f,12f)
-            g.drawBitmap(legacy(),Rect(left*2,top*2,(left+272)*2,(top+214)*2),RectF(10f,18f,160f,127f),Paint(Paint.FILTER_BITMAP_FLAG))
+            g.drawBitmap(legacy(),Rect(left*2,top*2,(left+THUMB_W)*2,(top+THUMB_H)*2),RectF(10f,18f,160f,127f),Paint(Paint.FILTER_BITMAP_FLAG))
             g.restore()
         }else demo(shop,w,10,16,150)
         fitText(w.requirement,171f,37f,60f,14f,accent,610)
@@ -84,15 +84,34 @@ internal fun libraryArt(shop:Workshop,theme:Palette=shop.app.colors):Art=Art(900
         libraryButton("hide","收起",755,18,122,false,48)
         tint(20f,86f,536f,448f,27f,colors.tone("ACFFFFFF","39000000"),colors.tone("66FFFFFF","17000000"))
         val old=w.legacy
-        if(old!=null) {
+        if(old?.isTape==true) {
+            val shelf=app.market(old)
+            val image=tapePicker(theme,shelf,0,0,"",shelf.defaults)
+            g.save();g.translate(39f,117f);g.scale(.78f,.78f)
+            g.drawPicture(checkNotNull(image.picture));g.restore()
+        } else if(old==Island.Clock) {
+            val d=app.daily
+            val gallery=Art(400,400,theme,true).apply {
+                dialGallery(java.time.ZonedDateTime.now(d.clockZone),d.dial)
+                picture!!.endRecording()
+            }
+            g.save();g.translate(101f,103f);g.scale(.93f,.93f)
+            g.drawPicture(checkNotNull(gallery.picture));g.restore()
+        } else if(old!=null) {
             val main=hubArt(app,System.currentTimeMillis(),true,theme)
             val i=old.ordinal
-            val x=26+i%3*288;val y=96+i/3*231
-            g.drawBitmap(main.bmp,Rect(x*2,y*2,(x+272)*2,(y+154)*2),RectF(54f,161f,522f,426f),Paint(Paint.FILTER_BITMAP_FLAG))
+            val x=thumbX(i);val y=thumbY(i)
+            g.drawBitmap(main.bmp,Rect(x*2,y*2,(x+THUMB_W)*2,(y+THUMB_H)*2),RectF(72f,126f,504f,455f),Paint(Paint.FILTER_BITMAP_FLAG))
         } else {
             demo(shop,w,48,111,WW)
         }
-        text(if(old==null)"示例预览" else "缩略预览",288f,509f,16f,colors.secondaryText,550,center)
+        val caption=when {
+            old==null->"示例预览"
+            old.isTape->"可选标的  ·  共 "+listings(old).size+" 个预置"
+            old==Island.Clock->"九款表盘"
+            else->"缩略预览"
+        }
+        text(caption,288f,509f,16f,colors.secondaryText,550,center)
         rect(588f,100f,67f,67f,22f,fade(accent,32))
         glyph(w.id,621.5f,133.5f,38f,accent)
         fitText(w.title,588f,213f,286f,27f,colors.primaryText,740)

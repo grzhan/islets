@@ -24,10 +24,15 @@ function Invoke-WidgetTest {
         & $Adb -s $Serial shell run-as $package cat files/qa/summary.txt
     }
 }
-foreach ($test in @('behavior', 'games', 'groups', 'sky', 'gallery', 'media', 'audio', 'device', 'wxcheck', 'places', 'clicks')) {
+foreach ($test in @('behavior', 'games', 'groups', 'sky', 'gallery', 'media', 'audio', 'device', 'wxcheck', 'places', 'dials', 'tapecheck', 'clicks')) {
     Invoke-WidgetTest $test
 }
-if ($Online) { Invoke-WidgetTest 'wxlive' 1 1; Invoke-WidgetTest 'internet' 41 70 }
+if ($Online) {
+    Invoke-WidgetTest 'wxlive' 1 1
+    Invoke-WidgetTest 'internet' 41 70
+    Invoke-WidgetTest 'overview'
+    foreach ($sample in @(1, 13, 25, 49)) { Invoke-WidgetTest 'tapelive' $sample $sample }
+}
 if ($PreviewDirectory) {
     $out = [IO.Path]::GetFullPath($PreviewDirectory)
     if (Test-Path -LiteralPath $out) { throw "Choose a new directory for the test output. $out already exists." }

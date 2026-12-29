@@ -111,6 +111,8 @@ private val glyphs=listOf(
     "M10 2L14 2 M12 14L15 11 M4 14a8 8 0 1 0 16 0a8 8 0 1 0 -16 0Z", // timer
     "M2 8a6 6 0 1 0 12 0a6 6 0 1 0 -12 0Z M18.09 10.37A6 6 0 1 1 10.34 18 M7 6h1v4 M0 0m16.71 13.88.7.71-2.82 2.82", // coins
     "M11.767 19.089c4.924.868 6.14-6.025 1.216-6.894m-1.216 6.894L5.86 18.047m5.908 1.042-.347 1.97m1.563-8.864c4.924.869 6.14-6.025 1.215-6.893m-1.215 6.893-3.94-.694m5.155-6.2L8.29 4.26m5.908 1.042.348-1.97M7.48 20.364l3.126-17.727", // bitcoin
+    "M3 3V21H22 M6 15L10 10L14 13L21 5 M16 5H21V10", // market line
+    "M5 4V8 M5 15V19 M3 8H7V15H3Z M12 2V5 M12 12V16 M10 5H14V12H10Z M19 7V10 M19 18V22 M17 10H21V18H17Z", // candles
 ).map { PathParser.createPathFromPathData(it) }
 
 internal fun Art.glyph(id:Int,x:Float,y:Float,size:Float,color:Int) {

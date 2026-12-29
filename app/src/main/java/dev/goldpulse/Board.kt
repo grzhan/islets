@@ -42,10 +42,9 @@ private fun LiveCard(app:IsletsApp,c:Card) {
         AndroidPanel(app,id,s,Modifier,c.w,c.h)
     } else if(c.key.startsWith("w")) {
         WidgetWindow(app,widgetsByKey.getValue(c.key),Modifier)
-    } else when(val i=Island.valueOf(c.key)) {
-        Island.Gold->Watch(app,Modifier)
-        Island.Bitcoin->BitcoinWindow(app,Modifier)
-        else->Everyday(app,i,Modifier)
+    } else {
+        val i=Island.valueOf(c.key)
+        if(i.isTape)MarketWindow(app,i,Modifier) else Everyday(app,i,Modifier)
     }
 }
 

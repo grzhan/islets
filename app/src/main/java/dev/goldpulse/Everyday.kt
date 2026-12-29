@@ -88,6 +88,12 @@ internal class Daily(val app:IsletsApp) {
     var recent by mutableStateOf(locations.rows("recent").mapNotNull(City::read))
         private set
     var zone by mutableIntStateOf(p.getInt("zone",0).coerceIn(zones.indices))
+    var dial by mutableStateOf(Dial.entries.firstOrNull{it.name==p.getString("dial",null)}?:Dial.Silver)
+        private set
+    var clockPlace by mutableStateOf(City.read(runCatching {JSONObject(p.getString("clock-place","")!!)}.getOrNull()))
+        private set
+    val clockZone get()=clockPlace?.zone?:if(zone==0)ZoneId.systemDefault() else zones[zone].second
+    val clockLabel get()=clockPlace?.name?:zones[zone].first
     var focus by mutableStateOf(Focus(p.getInt("minutes",25),p.getLong("remain",1500000),p.getLong("until",0)))
     private val forecasts=mutableStateMapOf<Int,Weather>()
     val weather get()=forecasts[city.id]
@@ -172,7 +178,15 @@ internal class Daily(val app:IsletsApp) {
         p.edit().putInt("city",value.id).putString("city-place",value.json().toString()).apply()
         refresh()
     }
-    fun switchZone(i:Int) { zone=i; p.edit().putInt("zone",zone).apply() }
+    fun switchZone(i:Int) {
+        require(i in zones.indices)
+        zone=i;clockPlace=null;p.edit().putInt("zone",zone).remove("clock-place").apply()
+    }
+    fun clockAt(place:City){
+        clockPlace=place
+        p.edit().putString("clock-place",place.json().toString()).apply()
+    }
+    fun wear(face:Dial){dial=face;p.edit().putString("dial",face.name).apply()}
     fun setTimer(v:Focus) {
         focus=v
         p.edit().putInt("minutes",v.minutes).putLong("remain",v.remaining).putLong("until",v.until).apply()
@@ -189,8 +203,8 @@ internal class Daily(val app:IsletsApp) {
 }
 
 @Composable
-internal fun CanvasPanel(art:Art,m:Modifier,name:String,action:(String)->Unit) {
-    Box(m.size(art.w.dp,art.h.dp)) {
+internal fun CanvasPanel(art:Art,modifier:Modifier,name:String,action:(String)->Unit) {
+    Box(modifier.size(art.w.dp,art.h.dp)) {
         if(art.picture!=null) {
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize().semantics { contentDescription=name }) {
                 drawIntoCanvas { canvas->
@@ -203,18 +217,22 @@ internal fun CanvasPanel(art:Art,m:Modifier,name:String,action:(String)->Unit) {
             }
         } else Image(remember(art){art.bmp.asImageBitmap()},contentDescription=name,
             modifier=Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)
-        for(h in art.targets) Box(Modifier.offset(h.x.dp,h.y.dp).size(h.w.dp,h.h.dp)
-            .clickable(onClickLabel=h.label) { action(h.key) })
+        // A loading/retry target may disappear during a press. Keep the remaining buttons stable.
+        for(h in art.targets) key(h.key,h.x,h.y) {
+            Box(Modifier.offset(h.x.dp,h.y.dp).size(h.w.dp,h.h.dp)
+                .clickable(onClickLabel=h.label) { action(h.key) })
+        }
     }
 }
 
 @Composable
-internal fun Everyday(app:IsletsApp,item:Island,m:Modifier) {
+internal fun Everyday(app:IsletsApp,item:Island,modifier:Modifier) {
     val daily=app.daily
     val active=app.active(item)
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var offset by remember { mutableIntStateOf(0) }
     var picker by remember { mutableStateOf(false) }
+    var styling by remember{mutableStateOf(false)}
     var details by remember { mutableStateOf(false) }
     LaunchedEffect(active) {
         if(!active) return@LaunchedEffect
@@ -232,43 +250,54 @@ internal fun Everyday(app:IsletsApp,item:Island,m:Modifier) {
     val f=daily.focus
     val weather=daily.weather
     val fail=daily.failed
-    val zone=daily.zone
+    val zone=daily.clockZone
+    val clockCity=daily.clockLabel
+    val dial=daily.dial
     val city=daily.city
     val colors=app.colors
     val options=if(item==Island.Weather) daily.cycleList() else emptyList()
     val saved=item==Island.Weather && daily.favorite(city)
+    if(picker && item==Island.Clock) {
+        ClockPlaceChooser(daily,colors,modifier,now){picker=false;now=System.currentTimeMillis()}
+        return
+    }
     if(picker && item==Island.Weather) {
-        CityChooser(app,m,item.w,item.h,city,onDismiss={picker=false},onSelect={
+        CityChooser(app,modifier,item.w,item.h,city,onDismiss={picker=false},onSelect={
             if(it!=null)daily.switchCity(it)
             now=System.currentTimeMillis();picker=false
         })
         return
     }
-    val art=remember(colors,now,offset,picker,details,f,weather,fail,zone,city,saved,options) {
+    val art=remember(colors,now,offset,picker,details,styling,f,weather,fail,zone,clockCity,dial,city,saved,options) {
         val instant=Instant.ofEpochMilli(now)
-        val time=instant.atZone(zones[zone].second)
-        Art(item.w,item.h,colors).apply {
+        val time=instant.atZone(zone)
+        Art(item.w,item.h,colors,record=item==Island.Clock).apply {
             when(item) {
                 Island.Weather->if(details)cityDetails(city,weather,now) else sky(city,weather,fail,now/1000,saved,options)
-                Island.Clock->if(picker) choices("选择时区",zones.map { it.first },zone,2)
-                    else clockPanel(time,zones[zone].first)
+                Island.Clock->if(styling) dialGallery(time,dial) else clockPanel(time,clockCity,dial)
                 Island.Calendar->calendarPanel(instant.atZone(ZoneId.systemDefault()).toLocalDate(),offset)
                 Island.Timer->timerPanel(f,now)
                 else->Unit
             }
+            picture?.endRecording()
         }
     }
-    val panel=if(options.size>1)m.pointerInput(city.id) {
+    val slideDial=item==Island.Clock && !styling
+    val panel=if(options.size>1 || slideDial)modifier.pointerInput(city.id,dial,slideDial) {
         var distance=0f
         detectHorizontalDragGestures(onDragStart={distance=0f},onDragEnd={
-            if(abs(distance)>size.width*.13f)daily.step(if(distance<0)1 else -1)
+            if(abs(distance)>size.width*.13f){
+                val dir=if(distance<0)1 else -1
+                if(slideDial)daily.wear(dial.step(dir)) else daily.step(dir)
+            }
         }){change,dx->distance+=dx;change.consume()}
-    } else m
+    } else modifier
     CanvasPanel(art,panel,item.title) { k->
         val ms=System.currentTimeMillis()
         when(k) {
             "hub"->app.bringHub()
             "pick"->picker=!picker
+            "styles"->styling=!styling
             "back"->offset=(offset-1).coerceAtLeast(-1200)
             "next"->offset=(offset+1).coerceAtMost(1200)
             "today"->offset=0
@@ -279,10 +308,10 @@ internal fun Everyday(app:IsletsApp,item:Island,m:Modifier) {
             "refresh"->daily.refresh(true)
             "toggle"->{daily.setTimer(daily.focus.toggle(ms));now=ms}
             "reset"->{daily.setTimer(Focus(daily.focus.minutes));now=ms}
-            else-> if(k.startsWith("option")) {
+            else-> if(k.startsWith("dial/")){daily.wear(Dial.entries[k.substringAfter('/').toInt()]);styling=false}
+            else if(k.startsWith("option")) {
                 val idx=k.removePrefix("option").toInt()
                 when(item) {
-                    Island.Clock->daily.switchZone(idx)
                     Island.Timer->{ daily.setTimer(Focus(lengths[idx]));now=ms }
                     else->Unit
                 }

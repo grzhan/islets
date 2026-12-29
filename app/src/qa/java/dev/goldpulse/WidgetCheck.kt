@@ -33,11 +33,11 @@ class WidgetCheck:android.app.Instrumentation() {
             var last="starting"
             try {
                 val s=Workshop(app,true)
-                check(widgets.size==106 && widgetsByKey.size==106)
+                check(widgets.size==108 && widgetsByKey.size==108)
                 widgets.forEachIndexed { i,w->check(w.id==i+1 && w.matches(w.title)) }
                 check(spec(2).matches("Todo"))
                 check(widgets.count{it.requirement=="电脑配合"}==3)
-                if(mode in listOf("internet","hosts","pc"))delay(1400)
+                if(mode in listOf("internet","hosts","pc","tapelive","marketbackup","overview"))delay(1400)
                 when(mode) {
                     "library"->{
                         write("home",hubArt(app,now,true,palette))
@@ -118,6 +118,13 @@ class WidgetCheck:android.app.Instrumentation() {
                         File(folder,"hosts.txt").writeText(results.joinToString("\n"))
                     }
                     "weather","wxlive","places"->weatherChecks(app,mode,start,end,palette,::write)
+                    "dials"->dialChecks(app,palette,::write)
+                    "tapecheck"->marketChecks(app,palette,::write)
+                    "tapelayout"->prepareTapes(app,start==2)
+                    "tapewindow"->testTapes(app,File(folder,"windows.txt"),start==2)
+                    "overview"->overviewChecks(app,palette,::write)
+                    "marketbackup"->marketBackup()
+                    "tapelive"->tapeLive(app,folder,start,end,palette,::write)
                     "wxcheck"->catalogAudit(app,File(folder,"checks.txt"))
                     "wxwindow"->checkWeatherWindow(app,File(folder,"window.txt"))
                     "behavior"->fullBehavior(app)

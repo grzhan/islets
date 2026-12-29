@@ -1,4 +1,4 @@
-# 浮岛 4.1 验证方式
+# 浮岛 4.2 验证方式
 
 ## 两个独立的安装包
 
@@ -29,6 +29,10 @@ adb -s $serial install -r app/build/outputs/apk/debug/app-debug.apk
 | device | 检查系统提供的电池、内存以及网络流量读数。 |
 | clicks | 每张新卡四种状态的绘制与触控区域边界校验。用独立数据逐个调用安全的卡面动作并重绘。跳过会进入授权、文件、网络播放、外部应用或远端操作的卡片。 |
 | wxcheck、places | 检查城市数据库、时区、旧编号、收藏数据结构、夏令时重叠时刻、极昼极夜、五个跟随组件、搜索排序和卡片触控区。 |
+| dials | 九款表盘与选择器、变色海湾、日界与城市切换、保存后重新加载。 |
+| tapecheck | 72 个预置代码唯一性、代码匹配与无效输入、错标的或换合约后的历史隔离、收藏与周期、触控区域和首页入口。 |
+| overview | 四个市场共六页批量报价，核对每页代码、数据和绘制。 |
+| tapelive | 直接请求公开报价、走势及缓存读回，检查四个周期的数据量与价格。脚本在线模式各市场默认抽查一个标的。 |
 | wxlive | 从头显直接请求六个地点的天气和一次联网补搜。检查当地日期、时间和五天预报。 |
 | internet | 从头显请求降雨、空气、汇率、RSS、GitHub、自选、交易日、财经事件、球赛和剧集数据，检查返回结构和渲染。依赖外部接口的即时可用性。 |
 
@@ -57,3 +61,29 @@ foreach ($layout in 3,4) {
 
 - 在项目根目录运行 `node tools/check-levels.cjs` 或 `node tools/make-sudoku.cjs` 会重新生成关卡或数独资源，分别做可解性和唯一性检查。无需在每次构建时执行。
 - 在配套工具目录运行 `go test -count=1 ./...` 和 `go vet ./...`。测试使用模拟快捷键处理器，不向桌面发送真实按键。
+
+## 行情与表盘专项检查
+
+在隔离的测试包中执行，以下命令会打开短暂的测试窗口，调整测试包自身的标的、城市和布局。每个命令应返回 `status=PASS`。窗口测试使用自身的 Android 触摸事件和文本编辑连接。重启读取的窗口选择、图表周期、收藏、城市及组内位置应与操作后的值相同。
+
+```powershell
+$qa = 'dev.goldpulse.qa'
+$runner = "$qa/dev.goldpulse.WidgetCheck"
+foreach ($layout in 1,2) {
+    adb -s $serial shell am instrument -w -e mode tapelayout -e start $layout $runner
+    adb -s $serial shell am instrument -w -e mode tapewindow -e start 1 $runner
+    adb -s $serial shell am instrument -w -e mode tapewindow -e start 2 $runner
+    adb -s $serial shell run-as $qa cat files/qa/windows.txt
+}
+foreach ($first in 1,13,25,37,49,61,73) {
+    $last = [Math]::Min($first + 11, 77)
+    adb -s $serial shell am instrument -w -e mode tapelive -e start $first -e end $last $runner
+    adb -s $serial shell run-as $qa cat files/qa/markets-$first.txt
+}
+adb -s $serial shell am instrument -w -e mode marketbackup $runner
+```
+
+- 布局 1 为美股行情和中国股市两个独立窗口。布局 2 为四个行情组件和世界时钟组成的顶栏。点按、选择、切换周期、滑动、图表查价及输入股票代码都通过窗口派发。
+- 全量行情编号 1 至 12 为期货，13 至 24 为加密货币，25 至 48 为美股，49 至 72 为中国股市，73 至 77 额外验证 PLTR、SH601857、F、SH510300、HK80700。完整检查依赖市场开市进度和网络，刚开盘时可能还没有足够的分时样本。
+- `marketbackup` 检查部分美股的腾讯备用接口，同时记录黄金的 Yahoo 和东方财富接口实际可用性。后两项是可选探测，需单独查看 `WidgetCheck` 日志。
+- `dials`、`tapecheck`、`overview` 和 `tapelive` 可加 `-e dark true` 检查深色渲染。

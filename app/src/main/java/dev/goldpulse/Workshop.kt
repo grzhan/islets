@@ -92,6 +92,7 @@ internal class Workshop(val app:IsletsApp,val sandbox:Boolean=false) {
         shelf==-2->favorites.mapNotNull(widgetsByKey::get)
         shelf==-3->widgets.filter(::inUse)
         shelf==-4->widgets
+        shelf==6->widgets.filter{it.category==shelf}.sortedByDescending{it.legacy?.isTape==true}
         else->widgets.filter { it.category==shelf }
     }
     fun filter(s:Int,q:String="") {

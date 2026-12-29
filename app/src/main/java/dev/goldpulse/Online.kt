@@ -18,7 +18,7 @@ internal fun download(url:String,limit:Int=2*1024*1024,timeout:Int=9500):ByteArr
     val conn=URL(url).openConnection() as HttpsURLConnection
     try {
         conn.readTimeout=timeout;conn.connectTimeout=6500
-        conn.setRequestProperty("User-Agent","Islets-PICO/4.1 (Android 14; private dashboard)")
+        conn.setRequestProperty("User-Agent","Islets-PICO/4.2 (Android 14; private dashboard)")
         val code=conn.responseCode
         if(code!=200)throw IOException("HTTP $code")
         if(conn.contentLengthLong>limit)throw IOException("size")

@@ -21,21 +21,6 @@ internal fun Art.choices(title:String,items:List<String>,index:Int,cols:Int) {
     frame()
 }
 
-internal fun Art.clockPanel(time:ZonedDateTime,city:String) {
-    panelSurface()
-    glow(194f,118f,268f,colors.tone("3176B8DB","1676B8DB"))
-    face(200f,166f,148f,time,true)
-    grid(364,36)
-    rect(26f,327f,348f,55f,25f,colors.buttonFill)
-    text(city,46f,361f,18f,colors.primaryText,650)
-    text(two(time.hour)+":"+two(time.minute),149f,363f,22f,colors.actionInk,650,center)
-    val dt=time.toLocalDate()
-    text("${dt.monthValue}月${dt.dayOfMonth}日  ${weekday(dt)}",315f,361f,16f,colors.secondaryText,550,right)
-    arrow(341f,354f,1,colors.actionInk)
-    hit("pick","选择时区",24,323,352,63)
-    frame()
-}
-
 internal fun Art.calendarPanel(today:LocalDate,off:Int) {
     val month=YearMonth.from(today).plusMonths(off.toLong())
     val ink=colors.primaryText
