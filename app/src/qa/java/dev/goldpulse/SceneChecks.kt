@@ -63,11 +63,24 @@ internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Pale
     var revision by mutableIntStateOf(0)
     var last:Bitmap?=null
     var capture=false
+    var captured=0
     suspend fun snap(name:String){
+        // Only publish a new compositor frame. Off-head the display can
+        // take longer than a frame interval to resume delivering images.
+        val previous=captured
         capture=true
-        revision++
-        delay(220)
-        capture=false
+        try {
+            revision++
+            content.postInvalidateOnAnimation()
+            delay(205)
+            withTimeout(3400){
+                while(captured==previous){
+                    win.decorView.postInvalidateOnAnimation()
+                    delay(75)
+                }
+            }
+        }finally{capture=false}
+        check(captured>previous){"No new frame for $name"}
         val b=checkNotNull(last)
         val r=Bitmap.createBitmap(b,0,0,width,height)
         withContext(Dispatchers.IO){
@@ -153,7 +166,7 @@ internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Pale
                 if(capture){
                     val p=frame.planes[0]
                     val b=last?:Bitmap.createBitmap(p.rowStride/p.pixelStride,frame.height,Bitmap.Config.ARGB_8888)
-                    b.copyPixelsFromBuffer(p.buffer);last=b
+                    b.copyPixelsFromBuffer(p.buffer);last=b;captured++
                 }
             }
         },Handler(Looper.getMainLooper()))

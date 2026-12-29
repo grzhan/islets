@@ -48,7 +48,7 @@ internal class MiniMotion(private val root:Entity) {
         when(toy.id){
             111->fire(toy,t,age)
             112->tank(t,age)
-            113->bonsai(t,age)
+            113->bonsai(toy.variant,t,age)
             114->planet(toy,t)
             115->bottle(toy,t)
             116->system(toy,t)
@@ -124,25 +124,45 @@ internal class MiniMotion(private val root:Entity) {
         }
     }
 
-    private fun bonsai(t:Float,age:Float) {
-        val splash=(1-age/3.25f).coerceIn(0f,1f)
-        val season=sin(.72f*t)
+    private fun bonsai(variant:Int,t:Float,age:Float) {
+        val splash=(1-age/3.25f).coerceIn(0f,1f)*smooth(age/.14f)
+        val gust=sin(.72f*t)
         repeat(8){i->
-            rotate("Crown$i",x=cos(.68f*t+.89f*i)*2.76f,z=4.9f*sin(t+1.57f*i)+7.5f*splash*sin(4.88f*t))
-            size("Crown$i",1f+.042f*season+.088f*splash)
+            rotate("Crown$i",x=cos(.68f*t+.89f*i)*2.24f,z=3.32f*sin(t+1.57f*i)+6.25f*splash*sin(4.88f*t))
+            size("Crown$i",1f+.021f*gust+.041f*splash)
         }
-        show("Rain",age<2.84f)
-        show("Moisture",age in .57f..2.95f)
-        if(age<3f){
+        if(variant==0){
+            val a=t*.69f
+            at("Butterfly",.894f*sin(a)+.117f*sin(3.27f*a),1.246f+.362f*cos(1.76f*a)+.069f*sin(7.31f*t)+.152f*splash,
+                1.144f+.143f*sin(2.12f*a))
+            rotate("Butterfly",x=23f*sin(2.8f*t)-13f,y=82f*cos(a),z=18f*sin(2.63f*a))
+            val flap=26.24f+40.34f*sin(31.231f*t)
+            rotate("WingL",z=-flap)
+            rotate("WingR",z=flap)
+        }else repeat(6){i->
+            val v=(t*(.147f+.01f*(i%3))+i*.3247f)%1f
+            val a=i*2.395f+.56f*sin(t*1.31f+i)
+            val r=1.08f+.196f*sin(i+v*7.48f)
+            at("Drift$i",sin(a)*r,.621f+(2.046f+.27f*sin(i*6.74f))*(1-v)+.089f*sin(i+v*12.63f),cos(a)*r)
+            rotate("Drift$i",x=112.3f*sin(t*2.65f+i),y=(a+t*.878f)*DEG%360f,z=(.926f*t+i)*DEG%360f)
+            size("Drift$i",sqrt(max(.0001f,sin(v*PI.toFloat()))))
+        }
+        show("Rain",age in 0f..2.84f)
+        show("Moisture",age in .87f..3.09f)
+        if(age in 0f..3.09f){
             repeat(17){i->
                 val a=i*2.393f
                 val u=(age-i*.078f)/1.18f
                 show("Drop$i",u in 0f..1f)
-                if(u in 0f..1f)at("Drop$i",1.236f*sin(a),.65f+2.48f*(1-u*u),.773f*cos(a))
+                if(u in 0f..1f){
+                    at("Drop$i",1.097f*sin(a),.636f+2.48f*(1-u*u),.754f*cos(a))
+                    size("Drop$i",.362f+.92f*sin(u*PI.toFloat()).coerceAtLeast(0f).pow(.561f))
+                }
             }
-            size("Moisture",.933f+(age*1.72f)%1.057f)
+            size("Moisture",.541f+.693f*((age*2.341f)%1f))
         }
     }
+
     private fun pet(toy:MiniatureSession,t:Float,age:Float) {
         val asleep=toy.d.b("asleep")
         val species=toy.variant
