@@ -16,6 +16,7 @@ import java.lang.ref.WeakReference
 // Copy on write so every window sees a single coherent version of a record.
 internal class Record(private val prefs:SharedPreferences?=null,private val key:String="") {
     private var data by mutableStateOf(runCatching { JSONObject(prefs?.getString(key,"{}")?:"{}") }.getOrDefault(JSONObject()))
+    fun sub(k:String):JSONObject?=data.optJSONObject(k)
     fun s(k:String,d:String="")=data.optString(k,d)
     fun n(k:String,d:Int=0)=data.optInt(k,d)
     fun l(k:String,d:Long=0L)=data.optLong(k,d)
@@ -54,6 +55,7 @@ internal class Workshop(val app:IsletsApp,val sandbox:Boolean=false) {
     private val records=mutableMapOf<Int,Record>()
     fun record(id:Int)=records.getOrPut(id){ Record(prefs,"w$id") }
     val memory=Record(prefs,"library")
+    val pc by lazy { PcLink(this) }
     var opened by mutableStateOf(memory.strings("open").mapNotNull(widgetsByKey::get).filter { it.legacy==null }.map{it.key}.toSet())
         private set
     var favorites by mutableStateOf(memory.strings("favorites").toSet())

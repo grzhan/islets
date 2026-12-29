@@ -102,6 +102,7 @@ internal class Pad(val store:Workshop,val item:WidgetSpec,val context:Context=st
     var pick by mutableStateOf<Pick?>(null)
     var pickPage by mutableIntStateOf(0)
     var notice by mutableStateOf("")
+    var netJob:Job?=null
     var resource by mutableStateOf<Any?>(null)
     var photo by mutableStateOf<Bitmap?>(null)
     var release:(()->Unit)?=null

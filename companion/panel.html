@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-Hans"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>浮岛互联</title>
+<style>
+:root{color-scheme:light dark;--page:#e9ebee;--paper:#fafbfc;--color:#25272b;--muted:#545c65;--blue:#1160b2;--accent:#c6531e;--line:#dde2e7}
+@media(prefers-color-scheme:dark){:root{--page:#1b1c20;--paper:#2c2e33;--color:#eff2f5;--muted:#c0c6d1;--blue:#8bc7ff;--accent:#ffaa6e;--line:#414347}}
+body{font:16px/1.65 "Microsoft Yahei UI",sans-serif;margin:5vh auto;width:min(94%,850px);background:var(--page);color:var(--color)}
+section{border-radius:25px;background:var(--paper);padding:23px 30px;margin:18px 0}
+h1,h2,p{margin:6px 0}h1{font-size:29px}h2{font-size:19px}p,small{color:var(--muted)}
+b{font-weight:600}section div{margin:12px 0}code{font-size:21px;word-break:break-word;color:var(--blue);font-weight:600}
+button{border-radius:28px;border:0;padding:11px 19px;font:inherit;cursor:pointer;background:var(--color);color:var(--paper);margin-right:6px}
+button:hover{opacity:.83}button.secondary{background:var(--page);color:var(--color)}
+button:disabled{opacity:.4}textarea{resize:vertical;box-sizing:border-box;width:100%;background:var(--page);color:var(--color);border:1px solid var(--line);padding:12px;border-radius:12px;font:inherit}
+input{accent-color:var(--blue)}#status,#error{color:var(--accent)}#error{position:sticky;top:0;background:var(--page);white-space:pre-wrap}
+header,aside{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}#content{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto}
+</style>
+<header><h1>浮岛互联</h1><b id="status">正在连接本机服务</b></header>
+<div id="error" role="alert"></div>
+<section id="pair">
+<h2>连接 PICO 头显</h2>
+<p>在浮岛打开电脑互联组件，点配对，输入以下局域网地址和校验码。两端出现相同的六位数后，在这里允许连接。</p>
+<div><code id="address"></code></div>
+<p>校验码随客户端启动更新。仅在可信的局域网内使用。</p>
+<div id="authorize" hidden><b id="peer"></b>　<code id="digits"></code>
+<div><button id="yes">允许此头显</button><button id="no" class="secondary">拒绝</button></div></div>
+</section>
+<section id="session" hidden>
+<aside><h2 id="device"></h2><button id="end" class="secondary">断开连接</button></aside>
+<div><label><input type="checkbox" id="keyboard"> 允许头显使用预设快捷键</label></div>
+<p>只支持音量、媒体、翻页、截图和切换窗口或桌面。快捷键作用于当前电脑，断开后自动关闭授权。</p></section>
+<main hidden id="drop">
+<section><h2>发往头显</h2><div><textarea placeholder="输入文字或链接" id="text" rows="2" maxlength="10000"></textarea></div>
+<aside><button id="push">发送文字</button><div><input type="file" id="file"><button class="secondary" id="send">发送文件</button></div></aside>
+<p id="outgoing"></p><button class="secondary" id="cancel">取消待发</button></section>
+<section><h2>来自头显</h2><p id="incoming"></p><div id="content"></div>
+<button id="get">查看或保存</button><button id="dismiss" class="secondary">清除</button></section>
+</main>
+<p>每次传一个文件，上限 12 MB。待接收内容暂存在内存，退出程序或断开连接会清空。关闭黑色控制台窗口可退出程序。</p>
+<script>
+const el=id=>document.getElementById(id), secret=location.hash.slice(1);
+let state={}, busy=false;
+async function req(path,body=null,headers={},binary=false){
+ const r=await fetch('/'+path,{method:'POST',headers:{Authorization:'Bearer '+secret,...headers},body});
+ if(!r.ok)throw Error(r.status===409?'请先处理之前的请求':r.status===413?'内容为空或过大':'请求失败，请检查连接');
+ return binary?r.blob():r.json()
+}
+function name(f){try{return decodeURIComponent(f.name.replaceAll('+',' ')).replace(/[\\/:*?"<>|\u0000-\u001F]/g,'_')}catch{return '文件'}}
+async function refresh(){
+ if(busy)return;busy=true
+ try{
+  const s=await req('local');state=s;
+  el('status').textContent=s.paired?'已连接':s.pending?'请核对验证码':'等待配对';
+  el('address').textContent=s.pair;el('pair').hidden=!!s.paired;
+  el('authorize').hidden=!s.pending;el('peer').textContent=s.pending;el('digits').textContent=s.code;
+  el('session').hidden=el('drop').hidden=!s.paired;
+  el('device').textContent='头显  '+s.paired;el('keyboard').checked=s.keys;
+  el('push').disabled=el('send').disabled=!!s.out;
+  el('outgoing').textContent=s.out?'等待头显接收  '+name(s.out):'';
+  el('cancel').hidden=!s.out;el('incoming').textContent=s.in?name(s.in)+'    '+s.in.size+' B':'暂无内容';
+  el('get').hidden=el('dismiss').hidden=!s.in
+  if(!s.paired)el('content').textContent='';
+ }catch{el('status').textContent='本机服务已断开';el('drop').hidden=el('session').hidden=el('pair').hidden=true}
+ finally{busy=false}
+}
+function bind(id,fn){el(id).onclick=async()=>{el('error').textContent='';try{await fn()}catch(e){el('error').textContent=e.message}await refresh()}}
+bind('yes',()=>req('approve',null,{'X-Code':state.code}))
+for(const [id,url]of [['end','disconnect'],['no','reject'],['dismiss','dismiss'],['cancel','cancel']])bind(id,async()=>{await req(url);el('content').textContent=''})
+bind('keyboard',()=>req('keys',null,{'X-Enable':el('keyboard').checked?'1':'0'}))
+bind('push',async()=>{if(!el('text').value.trim())throw Error('请输入文字');await req('put',el('text').value,{'X-Filename':'note.txt','X-Kind':'text'});el('text').value=''})
+bind('send',async()=>{const f=el('file').files[0];if(!f||!f.size||f.size>12582912)throw Error('请选择不超过 12 MB 的文件');await req('put',f,{'X-Filename':encodeURIComponent(f.name)});el('file').value=''})
+bind('get',async()=>{const f=state.in,h={'X-Item':f.id};const blob=await req('fetch',null,h,true);
+ if(f.type==='text')el('content').textContent=await blob.text();
+ else{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name(f);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),12000)}
+ await req('ack',null,h)
+})
+refresh();setInterval(refresh,1500)
+</script></html>

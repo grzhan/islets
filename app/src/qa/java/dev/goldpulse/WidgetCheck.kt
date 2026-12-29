@@ -47,6 +47,51 @@ class WidgetCheck:android.app.Instrumentation() {
                         s.filter(-4);s.page=17
                         write("end",libraryArt(s,palette))
                     }
+                    "pc"->withContext(Dispatchers.IO){
+                        val s=checkNotNull(PcSession.parse(args.getString("pair")!!.replace('_',' ')))
+                        val first=org.json.JSONObject(s.request("pair").decodeToString())
+                        val code=first.getString("code")
+                        File(folder,"check.txt").writeText(code)
+                        var info:org.json.JSONObject?=null
+                        for(i in 0..30){
+                            delay(600)
+                            val state=runCatching {org.json.JSONObject(s.request("state").decodeToString())}.getOrNull()
+                            if(state!=null && state.has("in") && state.optJSONObject("metrics")?.has("ram")==true){info=state;break}
+                        }
+                        val arrived=checkNotNull(info)
+                        check(!arrived.optBoolean("keys"))
+                        val h=mapOf("X-Item" to arrived.getJSONObject("in").getString("id"))
+                        check(s.request("fetch",headers=h).decodeToString()=="from-pc")
+                        s.request("ack",headers=h)
+                        s.request("put","from-pico".toByteArray(),mapOf("X-Kind" to "text","X-Filename" to "note.txt"))
+                    }
+                    "sky"->{
+                        val date=java.time.LocalDate.of(2026,2,17)
+                        check(lunarOf(date)==LunarDate(2026,1,1,false))
+                        check(termAfter(java.time.LocalDate.of(2026,6,20)).first=="夏至")
+                        for(i in -365..800 step 9){
+                            val x=date.plusDays(i.toLong())
+                            check(gregorian(lunarOf(x))==x){"lunar $x"}
+                        }
+                    }
+                    "internet"->{
+                        val bad=mutableListOf<String>()
+                        coroutineScope {
+                            (start..end).filter{it in onlineIds}.map{i->async {
+                                val pad=Pad(s,spec(i))
+                                try {
+                                    val req=checkNotNull(pad.request())
+                                    val data=withContext(Dispatchers.IO){req.load()}
+                                    check(data.length()>0)
+                                    pad.d.set("feed" to data,"fWhen" to System.currentTimeMillis(),"fKey" to req.key)
+                                    val face=Face(pad,System.currentTimeMillis(),palette).render()
+                                    validate(face);write("source$i",face)
+                                }catch(e:Exception) {bad.add("$i ${e.stackTraceToString().take(290)}")}
+                                finally {pad.close()}
+                            }}.awaitAll()
+                        }
+                        check(bad.isEmpty()){bad.joinToString()}
+                    }
                     "device"->{
                         for(i in 21..23) {
                             val pad=Pad(app.workshop,spec(i))

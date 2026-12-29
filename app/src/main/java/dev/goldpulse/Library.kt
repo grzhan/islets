@@ -192,5 +192,15 @@ internal fun Pad.example() {
         21->v.set("pct" to 78,"plugged" to false)
         22->v.set("mem" to 16000000000L,"free" to 9548394433L,"size" to 256000000000L,"usable" to 193000000000L,"up" to 29400000)
         23->v.set("kind" to "Wi-Fi","down" to 13902082,"up" to 452720,"valid" to true,"rows" to List(40){obj("down" to 15+10*kotlin.math.sin(it*.45)+it%6)})
+        31->d.save(listOf(obj("title" to "第一次到上海","date" to today.minusDays(735).toString())))
+        32->d.save(listOf("项目交付","环岛旅行","摄影展").mapIndexed{i,t->obj("title" to t,"date" to today.plusDays(3L+i*7).toString())})
+        40->d.set("total" to 93160,"rows" to listOf(obj("span" to 30940,"total" to 93160),obj("span" to 30510,"total" to 62220),obj("span" to 31710,"total" to 31710)))
+        41->d.set("feed" to feedRows(listOf(70,65,49,30,15,5,12,26).mapIndexed{i,p->obj("p" to p,"t" to now/3600000*3600000+3600000L*i,"mm" to maxOf(0.0,(p-22)*.035))}))
+        42->d.set("feed" to obj("us_aqi" to 66,"us_aqi_pm2_5" to 66,"time" to now/1000,"pm2_5" to 17,"pm10" to 35,"ozone" to 45,"nitrogen_dioxide" to 19))
+        43->d.save(List(4){obj("day" to today.toString(),"ml" to 250)})
+        44->d.set("end" to now+860000,"day" to today.toString(),"done" to 4)
+        46->d.save(listOf("苹果","三文鱼","燕麦片").mapIndexed{i,t->obj("name" to t,"a" to i,"q" to i+1,"price" to (i+1)*7.2,"got" to (i==1))})
+        47->d.save(listOf("牛奶","鸡蛋","黄油").mapIndexed{i,t->obj("name" to t,"date" to today.plusDays(1L+i*4).toString())})
+        49->d.set("run" to 64000)
     }
 }

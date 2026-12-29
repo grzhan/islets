@@ -12,10 +12,15 @@ internal fun Pad.advance(ms:Long):Long {
     }
     if(id in 21..23)runCatching {deviceSample(ms)}.onFailure {v.set("possible" to false)}
     if(id==26)sessions()
+    if(id in onlineIds)refreshData()
+    if(id==44 || id==45 || id==49)lifestyleTick(ms)
+    if(id in 28..30)store.pc.refresh()
     return when(id) {
+        40->if(d.l("start")>0)60 else 250
+        44,45,49->if(d.l("start")>0L)500 else 1000
         21->15000
         22->5000
-        23,26->1000
+        23,26,28,29,30->1000
         27->3000
         13->if(v.l("start")>0)50 else 250
         1,6,9,14,16->1000
@@ -25,4 +30,5 @@ internal fun Pad.advance(ms:Long):Long {
 @Composable
 internal fun InteractiveLayer(pad:Pad,art:Face) {
     if(pad.id==12)DrawLayer(pad)
+    if(pad.id==33 || pad.id==37)TimeDrag(pad,pad.id==37)
 }
