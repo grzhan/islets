@@ -143,7 +143,7 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
     var variantLoaded=-1
     var summary=""
     val variant get()=when(id){
-        113->d.n("season").coerceIn(0,2)
+        113->d.n("season").coerceIn(0,3)
         117->d.n("species").coerceIn(0,4)
         else->0
     }
@@ -175,7 +175,8 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
     fun nextVariant(){
         eventTime=-60f
         when(id){
-            113->d.cycle("season",3)
+            // Preserve the variant numbers already used by saved spring and autumn trees.
+            113->d.set("season" to intArrayOf(1,3,0,2)[variant])
             117->d.set("species" to ((variant+1)%5),"asleep" to false)
         }
     }
@@ -351,7 +352,7 @@ internal fun MiniatureWindow(app:IsletsApp,id:Int,modifier:Modifier){
 private val worlds=listOf("太阳系","水星","金星","地球","火星","木星","土星","天王星","海王星")
 private val weatherModes=listOf("自动","晴天","多云","下雨","下雪","雷雨")
 private fun MiniatureSession.title():String=when(id){
-    113->listOf("夏绿","秋枫","春樱")[variant]
+    113->listOf("夏绿","秋枫","春樱","冬梅")[variant]
     115->{
         val day=app.daily
         val w=day.weather

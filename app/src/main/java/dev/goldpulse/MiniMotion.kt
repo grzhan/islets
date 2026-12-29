@@ -131,6 +131,17 @@ internal class MiniMotion(private val root:Entity) {
             rotate("Crown$i",x=cos(.68f*t+.89f*i)*2.24f,z=3.32f*sin(t+1.57f*i)+6.25f*splash*sin(4.88f*t))
             size("Crown$i",1f+.021f*gust+.041f*splash)
         }
+        val winter=variant==3
+        if(winter){
+            val look=(.5f+.5f*cos(1.758f*t)).pow(6)
+            val peck=(.5f+.5f*sin(2.76f*t)).pow(9)
+            val surge=(1f-age/3.23f).coerceIn(0f,1f)
+            rotate("WinterHead",x=.131f*sin(t*2.986f)*DEG,
+                y=(-.23f+look*.841f+.044f*cos(t*7.12f))*DEG,z=(-.136f+.481f*peck+.18f*surge)*DEG)
+            rotate("WinterTail",z=(.083f*cos(1.379f*t)-.32f*peck+.16f*surge*sin(t*7))*DEG)
+            rotate("WinterBody",z=(.033f*sin(t*3.04f)+.149f*peck)*DEG)
+            size("WinterBody",1f,1f+.031f*sin(t*4.32f),1f)
+        }
         if(variant==0){
             val a=t*.69f
             at("Butterfly",.894f*sin(a)+.117f*sin(3.27f*a),1.246f+.362f*cos(1.76f*a)+.069f*sin(7.31f*t)+.152f*splash,
@@ -140,10 +151,12 @@ internal class MiniMotion(private val root:Entity) {
             rotate("WingL",z=-flap)
             rotate("WingR",z=flap)
         }else repeat(6){i->
-            val v=(t*(.147f+.01f*(i%3))+i*.3247f)%1f
-            val a=i*2.395f+.56f*sin(t*1.31f+i)
+            val rate=if(winter).083f+.006f*i else .147f+.01f*(i%3)
+            val v=(t*rate+i*.3247f)%1f
+            val a=i*2.395f+(if(winter).26f else .56f)*sin(t*1.31f+i)
+            val h=if(winter)2.547f else 2.046f
             val r=1.08f+.196f*sin(i+v*7.48f)
-            at("Drift$i",sin(a)*r,.621f+(2.046f+.27f*sin(i*6.74f))*(1-v)+.089f*sin(i+v*12.63f),cos(a)*r)
+            at("Drift$i",sin(a)*r,.621f+(h+.27f*sin(i*6.74f))*(1-v)+.089f*sin(i+v*12.63f),cos(a)*r)
             rotate("Drift$i",x=112.3f*sin(t*2.65f+i),y=(a+t*.878f)*DEG%360f,z=(.926f*t+i)*DEG%360f)
             size("Drift$i",sqrt(max(.0001f,sin(v*PI.toFloat()))))
         }

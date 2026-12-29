@@ -7,7 +7,8 @@ scenes[109]=scenes[113]=function(k){
  const jade=[0x067263,0xf7e5c5,0xb02425,0x143e76][pot],gold=0xe8ac46,silk=0xc51622;
  const fade=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)};
  const y0=volume?.474:.852,rim=volume?1.296:.765;
- const drift=[],wings=[];
+ const drift=[],wings=[],winter=volume&&season===3;
+ let bird,head,tail;
  const garden=group(root,'Garden'),base=group(garden,'Planter'),foliage=[],coins=[],drops=[],shoots=[],stemsOfBuds=[];
  const u={uT:{value:0},aspect:{value:2}};
  const point=(a,r,y)=>[r*sin(a),y,r*cos(a)];
@@ -75,7 +76,7 @@ scenes[109]=scenes[113]=function(k){
    k.shade(root,0,-.142,.12,5.1,3.62,.42)
  }
  // Curved porcelain with a dark foot and a pool of glaze along the lip.
- const clay=volume?[0x224453,0x424056,0x2b5961][season]:jade;
+ const clay=volume?[0x224453,0x424056,0x2b5961,0x23365e][season]:jade;
  function ceramic(profile){
    const n=104;
    const bowl=patch(base,n,profile.length-1,(u,v,i,j)=>{
@@ -155,6 +156,11 @@ scenes[109]=scenes[113]=function(k){
    const moss=rgb(0x254924,0x9eac43,.33+1.8*(y-y0)+.373*q);
    const c=rgb(0x3b211a,moss,(1-fade(.897,1.02,v))*fade(-.61,.003,q));
    c.multiplyScalar(.729+.53*rnd());
+   if(winter){
+     const cover=fade(-.79,-.02,q+.14)*(1-.43*fade(.82,1,v));
+     c.lerp(rgb(0xa7c7df,0xf8faff,.584+.22*q),cover);
+     return [x,y+cover*(.037+.008*q),z,c]
+   }
    return [x,y+.006*rnd(),z,c]
  },0xffffff,0,true);
  smoothJoin(top,96,32);
@@ -166,7 +172,8 @@ scenes[109]=scenes[113]=function(k){
      const vein=.5+.5*sin(14*y+5.6*p+1.67*cos(q+z*4.2)+q);
      const salt=pow(vein,9.)*.16;
      const bright=.176+.154*sin(q+y*6.2)+salt+.251*t+.151*y;
-     return rgb(c,brown?0xb99265:0xaca690,bright)
+     const stone=rgb(c,brown?0xb99265:0xaca690,bright);
+     return winter?stone.lerp(rgb(0x9ab9d9,0xe4f3ff,y),fade(.53,.68,y+.044*cos(q+5*z))):stone
    },b>1.23?1:0)
  }
  for(let i=0;i<(volume?53:37);i++){
@@ -175,10 +182,11 @@ scenes[109]=scenes[113]=function(k){
    if(i%3===1)pebble(x,z,l,.422+.432*rnd(),rnd());
    else rock(base,x,ground(x,z)+l*.117,z,l*1.33,l*.51,l,(x,y,z,f)=>{
      const v=.47+.273*y+.19*sin(7.*x+3.1*y)+.126*sin(4.16*z);
-     return rgb(0x1c461c,0xacca4f,v)
+     const grass=rgb(0x1c461c,0xacca4f,v);
+     return winter?grass.lerp(rgb(0xb6d7ee,0xfffefa,.274+.754*y),fade(-.36,.322,y)):grass
    })
  }
- for(let i=0;i<(volume?95:58);i++){
+ for(let i=0;i<(winter?21:volume?95:58);i++){
    const a=i*2.399,r=rim*(.53+.387*rnd());
    const x=r*sin(a),z=r*cos(a),h=ground(x,z)-.003;
    const l=(volume?.049:.033)+.067*rnd();
@@ -194,7 +202,7 @@ scenes[109]=scenes[113]=function(k){
    for(const [x,z,r,h] of [[-.9,.319,.247,1.252],[-.704,.247,.162,2.47],[-.743,.562,.144,1.044],
      [-1.067,.09,.129,1.26],[.86,-.43,.179,1.332],[.619,-.609,.164,1.804],[.84,.247,.144,.527]])pebble(x,z,r,h);
    // Small white wildflowers growing against the stones.
-   for(const [x,z] of [[-.639,.781],[-.567,.762],[-.538,.811],[.79,-.62],[.703,.18]]){
+   if(!winter)for(const [x,z] of [[-.639,.781],[-.567,.762],[-.538,.811],[.79,-.62],[.703,.18]]){
      const y=ground(x,z);
      const h=.073+.057*rnd();
      stick(base,[x,y,z],[x+.025,y+h,z],.005,.002,0x548931,0,5);
@@ -239,6 +247,25 @@ scenes[109]=scenes[113]=function(k){
      const oval=rootlet?.76:1;
      return [cos(a)*r*oval,sin(a)*r/oval]
    });
+   if(winter){
+     // Accumulate only on upward-facing bark. Let the snow round
+     // over its edges in the same transported frame as the wood.
+     const {position:p,normal:d,color:c}=trunk.geometry.attributes;
+     const white=color(0xedf7ff),blue=color(0x93aecc),f=new T.Color();
+     for(let i=0;i<p.count;i++){
+       const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
+       const crust=d.getY(i)+.081*cos(15*x+19*z+7*y)+.059*sin(36*z+21*x);
+       const cover=fade(.516,.749,crust);
+       if(cover===0)continue;
+       const t=Math.floor(i/(q+1))/n;
+       const h=.05*pow(cover,.821)*(.8+.21*sin(y*18+3.7*x))*min(1,(start*(1-t)+end*t)/.049);
+       p.setXYZ(i,x+d.getX(i)*h*.344,y+h,z+d.getZ(i)*h*.344);
+       f.fromBufferAttribute(c,i).lerp(rgb(blue,white,.071+.965*cover),fade(.015,.43,cover));
+       c.setXYZ(i,f.r,f.g,f.b)
+     }
+     trunk.geometry.computeVertexNormals();
+     smoothJoin(trunk,n,q,false)
+   }
    if(thick){
      const pos=trunk.geometry.attributes.position;
      for(let j=0;j<(bole?163:volume?38:23);j++){
@@ -562,8 +589,149 @@ scenes[109]=scenes[113]=function(k){
        },0xffffff)
      }
    }
+   // Double plum blossoms sit close to bare, angular branchlets. The
+   // two corollas cup the stamens at different depths. Buds face up.
+   function mei(parent,at,az,angle,r,open){
+     const p=group(parent,'',...at);
+     p.rotation.set(-angle,az,2.33*rnd(),'YXZ');
+     p.scale.setScalar(r);
+     // Radii here are expressed in units of a single blossom.
+     // Tessellate the pinhead stamens at their final physical size.
+     function bud(z,a,h,shade,finish,segments){
+       const geometry=new T.SphereGeometry(1,segments,Math.ceil(.61*segments));
+       mesh(p,geometry,shade,finish,0,0,z).scale.set(a,a,h)
+     }
+     const blush=rgb(0xc3072b,0xff5365,rnd()*.835);
+     if(!open){
+       bud(.15,.309,.283,0x67212a,0,10);
+       bud(.398,.401,.47,blush,1,16);
+       return
+     }
+     bud(.04,.333,.131,0x941323,0,10);
+     const full=.84+.41*rnd();
+     for(let i=0;i<9;i++){
+       const inner=i>=5;
+       const petal=group(p);
+       petal.rotation.z=(inner?.618+(i-5)*PI*.5:i*tau/5)+.1*rnd();
+       const curl=(inner?.411:.219)*full+.143*rnd();
+       const size=(inner?.729:1.)*(.93+.14*rnd());
+       patch(petal,8,7,(u,v)=>{
+         const t=v*2-1,theta=u*PI;
+         const x=t*(.078+.511*pow(max(0,sin(theta*.824)),.776))*(.751+.249*u);
+         const y=u*(.966-.122*t*t*u+.015*cos(t*7.83));
+         const z=.139*(inner?1:0)+u*(curl+.287*x*x)+.093*cos(theta*1.83)*u+.049*t*u;
+         const vein=pow(.5+.5*cos(t*13+u*.913),5);
+         const c=rgb(0x740725,blush,.238+.694*u+.091*vein);
+         c.lerp(color(0xff9d96),(.211+.241*inner)*pow(u,.87)*(.53+.47*abs(t)));
+         return [x*size,y*size,z,c]
+       },0xffffff,0,true)
+     }
+     for(let i=0;i<9;i++){
+       const a=i*2.398,h=.41+.205*rnd(),q=.16+.147*rnd();
+       patch(p,3,1,(u,v)=>{
+         const b=.083+.41*u+.49*u*u,w=(v-.5)*(.039+.035*(u===1));
+         return [sin(a)*b*q+w*cos(a),cos(a)*b*q-w*sin(a),.077+h*u,rgb(0xf99e2f,0xffeb87,u)]
+       },0xffffff,2)
+     }
+     bud(.254,.121,.154,0xffc54e,2,9)
+   }
+   function winterPad(g,span,i){
+     // Sweep the extremities away from the trunk and leave a clear
+     // sightline to the little white-eye perched in the lower fork.
+     const az=[1.328,-1.42,3.13,1.34,-.746,2.449,-1.641,.464][i];
+     const top=i===7,n=top?5:i===0?3:4;
+     for(let j=0;j<n;j++){
+       const a=az+(j/(n-1)-.5)*(top?4.121:i===0?1.469:2.913)+.158*(rnd()-.5);
+       const len=span*(.79+.494*rnd())*(top?.785:1);
+       const h=len*(.123+.355*rnd())+(top?.047:0);
+       const from=[0,-.009,0];
+       const knee=point(a-.244,len*.338,h*.27);
+       const crook=point(a+.087,len*.609,h*.409-.041);
+       const bend=point(a,len*.81,h*.61);
+       const tip=point(a+.133,len,h);
+       const bare=point(a+.123,len*1.093,h+.041+.113*rnd());
+       const rail=[from,knee,crook,bend,tip,bare];
+       wood(g,rail,.024+.008*rnd(),.002,.852);
+       const alt=a-(j%2?.672:-.536);
+       const kink=point(alt,len*.413,h*.39+.087);
+       const end=point(alt-.108,len*.596,h+.078);
+       wood(g,[knee,kink,end],.016,.002,.876);
+       const branch=point(a-.371,len*.836,h*.917+.014);
+       wood(g,[crook,branch,point(a-.39,len*.949,h+.097)],.012,.002,.886);
+       const r=.072+.045*rnd();
+       for(const [idx,v] of [kink,tip,bend,branch,end,bare,crook].entries()){
+         const facing=idx===0?alt:idx===1?a+.426:idx===2?a-.581:a+1.98*idx+.63*rnd();
+         const pitch=idx===0?.423:idx===3?.266:.118+.855*rnd();
+         const open=idx<2||idx===2&&j%2===1||idx===3&&j%2===0;
+         const d=point(facing,.019*cos(pitch),.012+.021*sin(pitch));
+         const pt=v.map((x,l)=>x+d[l]);
+         stick(g,v,pt,.006,.004,0x741f1e,0,5);
+         mei(g,pt,facing,pitch,r*(idx<2?1:.8),open)
+       }
+     }
+   }
+   // A winter white-eye balances on the elbow. Keep the feet on the
+   // branch as the body rises and the two long tail feathers swivel.
+   function perch(){
+     const branch=group(base,'',.768,1.252,.159);
+     branch.rotation.y=.446;
+     bird=group(branch,'WinterBody');
+     head=group(bird,'WinterHead',-.116,.293,.012);
+     tail=group(bird,'WinterTail',.112,.177,0);
+     for(const side of [-1,1]){
+       const z=side*.059;
+       sweep(branch,[[.031,.127,z],[-.016,.087,z],[-.03,-.008,z]],.009,0x514045,0,11,7);
+       for(let j=-1;j<=1;j++){
+         sweep(branch,[[-.03,0,z],[-.067,.007,z+j*.014],[-.108,-.023,z+j*.024],[-.111,-.051,z+j*.026]],u=>.008-.006*u,0x41292a,0,11,6)
+       }
+       for(let k=0;k<3;k++){
+         const f=oval(tail,.117-.027*k,-.043-.014*k,side*(.021+.011*k),.159-.02*k,.015,.029,0x515526+0x100501*k,0,13);
+         f.rotation.set(0,side*(-.142-.087*k),-.347-.126*k,'YZX')
+       }
+     }
+     const down=(o,head=false)=>{
+       const n=head?39:47,m=head?23:31;
+       const skin=patch(o,n,m,(u,v)=>{
+         const q=tau*u,y=-cos(PI*v),p=sin(PI*v),x=p*sin(q),z=p*cos(q);
+         const grain=sin(q*14.13+4.3*y+1.283*sin(y*14.2+3*q))*.037;
+         const chest=fade(-.37,.29,y+.462*x+grain);
+         const back=rgb(0x7b8531,0xcac945,.339+.47*y-.211*x+grain);
+         const cream=rgb(0xffefbf,0xfead27,fade(-.61,-.96,x-.161*y));
+         const tint=head?rgb(0xffbd24,back,fade(-.81,-.18,y-.178*x+grain)):rgb(cream,back,chest);
+         const a=head?.123:.211,b=head?.122:.154,d=head?.12:.135;
+         return [x*a-(head?0:.053*y),y*b+(head?0:.181),z*d*(1-.077*x),tint.multiplyScalar(1+grain)]
+       },0xffffff);
+       smoothJoin(skin,n,m,true,true)
+     };
+     down(bird);down(head,true);
+     for(const side of [-1,1]){
+       const g=group(head,'',-.051,.019,.106*side);
+       g.rotation.y=side===1?-.421:PI+.421;
+       oval(g,0,0,.003,.038,.035,.015,0x242717,0,16);
+       ring(g,.002,0,.011,.032,.006,0xfffeeb,0,25).rotation.x=0;
+       oval(g,0,0,.014,.023,.024,.012,0x0d0a0a,1,18);
+       oval(g,-.007,.01,.024,.006,.007,.003,0xffffff,2,9);
+       const wing=group(bird,'',.052,.19,side*.097);
+       wing.rotation.z=-.338;
+       oval(wing,.004,.013,0,.144,.089,.048,0x6a7426,0,21);
+       for(let j=0;j<9;j++){
+         const f=oval(wing,.101-.01*j,.034-.014*j,side*(.022+.015*dip(j/9)),.119-.008*j,.021,.013,
+           rgb(0x334125,0xa8a741,j*.112),0,13);
+         f.rotation.z=-.18+.049*j
+       }
+       for(let r=0;r<2;r++)for(let j=0;j<5;j++){
+         const feather=oval(wing,-.061+.058*r+.02*sin(j*.814),.044-.024*j,side*(.043+.006*sin(j*.858)),
+           .049,.022,.01,rgb(0x647024,0x9fab32,.41+.237*sin(j+2*r)),0,11);
+         feather.rotation.z=.376-.111*j
+       }
+     }
+     for(const s of [-1,1])sweep(head,[[-.093,-.005+.008*s,0],[-.136,-.006+.011*s,0],[-.204,-.013,0]],
+       u=>.025*(1-pow(u,1.65)),s<0?0x564728:0x20221a,0,13,12,(u,a,r)=>[r*cos(a)*.7,r*sin(a)]);
+   }
+   if(winter)perch();
    function pad(x,y,z,span,i){
      const g=group(garden,'Crown'+i,x,y,z);foliage.push(g);
+     if(winter){winterPad(g,span,i);return}
      const spokes=i===7?10:i===5?6:8;
      const tilt=.264*sin(2.348*i);
 
@@ -617,7 +785,7 @@ scenes[109]=scenes[113]=function(k){
      const baseRadius=[.112,.121,.086,.098,.076,.064,.071,.045][i];
      wood(base,[trace[n],joint,elbow,tip],baseRadius,.026,.967);
      // A pair of smaller rising twigs reaches the underside of each pad.
-     for(let j=0;j<2;j++){
+     if(!winter)for(let j=0;j<2;j++){
        const side=j?-.27:.271;
        const end=[tip[0]+side*r,tip[1]+.054,tip[2]+side*1.176];
        const knee=elbow.map((e,k)=>e*.79+.21*end[k]);
@@ -645,10 +813,35 @@ scenes[109]=scenes[113]=function(k){
        leaf(group(base,'',x,ground(x,z)+.034,z),a,.129,.05,.8,.09,.086)
      }
    }
-   if(sakura||maple){
+   if(winter){
+     for(let j=0;j<23;j++){
+       const a=j*2.397,d=.352+.81*rnd(),x=sin(a)*d,z=cos(a)*d;
+       const b=group(base,'',x,ground(x,z)+.048,z);
+       const m=patch(b,7,6,(u,v)=>{
+         const w=dip(u)*.034*(v*2-1),h=.017*abs(2*v-1)**2+.021*u*u;
+         return [w,h,(u-.5)*.093,rgb(0xb51631,0xff5268,u)]
+       },0xffffff);
+       m.rotation.y=a
+     }
+   }
+   if(sakura||maple||winter){
      for(let i=0;i<6;i++){
        const loose=group(garden,'Drift'+i);
-       if(sakura)petal(loose,1.06);
+       if(winter){
+         loose.userData.skipShadow=true;
+         // Six-fold branched crystals and two trailing flecks per joint.
+         const ball=.009+.009*rnd();
+         for(let j=0;j<6;j++){
+           const flake=group(loose);
+           flake.rotation.z=tau*j/6;
+           stick(flake,[0,0,0],[0,.04,0],.005,.002,0xe8f6ff,2,4);
+           for(const d of [-1,1])stick(flake,[0,.019,0],[.011*d,.031,0],.0035,.001,0xa3d0f4,2,4)
+         }
+         oval(loose,0,0,0,.013,.013,.013,0xffffff,2,6);
+         oval(loose,.193,.064,.105,ball,ball,ball,0xd6efff,2,6);
+         oval(loose,-.103,.141,-.269,ball,ball,ball,0xffffff,2,6)
+       }
+       else if(sakura)petal(loose,1.06);
        else leaf(loose,i, .102+.054*rnd(),.053,.688,0,.04);
        drift.push(loose)
      }
@@ -680,6 +873,14 @@ scenes[109]=scenes[113]=function(k){
  }
  function seasons(t,age){
    const surge=clamp(1-age/3.23);
+   if(winter){
+     const look=pow(.5+.5*cos(1.758*t),6);
+     const peck=pow(.5+.5*sin(2.76*t),9);
+     head.rotation.set(.131*sin(t*2.986),-.23+look*.841+.044*cos(t*7.12),-.136+.481*peck+.18*surge);
+     tail.rotation.z=.083*cos(1.379*t)-.32*peck+.16*surge*sin(t*7);
+     bird.rotation.z=.033*sin(t*3.04)+.149*peck;
+     bird.scale.y=1+.031*sin(t*4.32)
+   }
    if(!season){
      const p=drift[0],a=t*.69;
      p.position.set(.894*sin(a)+.117*sin(3.27*a),1.246+.362*cos(1.76*a)+.069*sin(7.31*t)+.152*surge,
@@ -687,10 +888,10 @@ scenes[109]=scenes[113]=function(k){
      p.rotation.set(.4014*sin(t*2.8)-.227,1.431*cos(a),.314*sin(2.63*a));
      wings.forEach((w,i)=>w.rotation.z=(i?1:-1)*(.458+.704*sin(31.231*t)))
    }else for(const [i,p] of drift.entries()){
-     const v=(t*(.147+.01*(i%3))+i*.3247)%1;
-     const a=i*2.395+.56*sin(t*1.31+i);
+     const v=(t*(winter?.083+.006*i:.147+.01*(i%3))+i*.3247)%1;
+     const a=i*2.395+(winter?.26:.56)*sin(t*1.31+i);
      const r=1.08+.196*sin(i+v*7.48);
-     p.position.set(sin(a)*r,.621+(2.046+.27*sin(i*6.74))*(1-v)+.089*sin(i+v*12.63),cos(a)*r);
+     p.position.set(sin(a)*r,.621+((winter?2.547:2.046)+.27*sin(i*6.74))*(1-v)+.089*sin(i+v*12.63),cos(a)*r);
      p.rotation.set(1.96*sin(t*2.65+i),a+t*.878,.926*t+i);
      p.scale.setScalar(sqrt(dip(v,1)))
    }
@@ -813,7 +1014,7 @@ scenes[109]=scenes[113]=function(k){
      const cycle=((age-contact)*2.341)%1;
      ripple.scale.setScalar(.541+.693*cycle);
 
-     if(volume){seasons(t,age);orbit([0,1.485,0],max(6.12,7.14/view.aspect),view.yaw+.19,.214+view.pitch*.71,38)}
+     if(volume){seasons(t,age);orbit([0,1.593,0],max(6.32,7.14/view.aspect),view.yaw+.19,.214+view.pitch*.71,38)}
      else {
        garden.rotation.y=-view.yaw;
        orbit([0,1.981,0],max(8.356,7.46/view.aspect),.021,.121+view.pitch*.573,32)

@@ -153,7 +153,7 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
             }
             toy.clock=old+4f
             if(i==117 || i==113) {
-                val count=if(i==117)5 else 3
+                val count=if(i==117)5 else 4
                 toy.playing=false
                 val first=toy.variant
                 val rounds=if(start==end)2 else 1
@@ -165,7 +165,8 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
                 memory("initial")
                 repeat(count*rounds){j->
                     val oldRig=toy.rig
-                    val next=(toy.variant+1)%count
+                    val cycle=if(i==113)listOf(2,0,1,3) else (0 until count).toList()
+                    val next=cycle[(cycle.indexOf(toy.variant)+1)%count]
                     toy.nextVariant()
                     withTimeout(34000){while(!toy.ready || toy.rig===oldRig || toy.variantLoaded!=next)delay(86)}
                     delay(120)
@@ -174,6 +175,14 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
                     part(name)
                     check(!toy.playing)
                     toy.draw(.76f)
+                    if(i==113 && next==3){
+                        part("WinterBody");part("WinterTail")
+                        val h=checkNotNull(part("WinterHead").components[TransformComponent::class.java])
+                        val beforeLook=h.eulerAngles
+                        toy.draw(3.51f)
+                        check(h.eulerAngles!=beforeLook)
+                        repeat(6){part("Drift$it")}
+                    }
                     log("$i switched to $next, previous rig valid=${oldRig?.valid}")
                     check(oldRig!=null && !oldRig.valid){"retired model still active"}
                     if((j+1)%count==0){

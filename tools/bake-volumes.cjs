@@ -212,5 +212,5 @@ function bake(id,variant){
 fs.mkdirSync(dest,{recursive:true});
 for(const id of tasks){
  assert(scenes[id],'Unsupported miniature');
- for(let i=0;i<(id===117?5:id===113?3:1);i++)bake(id,i)
+ for(let i=0;i<(id===117?5:id===113?4:1);i++)bake(id,i)
 }
