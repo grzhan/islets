@@ -272,16 +272,21 @@ internal fun ScenePanel(pad:Pad,card:SceneCard,active:Boolean) {
             }
             LaunchedEffect(v,visible) {
                 if(v==null||!visible)return@LaunchedEffect
-                var checks=0
+                var unreadySince=android.os.SystemClock.uptimeMillis()
                 while(isActive&&!v.gone) {
                     val result=if(v.complete)v.report() else "pending"
                     if(result=="webgpu" || result=="webgl2"){
                         if(!ready)Log.i("Islets","Scene ${pad.id} $result")
-                        ready=true;v.shown3D=true;checks=0
-                    }else if(result=="failure"||++checks>78){
-                        recover();return@LaunchedEffect
+                        ready=true;v.shown3D=true;unreadySince=0L
+                    }else{
+                        val now=android.os.SystemClock.uptimeMillis()
+                        if(unreadySince==0L)unreadySince=now
+                        ready=false;v.shown3D=false
+                        if(result=="failure" || now-unreadySince>=11700L){
+                            recover();return@LaunchedEffect
+                        }
                     }
-                    delay(if(result=="pending")110L else 7000L)
+                    delay(if(ready)4200L else 130L)
                 }
             }
             // Compose already maps these coordinates through Board.inTile. Sending

@@ -2,11 +2,12 @@
 (function(){
  let canvas=document.querySelector('canvas');
  const conf=window.CONFIG;
- let retired=false,epoch=0,hasDrawn=false;
+ let retired=false,epoch=0,hasDrawn=false,lost=false,restoreTimer=0,firstFrameTimer=0;
  const status=window.renderState={ok:false,frames:0,errors:[],lost:0};
  let studioNow=null,renderer=null,raf=0,visible=true,paused=false,last=0,next=0,dirty=true,until=0;
  let time=conf.start??1.7,level=1;
  function failure(e){
+   if(retired)return;
    status.ok=false;status.errors.push(String(e?.message||e).slice(0,160));
    if(raf)cancelAnimationFrame(raf);raf=0
  }
@@ -22,13 +23,16 @@
    status.size=[canvas.width,canvas.height];invalidate()
  }
  function invalidate(ms=0){
-   dirty=true;until=Math.max(until,performance.now()+ms);
+   if(retired)return;
+   dirty=true;
+   if(!studioNow?.still)until=Math.max(until,performance.now()+ms);
+   if(lost)return;
    if(renderer&&visible&&!raf&&!document.hidden&&!status.errors.length)raf=requestAnimationFrame(step)
  }
  function step(ms) {
    raf=0;
    try {
-     if(!visible||document.hidden||status.errors.length)return;
+     if(retired||lost||!visible||document.hidden||status.errors.length)return;
      const s=studioNow;
      const anim=!paused&&!s.still;
      if(!dirty&&!anim&&ms>=until)return;
@@ -50,7 +54,11 @@
          hasDrawn=true;
          if(renderer.gpu){
            const active=epoch;
-           renderer.ready().then(()=>{if(active===epoch&&!retired)status.ok=true},e=>fallback(e,active))
+           firstFrameTimer=setTimeout(()=>fallback(Error('GPU first frame timeout'),active),4400);
+           renderer.ready().then(()=>{
+             if(active!==epoch||retired)return;
+             clearTimeout(firstFrameTimer);status.ok=true
+           },e=>fallback(e,active))
          }else status.ok=!status.errors.length
        }
        if(status.frames===0)status.first=Math.round(performance.now());
@@ -82,28 +90,45 @@
    invalidate(220)
  }
  let queued={...conf.initial};
- window.updateState=p=>{queued={...queued,...p};sync(p)};window.interact=interact;
+ window.updateState=p=>{if(!retired){queued={...queued,...p};sync(p)}};window.interact=interact;
+ function dispose(){
+   clearTimeout(restoreTimer);clearTimeout(firstFrameTimer);
+   if(raf)cancelAnimationFrame(raf);raf=0;
+   studioNow?.release?.();
+   if(renderer&&!renderer.gpu){
+     studioNow?.scene?.traverse(m=>{
+       m.geometry?.dispose();
+       if(Array.isArray(m.material))for(const mat of m.material)mat.dispose();
+       else m.material?.dispose()
+     })
+   }
+   renderer?.dispose();renderer=null;
+   window.currentScene=studioNow=null
+ }
  window.releaseScene=()=>{
-   retired=true;epoch++;visible=false;if(raf)cancelAnimationFrame(raf);raf=0;
-   studioNow?.release?.();renderer?.dispose()
+   if(retired)return;
+   retired=true;epoch++;visible=false;dispose()
  };
  function fallback(e,when){
    if(retired||epoch!==when)return;
    status.fallback=String(e?.message||e).slice(0,320);
-   if(raf)cancelAnimationFrame(raf);
-   raf=0;status.ok=false;hasDrawn=false;last=0;
-   const old=studioNow;
-   old?.release?.();
-   renderer?.dispose();renderer=null;
+   status.ok=false;hasDrawn=false;last=next=0;
+   const resume={view:{...studioNow.view},camera:studioNow.saveCamera?.()};
+   queued={...queued,...studioNow.state};
+   dispose();
    const fresh=document.createElement('canvas');canvas.replaceWith(fresh);canvas=fresh;
-   open(false).catch(failure)
+   open(false,resume).catch(failure)
  }
  window.redrawScene=invalidate;
  window.addEventListener('resize',()=>{if(renderer)resize()});
  document.addEventListener('visibilitychange',()=>{last=0;invalidate()});
- async function open(gpu){
+ async function open(gpu,resume){
    const now=++epoch;
    studioNow=studio(THREE,conf.id,!!conf.volume,queued);
+   if(resume){
+     Object.assign(studioNow.view,resume.view);
+     studioNow.restoreCamera?.(resume.camera)
+   }
    window.currentScene=studioNow;
    if(studioNow.ready)await studioNow.ready;
    if(retired || epoch!==now)return;
@@ -140,8 +165,17 @@
    }
    status.backend=renderer.gpu?'webgpu':'webgl2';
    resize();sync(queued);
-   canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();status.lost++;status.ok=false;cancelAnimationFrame(raf);raf=0});
-   canvas.addEventListener('webglcontextrestored',()=>{hasDrawn=false;last=0;invalidate()});
+   canvas.addEventListener('webglcontextlost',e=>{
+     e.preventDefault();
+     if(retired||now!==epoch)return;
+     lost=true;status.lost++;status.ok=false;cancelAnimationFrame(raf);raf=0;
+     clearTimeout(restoreTimer);
+     restoreTimer=setTimeout(()=>{if(lost&&now===epoch)failure(Error('WebGL restore timeout'))},4600)
+   });
+   canvas.addEventListener('webglcontextrestored',()=>{
+     if(retired||now!==epoch)return;
+     clearTimeout(restoreTimer);lost=false;hasDrawn=false;last=next=0;invalidate()
+   });
    if(conf.demo){
      let press=null;
      canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);press=[e.clientX,e.clientY,0]});
@@ -161,12 +195,13 @@
        press=null
      });
      canvas.addEventListener('pointercancel',()=>press=null);
-     window.addEventListener('message',e=>{
-       if(e.source!==parent||e.data?.tag!=='islets-preview')return;
-       if(e.data.state)sync(e.data.state);
-       if(e.data.op!=null)interact(e.data.op,e.data.x,e.data.y)
-     })
    }
  }
+ // Attach once to the window. Renderer recovery replaces only the canvas.
+ if(conf.demo)window.addEventListener('message',e=>{
+   if(retired||e.source!==parent||e.data?.tag!=='islets-preview')return;
+   if(e.data.state)window.updateState(e.data.state);
+   if(e.data.op!=null)interact(e.data.op,e.data.x,e.data.y)
+ });
  open(conf.gpu!==false).catch(failure);
 })();

@@ -154,8 +154,16 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
             toy.clock=old+4f
             if(i==117 || i==113) {
                 val count=if(i==117)5 else 3
+                toy.playing=false
                 val first=toy.variant
-                repeat(count){
+                val rounds=if(start==end)2 else 1
+                fun memory(label:String){
+                    val info=android.os.Debug.MemoryInfo()
+                    android.os.Debug.getMemoryInfo(info)
+                    log("$i $label pssKiB=${info.totalPss} nativeKiB=${android.os.Debug.getNativeHeapAllocatedSize()/1024}")
+                }
+                memory("initial")
+                repeat(count*rounds){j->
                     val oldRig=toy.rig
                     val next=(toy.variant+1)%count
                     toy.nextVariant()
@@ -164,9 +172,17 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
                     check(toy.attachment!=null && toy.rig!=null)
                     val name=if(i==117)"Body" else "Crown0"
                     part(name)
-                    toy.draw(.76f);log("$i switched to $next")
+                    check(!toy.playing)
+                    toy.draw(.76f)
+                    log("$i switched to $next, previous rig valid=${oldRig?.valid}")
+                    check(oldRig!=null && !oldRig.valid){"retired model still active"}
+                    if((j+1)%count==0){
+                        delay(360)
+                        memory("round${(j+1)/count}")
+                    }
                 }
                 check(toy.variant==first)
+                toy.playing=true
             }
             if(toys.active(i)){
                 toy.playing=false;delay(260)

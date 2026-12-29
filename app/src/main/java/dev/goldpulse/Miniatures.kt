@@ -34,6 +34,8 @@ import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import com.pico.spatial.ui.platform.containers.SpatialNavigator
 import com.pico.spatial.ui.platform.stub.SpatialLaunchActivity
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import java.lang.ref.WeakReference
 import kotlin.math.*
 
@@ -50,6 +52,9 @@ internal class Miniatures(val app:IsletsApp) {
     private val pending=mutableMapOf<Int,Job>()
     private val live=mutableStateMapOf<Int,Boolean>()
     internal val sessions=mutableMapOf<Int,MiniatureSession>()
+    // Opening several models at once can otherwise queue many large
+    // texture decodes in the native loader during workspace restoration.
+    internal val slots=Semaphore(2)
     val activeCount get()=live.size
     fun active(id:Int)=live[id]==true
     private fun rememberOpen(id:Int,on:Boolean) {
@@ -120,7 +125,12 @@ class MiniatureActivity:SpatialLaunchActivity() {
 
 private fun Entity.transformOf()=checkNotNull(components[TransformComponent::class.java])
 
+internal class ModelRequest(val variant:Int) {
+    var disposed=false
+}
+
 internal class MiniatureSession(val app:IsletsApp,val id:Int) {
+    private var request:ModelRequest?=null
     val d=app.workshop.record(id)
     var status by mutableStateOf("准备中")
     var reload by mutableIntStateOf(0)
@@ -143,8 +153,12 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
     var previousTick=0L
     var motion:MiniMotion?=null
     val sound=if(id==111)Pad(app.workshop,spec(id)) else null
-    var compact by mutableStateOf(false)
-    var speed by mutableIntStateOf(1)
+    var compact:Boolean
+        get()=d.b("compact")
+        set(value){d.set("compact" to value)}
+    var speed:Int
+        get()=d.n("speed",1).coerceIn(0,2)
+        set(value){d.set("speed" to value.coerceIn(0,2))}
     val weather:Int get() {
         val manual=d.n("weather")
         if(manual==5)return 3
@@ -159,7 +173,6 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
     val thunder get()=d.n("weather")==5 || d.n("weather")==0 && (app.daily.weather?.code?:0)>=95
     val weatherNight get()=if(d.n("weather")==0)app.daily.weather?.day==false else d.b("night")
     fun nextVariant(){
-        playing=true
         eventTime=-60f
         when(id){
             113->d.cycle("season",3)
@@ -168,7 +181,7 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
     }
     fun mainAction(kind:Int=0) {
         if(!ready)return
-        playing=true
+        if(id in 111..113 || id==117)playing=true
         eventKind=kind
         eventTime=clock
         when(id) {
@@ -179,6 +192,7 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
             117->if(d.b("asleep"))d.set("asleep" to false)
             118->d.toggle("night")
         }
+        if(!playing)draw(clock)
     }
     fun tick(ms:Long) {
         val seconds=if(previousTick>0L)(ms-previousTick).coerceIn(0,117)*.001f else 0f
@@ -191,13 +205,29 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
         driver.draw(this,t)
         frames++
     }
-    fun drop(){
-        ready=false;rig=null;motion=null;attachment=null;previousTick=0
+    fun drop(owner:ModelRequest?=null){
+        if(owner!=null){
+            owner.disposed=true
+            if(request!==owner)return
+        }
+        request=null
+        val outgoing=rig
+        ready=false;rig=null;motion=null;attachment=null;previousTick=0;variantLoaded=-1
+        // SpatialView detaches children on disposal but only weakly
+        // tracks them afterwards. These GLBs are never reused by another
+        // view. Retire the whole hierarchy on the main thread immediately.
+        if(outgoing?.valid==true)outgoing.destroy()
     }
 
-    suspend fun load(content:SpatialViewContent,panel:Entity?,density:Float,variant:Int){
+    suspend fun load(content:SpatialViewContent,panel:Entity?,density:Float,owner:ModelRequest){
+        if(owner.disposed || closed || owner.variant!=variant)return
+        request=owner
+        val variant=owner.variant
+        fun current()=!closed && !owner.disposed && owner===request && variant==this.variant
+        var detached:Entity?=null
         ready=false
         status="准备中"
+        summary=""
         try {
             val local=content.localSpatialCoordinateSpace
             val size=content.convertSize(Vector3(620f*density,584f*density,550f*density),ViewCoordinateSpace.Local,local)
@@ -207,8 +237,12 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
             panel?.transformOf()?.setPosition(Vector3(0f,-.419f*span,.302f*span))
             if(panel!=null)content.addEntity(panel)
             val name="models/${id}_$variant.glb"
-            val next=Entity.loadSuspend("asset://$name")
-            if(closed || !currentCoroutineContext().isActive){next.destroy();return}
+            val next=app.miniatures.slots.withPermit {
+                if(!current())return
+                Entity.loadSuspend("asset://$name")
+            }
+            detached=next
+            if(!current() || !currentCoroutineContext().isActive)return
             val bounds=next.getVisualBounds(next,true,false)
             // The planets sweep far outside the bounds of a single initial
             // pose. Keep the dial centred and its close-up tappable.
@@ -231,18 +265,22 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
             val target=ShapeResource.createBox(spanLocal).offsetByTranslation(center)
             next.components.set(CollisionComponent(listOf(target),com.pico.spatial.core.ecs.resource.PhysicsMaterialResource(.5f,.4f,.1f)))
             content.addEntity(next)
+            detached=null // Release attached models in drop(), including on variant changes.
             rig=next
             motion=MiniMotion(next)
-            draw(0f)
+            draw(clock)
             variantLoaded=variant
             summary="size=$size mesh=$spanLocal center=$center scale=$factor joints=${next.getChildrenCount()} panel=${panel!=null}"
             Log.i("Islets","Volume ready $id $summary")
             status="";ready=true
         }catch(e:CancellationException){throw e}
         catch(e:Exception){
+            if(!current())return
             status="加载失败"
             summary=e.toString().take(311)
             Log.e("Islets","Volume $id load",e)
+        }finally{
+            detached?.let { if(it.valid)it.destroy() }
         }
     }
 }
@@ -271,14 +309,15 @@ internal fun MiniatureWindow(app:IsletsApp,id:Int,modifier:Modifier){
     }
     val variant=session.variant
     key(variant,session.reload) {
-        DisposableEffect(session,variant,session.reload){onDispose{session.drop()}}
+        val request=remember(session){ModelRequest(variant)}
+        DisposableEffect(request){onDispose{session.drop(request)}}
         val model=session.rig
         SpatialView(
             modifier=modifier.pointerInput(model){
                 if(model!=null)detectSpatialTapGesture(ctx,TargetEntity.hit(model)){session.mainAction()}
             },
             initial={content,attachments->
-                session.load(content,attachments.entity(id=BAR_3D),density,variant)
+                session.load(content,attachments.entity(id=BAR_3D),density,request)
             },
             attachments={
                 AttachmentPanel(id=BAR_3D){
@@ -292,11 +331,14 @@ internal fun MiniatureWindow(app:IsletsApp,id:Int,modifier:Modifier){
         if(!visible && session.sound?.v?.b("playing")==true)session.sound.sound(false)
         session.previousTick=0
         if(session.ready && visible && session.playing && variant==session.variantLoaded){
-            while(isActive && !session.closed && session.ready){
+            while(isActive && !session.closed && session.ready && session.playing && session.variantLoaded==session.variant){
                 session.tick(android.os.SystemClock.uptimeMillis())
                 delay(when { toys.activeCount>4->74L;toys.activeCount>2->56L;else->42L })
             }
         }
+    }
+    if(id==115 && !session.playing)LaunchedEffect(session.ready,visible,session.weather,session.weatherNight,session.thunder){
+        if(visible && session.ready)session.draw(session.clock)
     }
     if(id==115)LaunchedEffect(visible,app.daily.city.id,session.d.n("weather")){
         if(visible && session.d.n("weather")==0)while(isActive){
@@ -360,8 +402,8 @@ private fun ToyControls(toy:MiniatureSession,close:()->Unit){
                         Control(weatherModes[d.n("weather").coerceIn(weatherModes.indices)]+" ›"){toy.mainAction()}
                         if(d.n("weather")!=0){
                             Control(if(toy.weatherNight)"白天" else "夜晚"){d.toggle("night");toy.draw(toy.clock)}
-                            Control("跟随"){d.set("weather" to 0);toy.playing=true}
-                        }else Control("刷新"){toy.app.daily.refresh(force=true);toy.playing=true}
+                            Control("跟随"){d.set("weather" to 0);toy.draw(toy.clock)}
+                        }else Control("刷新"){toy.app.daily.refresh(force=true)}
                     }
                     116->{
                         Control("下一颗"){toy.mainAction()}
@@ -377,7 +419,7 @@ private fun ToyControls(toy:MiniatureSession,close:()->Unit){
                     118->Control(if(d.b("night"))"白天" else "夜晚"){toy.mainAction()}
                 }
                 if(toy.id in listOf(112,116,118))Control(listOf("慢速","常速","快速")[toy.speed]){
-                    toy.speed=(toy.speed+1)%3;toy.playing=true
+                    toy.speed=(toy.speed+1)%3
                 }
                 Control(if(toy.playing)"暂停" else "继续"){toy.playing=!toy.playing}
             }

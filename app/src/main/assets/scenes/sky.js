@@ -127,6 +127,8 @@ scenes[36]=function(k) {
  const reset=()=>{view.yaw=0;view.pitch=0;view.zoom=1;pan.set(0,0)};
  return {
    still:true,sun,north,pan,reset,maps,sphere,ready,
+   saveCamera:()=>pan.toArray(),
+   restoreCamera:p=>pan.fromArray(p),
    release(){maps.forEach(m=>m.dispose())},
    drag(dx,dy){view.yaw+=dx*tau*.693/view.zoom;view.pitch=clamp(view.pitch+dy*2.687/view.zoom,-1.569,1.569)},
    tap(x=.5,y=.5){
@@ -369,6 +371,8 @@ scenes[37]=function(k) {
  let follow=true,prev=-2;
  return {
    still:true,uniform,ready,earth,catalogSize:bytes.length/6,
+   saveCamera:()=>({follow,prev}),
+   restoreCamera:p=>{follow=p.follow;prev=p.prev},
    release(){galaxy.dispose()},
    drag(x,y){follow=false;view.yaw-=x*view.aspect*uniform.width.value*2.18;view.pitch=clamp(view.pitch+y*uniform.width.value*2.21,.056,1.568)},
    tap(){follow=true},

@@ -216,27 +216,42 @@ async function gpuStudio(canvas,s,conf,fail) {
        color:{srcFactor:'src-alpha',dstFactor:'one',operation:'add'},alpha:{srcFactor:'one',dstFactor:'one',operation:'max'}
      }}]},depthStencil:{...depthState,depthWriteEnabled:false,depthCompare:'always'}})
    ]);
-   const meshes=[],vs=[],indices=[];
+   // Count first, then fill exact-size staging buffers. A growing JS array
+   // and the typed copy otherwise coexist at the peak of a multi-card load.
+   const meshes=[];
+   let vertexCount=0,indexCount=0;
    scene.traverse(m=>{
      if(!m.isMesh||(m.material.isShaderMaterial&&!m.userData.gpuSurface&&!m.userData.gpuDraw)||m.isInstancedMesh||m.userData.gpuSkip)return;
-     const {position:p,normal:n,color:c,uv}=m.geometry.attributes;
-     const idx=m.geometry.index,base=vs.length/11,first=indices.length,mc=m.material.color||{r:1,g:1,b:1};
-     if(!p||!n)return;
-     for(let i=0;i<p.count;i++){
-       vs.push(p.getX(i),p.getY(i),p.getZ(i),n.getX(i),n.getY(i),n.getZ(i),
-         (c?c.getX(i):1)*mc.r,(c?c.getY(i):1)*mc.g,(c?c.getZ(i):1)*mc.b,uv?uv.getX(i):0,uv?uv.getY(i):0)
-     }
-     const len=idx?idx.count:p.count;
-     for(let i=0;i<len;i++)indices.push(base+(idx?idx.getX(i):i));
-     meshes.push({m,first,len,i:meshes.length})
+     const {position,normal}=m.geometry.attributes;
+     if(!position||!normal)return;
+     const len=m.geometry.index?.count??position.count;
+     meshes.push({m,base:vertexCount,first:indexCount,len,i:meshes.length});
+     vertexCount+=position.count;
+     indexCount+=len
    });
+   const vs=new Float32Array(vertexCount*11),indices=new Uint32Array(indexCount);
+   for(const {m,base,first,len} of meshes){
+     const {position:p,normal:n,color:c,uv}=m.geometry.attributes;
+     const idx=m.geometry.index,mc=m.material.color||{r:1,g:1,b:1};
+     let j=base*11;
+     for(let i=0;i<p.count;i++){
+       vs[j++]=p.getX(i);vs[j++]=p.getY(i);vs[j++]=p.getZ(i);
+       vs[j++]=n.getX(i);vs[j++]=n.getY(i);vs[j++]=n.getZ(i);
+       vs[j++]=(c?c.getX(i):1)*mc.r;
+       vs[j++]=(c?c.getY(i):1)*mc.g;
+       vs[j++]=(c?c.getZ(i):1)*mc.b;
+       vs[j++]=uv?uv.getX(i):0;vs[j++]=uv?uv.getY(i):0
+     }
+     for(let i=0;i<len;i++)indices[first+i]=base+(idx?idx.getX(i):i)
+   }
+
    function bufferOf(arr,usage){
      const b=device.createBuffer({size:Math.max(arr.byteLength,4),usage:usage|GPUBufferUsage.COPY_DST});
      device.queue.writeBuffer(b,0,arr);return b
    }
    if(spec.ordered)meshes.sort((a,b)=>a.m.renderOrder-b.m.renderOrder);
    const matData=new Float32Array(40*Math.max(1,meshes.length));
-   const vb=bufferOf(new Float32Array(vs),GPUBufferUsage.VERTEX),ib=bufferOf(new Uint32Array(indices),GPUBufferUsage.INDEX);
+   const vb=bufferOf(vs,GPUBufferUsage.VERTEX),ib=bufferOf(indices,GPUBufferUsage.INDEX);
    const uniforms=bufferOf(frame,GPUBufferUsage.UNIFORM),transforms=bufferOf(matData,GPUBufferUsage.STORAGE);
    const data=device.createBindGroup({layout:dataLayout,entries:[{binding:0,resource:{buffer:uniforms}},{binding:1,resource:{buffer:transforms}}]});
    const [effect,surface,sky,depth,front,post]=await isReady;
