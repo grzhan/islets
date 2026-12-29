@@ -89,7 +89,7 @@ function bake(id,variant){
      }
      return pixel
    });
-   const getCell=palette.grid(geo.userData.charts||(geo.userData.grid?[[0,...geo.userData.grid]]:[]),colors);
+   const getCell=palette.grid(geo.userData.charts||(geo.userData.grid?[[0,...geo.userData.grid]]:[]),colors,m.material.userData.finish===10);
    for(let j=0;j<size;j+=3){
      const face=[0,1,2].map(i=>geo.index?geo.index.getX(j+i):j+i);
      const [a,b,c]=face.map(i=>new T.Vector3().fromBufferAttribute(src.position,i));
@@ -133,7 +133,7 @@ function bake(id,variant){
      const power=k===2?.94:transparent?.041:k===1?.212:.187;
      const mat={name:'Finish_'+key,doubleSided:true,alphaMode:transparent?'BLEND':'OPAQUE',
        pbrMetallicRoughness:{baseColorFactor:[1,1,1,a],baseColorTexture:{index:tex},
-         metallicFactor:k===3?.59:k===6?.19:0,roughnessFactor:transparent?.224:[.82,.394,.91,.266,.742,.64,.328,.917,.842,.448][k]},
+         metallicFactor:k===3?.59:k===6?.19:0,roughnessFactor:transparent?.224:[.82,.394,.91,.266,.742,.64,.328,.917,.842,.448,.737][k]},
        emissiveTexture:{index:tex},emissiveFactor:[power,power,power]};
      if(optical){
        const [diffuse,emission,oneSide]=optical;

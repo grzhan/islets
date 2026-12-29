@@ -16,18 +16,46 @@ function atlas(){
    charts.push({id,w,h,pixels,x:0,y:0});
    return id
  }
- function grid(info,colors){
+ // Keep the native textile grain fixed to a chart. The enlarged map
+ // preserves every original UV knot and costs no additional primitives.
+ function nap(w,h,source,step){
+   const width=(w-1)*step+1,height=(h-1)*step+1;
+   const rgb=new Array(width*height);
+   let state=1889^w^h;
+   const random=()=>{state=(Math.imul(1664525,state)+1013904223)>>>0;return state/4294967296};
+   for(let y=0;y<height;y++){
+     let thread=0;
+     const a=Math.min(h-2,Math.floor(y/step)),v=y/step-a;
+     for(let x=0;x<width;x++){
+       const b=Math.min(w-2,Math.floor(x/step)),u=x/step-b;
+       const i=a*w+b;
+       const out=[0,0,0];
+       thread=.454*thread+.546*(random()+random()-1);
+       const edge=Math.min(1,x/4,y/4,(width-1-x)/4,(height-1-y)/4);
+       const value=1+(.067*thread+.039*(random()-.5))*edge;
+       for(let channel=0;channel<3;channel++){
+         const top=source[i][channel]*(1-u)+source[i+1][channel]*u;
+         const bot=source[i+w][channel]*(1-u)+source[i+w+1][channel]*u;
+         out[channel]=Math.min(255,Math.max(0,Math.round((top*(1-v)+bot*v)*value)))
+       }
+       rgb[y*width+x]=out
+     }
+   }
+   return tile(width,height,rgb)
+ }
+ function grid(info,colors,fabric=false){
    const cells=new Int32Array(colors.length).fill(-1);
    const uv=new Int32Array(colors.length);
    for(const [index,w,h] of info){
      assert(Number.isInteger(w)&&Number.isInteger(h)&&w>1&&h>1&&index>=0&&index+w*h<=colors.length);
      const data=colors.slice(index,index+w*h);
      if(data.every(c=>c.every((v,i)=>v===data[0][i])))continue;
-     const chart=tile(w,h,data);
+     const step=fabric&&w*h>=970&&data[0].length===3?4:1;
+     const chart=step>1?nap(w,h,data,step):tile(w,h,data);
      for(let i=0;i<w*h;i++){
        assert.equal(cells[index+i],-1);
        cells[index+i]=chart;
-       uv[index+i]=i
+       uv[index+i]=step===1?i:step*((i%w)+Math.floor(i/w)*((w-1)*step+1))
      }
    }
    return face=>{

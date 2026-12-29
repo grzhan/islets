@@ -216,10 +216,25 @@ internal class MiniMotion(private val root:Entity) {
         else rotate("Tail",y=8.71f*sin(t*2.26f),z=sin(t*(if(species==2)3.17f else 2.68f))*
             (if(asleep)4.18f else 10.71f+22.29f*energy))
         val smile=excited&&((!feeding&&age in 0.16f..0.765f)||age in .867f..1.324f)
-        val blink=asleep||t%4.93f in 2.62f..2.77f
+        val shutter=.033f+.967f*smooth((abs(t%4.93f-2.691f)-.036f)/.11f)
+        val blink=asleep||shutter<.177f
+        if(!blink && !smile){
+            size("IrisL",1f,shutter,1f)
+            size("IrisR",1f,shutter,1f)
+        }
         show("Eyes",!blink&&!smile);show("Closed",blink&&!smile);show("Grin",smile)
         show("Mouth",!excited);show("Joy",excited)
         if(excited)size("Joy",1f,if(feeding).824f+.294f*abs(sin(13f*age)) else 1f,1f)
+        show("Delight",excited)
+        if(excited)repeat(6){i->
+            val q=(age*.75f+i*.162f)%1f
+            val a=.89f+i*2.4f
+            val r=1.02f+.49f*q
+            val name="Wish$i"
+            at(name,r*sin(a),1.14f+q*1.49f,.44f+.3f*cos(a))
+            rotate(name,z=2*DEG*q)
+            size(name,max(.001f,(1-age/2.38f)*1.2f*sin(TAU/2*q)))
+        }
         show("Dream",asleep)
         if(asleep)at("Dream",0f,.043f*sin(2.91f*t),0f)
         val eat=feeding && age<1.06f
@@ -227,7 +242,7 @@ internal class MiniMotion(private val root:Entity) {
         if(eat){
             val u=smooth(age/.91f)
             val scale=when(species){1->.89f;3->.956f;4->.91f;else->1f}
-            at("Snack",.929f*(1-u)+look/DEG*scale*u,.347f+(.73f*scale-.054f)*u+.206f*sin(u*3.14159f),.948f-.08f*u)
+            at("Snack",.782f*(1-u)+look/DEG*scale*u,.632f+(.73f*scale-.339f)*u+.233f*sin(u*3.14159f),1.32f-.46f*u)
             size("Snack",max(.01f,1-smooth((age-.68f)/.38f)))
             rotate("Snack",z=216.6f*(1-u))
         }

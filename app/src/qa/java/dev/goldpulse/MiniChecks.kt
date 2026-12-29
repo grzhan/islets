@@ -134,7 +134,23 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
                     part("Titan");part("Triton");part("Galilean3");part("Photosphere");part("Cassini")
                 }
 
-                117->{check(visible("Snack"));animate(1.4f);check(!visible("Snack"))}
+                117->{
+                    check(visible("Snack") && visible("Delight"))
+                    val star=checkNotNull(part("Wish3").components[TransformComponent::class.java])
+                    val beforeStar=star.position
+                    animate(1.4f)
+                    check(!visible("Snack") && visible("Delight") && star.position!=beforeStar)
+                    animate(3f)
+                    check(!visible("Delight"))
+                    toy.draw(7.621f)
+                    check(visible("Closed") && !visible("Eyes"))
+                    toy.draw(7.721f)
+                    check(visible("Eyes") && !visible("Closed"))
+                    for(side in listOf("L","R")){
+                        val iris=checkNotNull(part("Iris$side").components[TransformComponent::class.java])
+                        check(iris.scaleVector.y in 0.4f..0.9f)
+                    }
+                }
                 118->{
                     fun checkLight(night:Boolean){
                         for(name in listOf("Lanterns","Moonlit","TreeNight","NightMill"))check(visible(name)==night){"$name at night=$night"}
@@ -175,6 +191,9 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
                     part(name)
                     check(!toy.playing)
                     toy.draw(.76f)
+                    if(i==117){
+                        part("IrisL");part("IrisR");part("Wish5");part("Snack")
+                    }
                     if(i==113 && next==3){
                         part("WinterBody");part("WinterTail")
                         val h=checkNotNull(part("WinterHead").components[TransformComponent::class.java])

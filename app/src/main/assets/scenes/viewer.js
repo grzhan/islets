@@ -25,7 +25,7 @@
  function invalidate(ms=0){
    if(retired)return;
    dirty=true;
-   if(!studioNow?.still)until=Math.max(until,performance.now()+ms);
+   if(!paused&&visible&&!studioNow?.still)until=Math.max(until,performance.now()+ms);
    if(lost)return;
    if(renderer&&visible&&!raf&&!document.hidden&&!status.errors.length)raf=requestAnimationFrame(step)
  }
@@ -73,6 +73,7 @@
    const old={...s.state};
    Object.assign(s.state,p);
    visible=s.state.active!==false;paused=!!s.state.frozen;
+   if(paused||!visible)until=0;
    if(p.level!=null&&p.level!==level){level=p.level;resize()}
    s.sync?.(s.state,old);
    invalidate(paused?0:480)

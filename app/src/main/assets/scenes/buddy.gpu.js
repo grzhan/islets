@@ -6,32 +6,69 @@ gpuPipelines[82]=s=>({
    extra.set(s.color(hue).convertLinearToSRGB().toArray());
    extra[3]=s.buddy.position.y-.254;
  },
+ geometry:`
+   fn seed2(st:vec2f)->f32{
+     var p=fract(st.xyx*vec3f(.1031,.1030,.0973));
+     p+=dot(p,p.yzx+33.33);
+     return fract((p.x+p.y)*p.z);
+   }
+   fn nap(st:vec2f)->f32{
+     let cell=floor(st);
+     let q=fract(st);
+     let a=q*q*(3.-2.*q);
+     return mix(mix(seed2(cell),seed2(cell+vec2f(1.,0.)),a.x),
+                mix(seed2(cell+vec2f(0.,1.)),seed2(cell+vec2f(1.)),a.x),a.y);
+   }
+ `,
  material:`
     let nh=sat(dot(N,H));
     let ndl=dot(N,L);
+    let facing=sat(dot(N,V));
     let hemi=sat(N.y*.5+.5);
-    let fill=mix(vec3f(.222,.132,.20),vec3f(.386,.442,.584),hemi);
-    let key=vec3f(.893,.791,.634)*(.28+.72*light)*sat(.742*ndl+.258);
-    let edge=pow(1.-sat(dot(N,V)),3.);
+    let plush=gloss==10.;
+    let fill=mix(vec3f(.227,.154,.218),vec3f(.398,.458,.591),hemi);
+    // A broad bounce at the cheeks and more directional highlights
+    // on polished shell, glossy eyes and metal than on the short pile.
+    let diffuse=mix(sat(.742*ndl+.258),sat(.63*ndl+.37),select(0.,1.,plush));
+    let direct=mix(select(.32,.486,plush),1.,light);
+    let key=vec3f(.941,.813,.671)*direct*diffuse;
+    let edge=pow(1.-facing,3.);
     let rim=sat(dot(N,normalize(vec3f(2.2,2.45,-1.3))));
     let sheen=vec3f(.74,.858,1.)*(.51*sq(rim)+edge*rim*.4);
-    let bounce=vec3f(.47,.262,.129)*sat(-N.y)*(.39+.61*light);
+    let bounce=vec3f(.45,.236,.137)*sat(-N.y)*(.39+.61*light);
     let R=reflect(-V,N);
     let reflected=pow(sat(dot(R,normalize(vec3f(.21,1.37,.16)))),11.);
     let accent=pow(sat(dot(R,normalize(vec3f(-.78,.83,.417)))),26.);
-    let spec=pow(nh,65.)*.162+pow(nh,12.)*.064+.115*reflected+.12*accent;
-    let glint=vec3f(1.,.933,.812)*spec*select(.19,.792*light+.208,gloss>.5);
+    let spec=pow(nh,65.)*.141+pow(nh,12.)*.057+.095*reflected+.1*accent;
+    let glint=vec3f(1.,.933,.812)*spec*select(.16,.792*light+.208,gloss>.5&&!plush);
     let hop=sat(1.-f.extra[0].w*2.57);
     let toes=(abs(v.world.xz)-vec2f(.393,.181))*vec2f(1.21,1.);
     let contactShade=hop*exp(-18.*dot(toes,toes))*(1.-smoothstep(.262,.296,v.world.y));
     let foot=length(vec2f(v.world.x,v.world.z*.93));
     let base=1.-.35*(1.-smoothstep(.52,1.19,foot))*(1.-smoothstep(.273,.58,v.world.y));
     let indirect=vec3f(.141,.198,.316)*edge*rim+vec3f(.106,.041,.027)*edge;
-    let bounceColor=mix(vec3f(.3,.121,.126),vec3f(1.),ambient);
-    let lit=albedo*(fill+key+sheen+bounce)*base+glint+indirect;
+    let bounceColor=mix(vec3f(.354,.161,.184),vec3f(1.),ambient);
+    var lit=albedo*(fill+key+sheen+bounce)*base+glint+indirect;
+    // Keep the fibre directions on the surface. Reduce their contrast
+    // across a subpixel footprint to avoid shimmer on mobile displays.
+    let uv=v.uv*vec2f(776.,343.);
+    let span=max(length(dpdx(uv)),length(dpdy(uv)));
+    if(plush){
+      let texel=uv+vec2f(.27*uv.y,0.);
+      let flock=nap(texel)-.5;
+      let weave=nap(vec2f(texel.x*.531,texel.y*.754))-.5;
+      let threads=flock*.187*(1.-smoothstep(.85,2.61,span))+weave*.082*(1.-smoothstep(1.43,4.36,span));
+      let velvet=pow(1.-facing,2.41)*(.33+.62*rim+.25*diffuse);
+      lit+=lit*threads+mix(albedo,vec3f(.94,.806,.784),.427)*(.36*velvet+.026*light);
+    }
+    if(gloss==3.){
+      let line=pow(sat(1.-abs(R.y-.441)*1.33),7.);
+      lit=mix(lit,albedo*(.34+.66*hemi+1.45*line+accent*1.7)+glint*1.51,.46);
+    }
     let c=lit*bounceColor*(1.-contactShade*.51);
     return vec4f(encode(select(c,albedo,gloss==2.)),1.);
  `,
+
  sky:`
    let p=uv-.5;
    let hue=f.extra[0].xyz;
