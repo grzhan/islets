@@ -62,7 +62,7 @@ gpuPipelines[75]=s=>{
    let low=vec3f(-.573,.46,.493)-p;
    let right=vec3f(.691,.551,.284)-p;
    let key=.621*softTorch(front,normal)+.149*softTorch(low,normal)+.23*softTorch(right,normal);
-   let direct=vec3f(1.,.253,.034)*key*fire*7.472;
+   let direct=vec3f(1.,.284,.056)*key*fire*6.741;
    let dots=(glowLamp(p,normal,R,0)+glowLamp(p,normal,R,1)+glowLamp(p,normal,R,2)+glowLamp(p,normal,R,3));
    let wax=lamp*dots.x;
    var color=albedo;
@@ -83,14 +83,42 @@ gpuPipelines[75]=s=>{
      coal=vec3f(.95,.063,.0029)*hot*fire;
      color*=max(.247,.231+.689*strip.z+.526*noiseMix-.349*crack);
    }
-   let ambientLight=vec3f(.069,.056,.089)+vec3f(.097,.09,.139)*sat(dot(L,normal));
-   let ao=mix(vec3f(.326,.166,.141),vec3f(1.),ambient);
-   var lit=color*(ambientLight+direct+wax)*ao+coal;
+   // Narrow window light picks out the raised arch against the warm wall.
+   // Its falloff, the mantle shadow and the shadows below the tools stay
+   // attached to the room while the fire and candles move.
+   let side=smoothstep(1.49,3.328,abs(p.x));
+   let uprights=smoothstep(.612,1.46,p.z);
+   let blue=vec3f(.426,.676,1.);
+   let window=normalize(vec3f(-3.6,6.37,3.21));
+   let wash=smoothstep(.32,3.217,p.y-.176*p.x+.137*mottle.x)*uprights;
+   let streak=.453+.547*smoothstep(-.686,.671,sin(.83*p.x-.554*p.y+.714));
+   let raking=wash*(.561+.439*streak)*(.319+.772*sat(dot(window,normal)));
+   let ambientLight=vec3f(.054,.049,.074)+vec3f(.073,.09,.124)*sat(dot(L,normal));
+   let ao=mix(vec3f(.193,.116,.083),vec3f(1.),ambient);
+   let ambientCool=blue*(.331*raking+side*.031);
+   var lit=color*(ambientLight+direct+ambientCool+wax)*ao+coal;
+   if(gloss==11.||bronze){
+      let edge=sq(1.-sat(dot(N,V)));
+      let glossTint=select(vec3f(.6,.78,.721),vec3f(.947,.69,.38),bronze);
+      lit+=glossTint*ao*(.103*pow(sat(dot(R,window)),6.)+.151*edge)*raking;
+      if(gloss==11.){
+        let crack=abs(mottle.y-.573+.192*grain.x);
+        lit*=.864+.231*noiseMix-.213*(1.-smoothstep(.004,.046,crack));
+        lit+=blue*(.088*pow(sat(dot(R,normalize(vec3f(-1.,3.,2.)))),27.)+.041*edge)*wash;
+      }
+   }
+   if(p.z<1.727&&p.y>3.784){
+     lit*=1.-.808*smoothstep(3.784,4.251,p.y)*(1.-smoothstep(2.827,3.313,abs(p.x)));
+   }
+   if(p.z<1.352&&p.y<.415&&abs(p.x)>2.33){
+     lit*=.447+.553*smoothstep(-.045,.384,p.y);
+   }
+
    if(plate&&p.z>.684){
      let reflected=normalize(vec3f(-p.x,1.332-p.y,.251-p.z));
      let glaze=pow(sat(dot(reflected,R)),5.);
      let glow=exp(-1.362*abs(p.x))*smoothstep(.82,1.266,p.z);
-     lit+=vec3f(1.,.242,.041)*(.137*glaze+.153*glow)*fire*(.391+.42*noiseMix)*ao;
+     lit+=vec3f(1.,.242,.041)*(.17*glaze+.169*glow)*fire*(.391+.42*noiseMix)*ao;
      lit+=.179*dots.y*lamp;
    }
    if(bronze||gloss==1.){
@@ -99,6 +127,18 @@ gpuPipelines[75]=s=>{
      let edge=pow(1.-sat(dot(N,V)),2.721);
      lit+=ao*(.361*metallicReflection*fire+.46*edge+dots.y*.45)*mix(lamp,albedo,.571);
      lit+=vec3f(.573,.341,.123)*pow(sat(dot(R,normalize(vec3f(-1.31,2.1,1.)))),19.)*ambient;
+   }
+   if(plate&&p.y<.091){
+     let rack=length((p.xz-vec2f(-3.946,1.781))*vec2f(1.317,1.233));
+     let tools=length(p.xz-vec2f(3.948,1.672));
+     let candles=length((vec2f(abs(p.x),p.z)-vec2f(3.031,1.473))*vec2f(1.614,2.613));
+     let base=length((vec2f(abs(p.x),p.z)-vec2f(2.33,1.19))*vec2f(1.633,1.676));
+     let ash=length((p.xz-vec2f(0.,.164))*vec2f(.523,.797));
+     let illum=(.137+.863*smoothstep(.498,1.246,rack))*(.081+.919*smoothstep(.368,.769,tools));
+     let small=(.206+.794*smoothstep(.495,1.05,candles))*(.145+.855*smoothstep(.382,.954,base));
+     lit*=illum*small*(.34+.66*smoothstep(.551,1.273,ash));
+     let reflection=exp(-1.091*abs(p.y-.041)-.972*abs(abs(p.x)-3.058))*smoothstep(1.714,2.33,p.z);
+     lit+=lamp*.035*reflection*fire*(.218+noiseMix);
    }
    if(gloss==2.){lit=albedo*(1.182+.261*fire);}
    let shaped=lit/(vec3f(1.)+.263*lit);
@@ -114,26 +154,26 @@ gpuPipelines[75]=s=>{
      let ray=(v.world-f.eye.xyz)/length0;
      let t=f.clock.x;
      let heat=f.extra[0].x;
-     let strength=.744+.236*heat+.184*f.extra[0].y;
+     let strength=.819+.251*heat+.141*f.extra[0].y;
      let px=vec2i(v.clip.xy*vec2f(textureDimensions(frontMap))/f.clock.zw);
      let z=textureLoad(frontMap,px,0);
      let n=f.axisX.w;let far=f.axisY.w;
      let depth=n*far/(far-z*(far-n));
      let end=min(2.131,max(0.,length0*(depth*v.clip.w-1.)));
      if(end<.013){return vec4f(0.);}
-     let jitter=.269+.462*fract(52.982*fract(dot(v.clip.xy,vec2f(.06711056,.00583715))));
-     let spacing=.0581;
+     let jitter=.374+.252*fract(52.982*fract(dot(v.clip.xy,vec2f(.06711056,.00583715))));
+     let spacing=.04438;
      var sum=vec3f(0.);
      var trans=1.;
      let sway=.116*sin(t*2.31)+.04*sin(t*7.39);
      let energy=flicker(t);
-     for(var i=0;i<37;i++){
+     for(var i=0;i<48;i++){
        let d=spacing*(f32(i)+jitter);
        if(d>end||trans<.017){break;}
        let p=v.world+ray*d;
        let h=(p.y-.244)/strength;
        if(h<0.||h>2.856||abs(p.x)>1.851||p.z< -.863){continue;}
-       let coord=vec3f(p.x*1.61,p.y*.956-t*1.518,p.z*1.893);
+       let coord=vec3f(p.x*1.96,p.y*.897-t*1.281,p.z*1.893);
        let first=noise(coord*1.641+vec3f(.079*t,.0,11.))*2.-1.;
        let detail=noise(coord*3.711+first*.665+vec3f(0.,-t*.271,0.))*2.-1.;
        let thread=noise(coord*7.533+first*1.714+detail*.226)*2.-1.;
@@ -144,21 +184,24 @@ gpuPipelines[75]=s=>{
        let middle=length(q*vec2f(.832,1.286));
        let right=length((q-vec2f(.683-.113*h,.031))*vec2f(.961,1.492));
        let logs=length((q-vec2f(-.128,.482))*vec2f(.473,1.961));
-       var plume=max(.583-middle-.176*h-.04*h*h,.376-left-.228*h);
-       plume=max(plume,.439-right-.26*h);
+       var plume=max(.598-middle-.171*h-.04*h*h,.429-left-.214*h);
+       plume=max(plume,.477-right-.241*h);
        plume=max(plume,.367-logs-.391*h);
        let seam=sin(10.772*q.x+3.138*first.z+q.y*3.431+2.9*h-t*2.646);
-       let hot=plume+.23*first.y+.126*detail.x+.078*thread.y+.128*seam;
+       let curl=abs(sin(6.439*q.y+5.37*h+detail.z*1.423-t*5.31));
+       let curtain=(.584+.159*first.x-.213*h)-abs(.434*q.x)-abs(2.79*q.y+.417*sin(4.62*q.x+1.22*h));
+       let fine=max(plume,curtain+.13*curl-.124);
+       let hot=fine+.208*first.y+.146*detail.x+.099*thread.y+.119*seam-.081*curl;
        let lip=smoothstep(-.025,.168,hot);
        let base=smoothstep(.016,.283,h);
-       let tip=1.-smoothstep(2.188,2.81,h);
+       let tip=(1.-smoothstep(2.188,2.81,h))*(1.-smoothstep(3.148,3.502,p.y));
        let fuel=lip*base*tip;
        let peak=exp(-19.45*abs(hot-.201));
-       let opacity=clamp((.129+.092*peak+.196*smoothstep(.13,.338,hot))*fuel,0.,.53);
-       var temp=mix(vec3f(1.046,.073,.002),vec3f(1.493,.811,.042),smoothstep(.002,.207,hot));
-       temp=mix(temp,vec3f(1.632,1.47,.862),smoothstep(.132,.394,hot-.059*h));
+       let opacity=clamp((.076+.089*peak+.129*smoothstep(.13,.338,hot))*fuel,0.,.53);
+       var temp=mix(vec3f(.997,.051,.0),vec3f(1.363,.585,.018),smoothstep(.002,.207,hot));
+       temp=mix(temp,vec3f(1.533,1.181,.661),smoothstep(.132,.394,hot-.059*h));
        temp+=vec3f(.192,.154,.067)*peak;
-       let cold=(1.-smoothstep(0.,.162,h))*(1.-lip);
+       let cold=(1.-smoothstep(.05,.321,h))*(1.16-.694*lip);
        temp=mix(temp,vec3f(.37,.43,.826),cold*.697);
        sum+=temp*(opacity*trans);
        trans*=1.-opacity;
@@ -176,7 +219,7 @@ gpuPipelines[75]=s=>{
      }
      let d=length((v.uv-f.extra[5].xy)*vec2f(.84,1.)*size);
      let fire=flicker(f.clock.x);
-     return vec4f(1.,.327,.043,sat(power*.75+(.39+f.extra[0].x*.142)*fire*exp(-5.256*d)));
+     return vec4f(1.,.327,.043,sat(power*.75+(.276+f.extra[0].x*.119)*fire*exp(-4.397*d)));
    }
  `
  }

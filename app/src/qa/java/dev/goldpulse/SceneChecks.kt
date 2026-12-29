@@ -126,6 +126,62 @@ internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Pale
         }
         error("Loading $show got ${content.pages().size} $states")
     }
+    // Split high-suspension probes into separate state machines. This also
+    // keeps the outer coroutine within Android verifier register limits.
+    suspend fun checkTank(id:Int,pad:Pad,page:WebView){
+        check(pad.v.l("feed")>0)
+        tap(id,"暂停");delay(760)
+        val frames=page.inspect().getInt("frames")
+        delay(380)
+        check(page.inspect().getInt("frames")==frames)
+        tap(id,"继续")
+        if(id==110){
+            tap(id,"近看")
+            tap(id,"慢游")
+            delay(641)
+            suspend fun probe()=content.pages().single().inspect("""JSON.stringify({
+                close:currentScene.state.close,slow:currentScene.state.slow,
+                tint:currentScene.state.decor,count:currentScene.water.fish[0].spine.length,
+                time:currentScene.view.time,flow:currentScene.water.uniforms.uT.value
+            })""")
+            val before=probe()
+            check(before.getBoolean("close") && before.getBoolean("slow") && before.getInt("count")==20)
+            delay(630)
+            val after=probe()
+            val ratio=(after.getDouble("flow")-before.getDouble("flow"))/
+                (after.getDouble("time")-before.getDouble("time"))
+            check(ratio in 0.409..0.451)
+            log("Arowana close view, slow rate=" +ratio)
+            for((n,name) in listOf("深海光","琥珀光","月光").withIndex()){
+                tap(id,name)
+                delay(383)
+                check(probe().getInt("tint")== (n+1)%3)
+                snap("light$n")
+            }
+            tap(id,"常速");tap(id,"全景");delay(333)
+            check(!probe().getBoolean("close") && !probe().getBoolean("slow"))
+        }
+    }
+    suspend fun checkHearth(id:Int,pad:Pad,page:WebView){
+        check(pad.d.n("heat")==2)
+        tap(id,"静止画面");delay(540)
+        val frames=page.inspect().getInt("frames")
+        delay(317)
+        check(page.inspect().getInt("frames")==frames)
+        for((j,heat) in listOf("旺","微","中").withIndex()){
+            tap(id,"火势 $heat")
+            delay(338)
+            val level=page.inspect("""JSON.stringify({
+                heat:currentScene.glow.heat.value,
+                lamps:currentScene.candles.length
+            })""")
+            check(level.getInt("heat")==j && level.getInt("lamps")==4)
+            snap("hearth$j")
+        }
+        tap(id,"继续画面");delay(483)
+        check(page.inspect().getInt("frames")>frames+5)
+        log("Hearth pause, 3 heat levels and resume OK")
+    }
     suspend fun sample(seconds:Int){
         val pages=content.pages()
         val before=pages.map{it.inspect()}
@@ -138,6 +194,127 @@ internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Pale
             log("${show[i]} frames/s "+frames.toFloat()/seconds+" draws "+a.optInt("calls")+" triangles "+a.optInt("triangles"))
             if(show[i]>37)check(frames>=seconds*4)
         }
+    }
+    suspend fun checkCard(id:Int){
+        show=listOf(id);ready();delay(410)
+        val pad=all.getValue(id)
+        if(!benchmark && (id==74 || id==75))sample(3)
+        if(benchmark){
+            check(id!=37)
+            tap(id,"放大")
+            delay(840)
+            val large=content.pages().single()
+            val state=large.inspect("window.currentScene.fps=120;JSON.stringify(window.renderState)")
+            log("Large $id "+state)
+            delay(510)
+            sample(6)
+            snap("bench$id")
+            tap(id,"还原");delay(280)
+            return
+        }
+        snap("scene$id")
+        val page=content.pages().single()
+        val x=if(id==36||id==37||id==82||id==109)111f else 202f
+        touch(x,152f,60f,12f)
+        check(page.inspect().optInt("touches")>0){"$id drag"}
+        touch(x,173f)
+        when(id){
+            74,110->checkTank(id,pad,page)
+            109->{check(pad.d.n("growth")==1);delay(470);snap("watering")}
+            75->checkHearth(id,pad,page)
+            37->{
+                suspend fun checkDome(guide:Int){
+                    delay(270)
+                    val inspect=content.pages().single().inspect("""JSON.stringify({
+                        count:currentScene.catalogSize,
+                        guide:currentScene.uniform.guide.value,
+                        horizon:currentScene.state.horizon.length,
+                        latitude:currentScene.uniform.forward.value.dot(currentScene.uniform.zenith.value),
+                        aim:Math.sin(currentScene.view.pitch)
+                    })""")
+                    check(inspect.getInt("count")==5044 && inspect.getInt("horizon")==9)
+                    check(inspect.getInt("guide")==guide)
+                    check(kotlin.math.abs(inspect.getDouble("latitude")-inspect.getDouble("aim"))<.0001)
+                }
+                checkDome(0)
+                tap(id,"全部连线  ›");checkDome(1);snap("selectedStars")
+                tap(id,"仅选中星座  ›");checkDome(2);snap("skyOnly")
+                tap(id,"纯净星空  ›");checkDome(0)
+                tap(id,"放大");delay(420);checkDome(0)
+                snap("large37")
+                val dragBefore=content.pages().single().inspect().optInt("touches")
+                touch(257f,158f,-82f,-85f)
+                checkDome(0);snap("pan37")
+                check(content.pages().single().inspect().optInt("touches")>dragBefore)
+                tap(id,"还原");delay(310)
+                tap(id,"今晚 21 时");checkDome(0);snap("night37")
+                touch(348f,228f,63f,0f)
+                check(pad.v.n("cursor")>0)
+                tap(id,"现在");checkDome(0)
+                check(pad.v.n("cursor")==0)
+                tap(id,"俯视");delay(390);check(content.pages().isEmpty())
+                tap(id,"仰望");ready()
+                checkDome(0)
+                return
+            }
+            36->{
+                val checkZoom=page.inspect("JSON.stringify({zoom:window.currentScene.view.zoom,terrain:window.currentScene.sphere.geometry.attributes.position.count})")
+                check(checkZoom.getDouble("zoom")>1.9 && checkZoom.getInt("terrain")>51000)
+                tap(id,"后一天");delay(360)
+                val labels=mutableListOf<String>()
+                val day0=java.time.LocalDate.of(2026,12,1)
+                for(j in 0..30){
+                    val ms=day0.plusDays(j.toLong()).atTime(12,0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+                    val moment=io.github.cosinekitty.astronomy.Time.fromMillisecondsSince1970(ms)
+                    labels+=moonLabel(ms,io.github.cosinekitty.astronomy.moonPhase(moment))
+                }
+                check(labels.toSet().size==8){"Lunar labels $labels"}
+                check(labels.count{it=="满月"}==1)
+                check(labels.windowed(2).none{it[0]==it[1] && it[0] in setOf("满月","新月","上弦月","下弦月")})
+            }
+            82->{
+                check(pad.v.l("happy")>0)
+                tap(id,"喂食");check(pad.d.n("food")==99)
+                tap(id,"哄睡");delay(420);snap("sleeping")
+                tap(id,"叫醒")
+                tap(id,"换伙伴");delay(320);snap("house")
+                tap(id,"云团兔");ready();snap("newPet")
+            }
+        }
+        tap(id,"放大");delay(620)
+        val large=content.pages().single()
+        check(large.inspect().getBoolean("ok"))
+        snap("large$id")
+        tap(id,"还原")
+    }
+    suspend fun runCards(pet:Pad){
+        if(many){
+            show=if(test==2) listOf(82,75,74,109) else listOf(110,36,37,82)
+            ready();delay(880);sample(5)
+            if(test==2){
+                val before=content.pages().first().inspect().optInt("touches")
+                touch(130f,137f,68f,18f)
+                check(content.pages().first().inspect().optInt("touches")>before){"Scaled drag"}
+                touch(135f,117f)
+                check(pet.v.l("happy")>0){"Scaled tap"}
+            }
+            snap("groupScene$test")
+        }else{
+
+            for(id in listOf(82,74,75,109,110,36,37).filter{test<4 || it==test}){
+                checkCard(id)
+            }
+        }
+        active=false
+        delay(760)
+        val pages=content.pages()
+        val suspended=pages.map{it.inspect().optInt("frames")}
+        delay(520)
+        check(pages.map{it.inspect().optInt("frames")}==suspended)
+        active=true
+        delay(630)
+        pages.forEachIndexed {i,w->if(show[i]>37)check(w.inspect().optInt("frames")>suspended[i])}
+        log("PASS")
     }
     try {
         win.addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
@@ -189,155 +366,7 @@ internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Pale
         check(water.n("growth")==2&&water.moisture(now+86_400_000L)<100)
         all.getValue(37).d.set("dome" to true)
         all.getValue(74).d.set("count" to if(many)5 else 9)
-        if(many){
-            show=if(test==2) listOf(82,75,74,109) else listOf(110,36,37,82)
-            ready();delay(880);sample(5)
-            if(test==2){
-                val before=content.pages().first().inspect().optInt("touches")
-                touch(130f,137f,68f,18f)
-                check(content.pages().first().inspect().optInt("touches")>before){"Scaled drag"}
-                touch(135f,117f)
-                check(pet.v.l("happy")>0){"Scaled tap"}
-            }
-            snap("groupScene$test")
-        }else{
-
-            for(id in listOf(82,74,75,109,110,36,37).filter{test<4 || it==test}){
-                show=listOf(id);ready();delay(410)
-                val pad=all.getValue(id)
-                if(!benchmark && (id==74 || id==75))sample(3)
-                if(benchmark){
-                    check(id!=37)
-                    tap(id,"放大")
-                    delay(840)
-                    val large=content.pages().single()
-                    val state=large.inspect("window.currentScene.fps=120;JSON.stringify(window.renderState)")
-                    log("Large $id "+state)
-                    delay(510)
-                    sample(6)
-                    snap("bench$id")
-                    tap(id,"还原");delay(280)
-                    continue
-                }
-                snap("scene$id")
-                val page=content.pages().single()
-                val x=if(id==36||id==37||id==82||id==109)111f else 202f
-                touch(x,152f,60f,12f)
-                check(page.inspect().optInt("touches")>0){"$id drag"}
-                touch(x,173f)
-                when(id){
-                    74,110->{
-                        check(pad.v.l("feed")>0)
-                        tap(id,"暂停");delay(760)
-                        val frames=page.inspect().getInt("frames")
-                        delay(380)
-                        check(page.inspect().getInt("frames")==frames)
-                        tap(id,"继续")
-                        if(id==110){
-                            tap(id,"近看")
-                            tap(id,"慢游")
-                            delay(641)
-                            suspend fun probe()=content.pages().single().inspect("""JSON.stringify({
-                                close:currentScene.state.close,slow:currentScene.state.slow,
-                                tint:currentScene.state.decor,count:currentScene.water.fish[0].spine.length,
-                                time:currentScene.view.time,flow:currentScene.water.uniforms.uT.value
-                            })""")
-                            val before=probe()
-                            check(before.getBoolean("close") && before.getBoolean("slow") && before.getInt("count")==20)
-                            delay(630)
-                            val after=probe()
-                            val ratio=(after.getDouble("flow")-before.getDouble("flow"))/
-                                (after.getDouble("time")-before.getDouble("time"))
-                            check(ratio in 0.409..0.451)
-                            log("Arowana close view, slow rate=" +ratio)
-                            for((n,name) in listOf("深海光","琥珀光","月光").withIndex()){
-                                tap(id,name)
-                                delay(383)
-                                check(probe().getInt("tint")== (n+1)%3)
-                                snap("light$n")
-                            }
-                            tap(id,"常速");tap(id,"全景");delay(333)
-                            check(!probe().getBoolean("close") && !probe().getBoolean("slow"))
-                        }
-                    }
-                    109->{check(pad.d.n("growth")==1);delay(470);snap("watering")}
-                    75->check(pad.d.n("heat")==2)
-                    37->{
-                        suspend fun checkDome(guide:Int){
-                            delay(270)
-                            val inspect=content.pages().single().inspect("""JSON.stringify({
-                                count:currentScene.catalogSize,
-                                guide:currentScene.uniform.guide.value,
-                                horizon:currentScene.state.horizon.length,
-                                latitude:currentScene.uniform.forward.value.dot(currentScene.uniform.zenith.value),
-                                aim:Math.sin(currentScene.view.pitch)
-                            })""")
-                            check(inspect.getInt("count")==5044 && inspect.getInt("horizon")==9)
-                            check(inspect.getInt("guide")==guide)
-                            check(kotlin.math.abs(inspect.getDouble("latitude")-inspect.getDouble("aim"))<.0001)
-                        }
-                        checkDome(0)
-                        tap(id,"全部连线  ›");checkDome(1);snap("selectedStars")
-                        tap(id,"仅选中星座  ›");checkDome(2);snap("skyOnly")
-                        tap(id,"纯净星空  ›");checkDome(0)
-                        tap(id,"放大");delay(420);checkDome(0)
-                        snap("large37")
-                        val dragBefore=content.pages().single().inspect().optInt("touches")
-                        touch(257f,158f,-82f,-85f)
-                        checkDome(0);snap("pan37")
-                        check(content.pages().single().inspect().optInt("touches")>dragBefore)
-                        tap(id,"还原");delay(310)
-                        tap(id,"今晚 21 时");checkDome(0);snap("night37")
-                        touch(348f,228f,63f,0f)
-                        check(pad.v.n("cursor")>0)
-                        tap(id,"现在");checkDome(0)
-                        check(pad.v.n("cursor")==0)
-                        tap(id,"俯视");delay(390);check(content.pages().isEmpty())
-                        tap(id,"仰望");ready()
-                        checkDome(0)
-                        continue
-                    }
-                    36->{
-                        val checkZoom=page.inspect("JSON.stringify({zoom:window.currentScene.view.zoom,terrain:window.currentScene.sphere.geometry.attributes.position.count})")
-                        check(checkZoom.getDouble("zoom")>1.9 && checkZoom.getInt("terrain")>51000)
-                        tap(id,"后一天");delay(360)
-                        val labels=mutableListOf<String>()
-                        val day0=java.time.LocalDate.of(2026,12,1)
-                        for(j in 0..30){
-                            val ms=day0.plusDays(j.toLong()).atTime(12,0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
-                            val moment=io.github.cosinekitty.astronomy.Time.fromMillisecondsSince1970(ms)
-                            labels+=moonLabel(ms,io.github.cosinekitty.astronomy.moonPhase(moment))
-                        }
-                        check(labels.toSet().size==8){"Lunar labels $labels"}
-                        check(labels.count{it=="满月"}==1)
-                        check(labels.windowed(2).none{it[0]==it[1] && it[0] in setOf("满月","新月","上弦月","下弦月")})
-                    }
-                    82->{
-                        check(pad.v.l("happy")>0)
-                        tap(id,"喂食");check(pad.d.n("food")==99)
-                        tap(id,"哄睡");delay(420);snap("sleeping")
-                        tap(id,"叫醒")
-                        tap(id,"换伙伴");delay(320);snap("house")
-                        tap(id,"云团兔");ready();snap("newPet")
-                    }
-                }
-                tap(id,"放大");delay(620)
-                val large=content.pages().single()
-                check(large.inspect().getBoolean("ok"))
-                snap("large$id")
-                tap(id,"还原")
-            }
-        }
-        active=false
-        delay(760)
-        val pages=content.pages()
-        val suspended=pages.map{it.inspect().optInt("frames")}
-        delay(520)
-        check(pages.map{it.inspect().optInt("frames")}==suspended)
-        active=true
-        delay(630)
-        pages.forEachIndexed {i,w->if(show[i]>37)check(w.inspect().optInt("frames")>suspended[i])}
-        log("PASS")
+        runCards(pet)
     }finally{
         reader.setOnImageAvailableListener(null,null)
         dialog.dismiss()

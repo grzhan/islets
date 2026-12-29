@@ -16,7 +16,7 @@ scenes[75]=scenes[111]=function(k) {
  if(volume)lights(.61);
  else {
    scene.add(new T.HemisphereLight(0xba8f89,0x675762,.626));
-   dir(0xedc698,.59,-3,4,5)
+   dir(0xcddfff,.829,-3,4,5)
  }
  let proxy=null;
  const glow={uT:{value:0},heat:{value:1},kick:{value:0}};
@@ -82,7 +82,7 @@ scenes[75]=scenes[111]=function(k) {
      return [.014*v*v+r*sin(a),v*.249,r*cos(a),c]
    },0xffffff,2);
    smoothJoin(fire,18,15,true,true);
-   const l=new T.PointLight(0xff9941,.125,.96,1.18);l.position.set(x,y+h+.196,z+.074);
+   const l=new T.PointLight(0xff9941,.146,1.49,1.29);l.position.set(x,y+h+.196,z+.074);
    candles.push({l,wick});scene.add(l);bloom(x,y+h+.186,z+.092,.86,.84)
  }
  function ornament(g,x,y,z,size){
@@ -108,6 +108,167 @@ scenes[75]=scenes[111]=function(k) {
    for(let i=0;i<2;i++){
      const arm=[[0,.266,0],[.279,.229,0],[.382,.114,0],[.323,.036,0],[.256,.097,0]];
      sweep(p,arm.map(([x,y,z])=>[side*x*(i?-1:1),y,z]),u=>.029-.016*u,i?iron:gold,3,18,8)
+   }
+ }
+ // Spare birch billets in a curved, strap-iron rack. The pale split
+ // ends and growth rings are separate relief, visible from either side.
+ function cradle(){
+   const p=group(base,'',-3.947,.037,1.738);
+   p.rotation.y=.051;p.scale.set(.75,.881,.788);
+   const strap=0x322b2e;
+   for(const z of [-.392,.327]){
+     const pts=[[-.632,.996,z],[-.61,.54,z],[-.523,.22,z],[-.319,.116,z],[0,.096,z],
+       [.32,.116,z],[.526,.228,z],[.612,.53,z],[.639,.996,z]];
+     sweep(p,pts,.057,strap,3,35,8,(u,a,r)=>[.437*r*cos(a),r*sin(a)]);
+     for(const d of [-1,1]){
+       box(p,d*.404,.046,z,.138,.092,.128,strap,3,.024);
+       ring(p,.633*d,.946,z,.051,.011,gold,3,13);
+       oval(p,.633*d,1.008,z,.051,.053,.051,gold,3,13);
+       oval(p,.506*d,.202,z+.055,.032,.032,.017,gold,3,11)
+     }
+   }
+   for(const d of [-1,1]){
+     stick(p,[.633*d,.978,-.39],[.633*d,.978,.324],.027,.027,strap,3);
+     stick(p,[.633*d,.978,-.198],[.633*d,.978,.142],.046,.046,0x85522a,3,16);
+     for(const z of [-.19,.125])ring(p,.633*d,.978,z,.045,.009,gold,3,14).rotation.x=0
+   }
+   const pile=[[-.341,.312,.168],[.005,.278,.174],[.348,.333,.166],
+     [-.168,.599,.193],[.174,.591,.157],[-.418,.699,.09],[.011,.897,.169],[.396,.717,.103]];
+   for(const [i,[x,y,r]] of pile.entries()){
+     const g=group(p,'',x,y,.078*sin(i*1.96));
+     g.rotation.set(.052*sin(i),-.079*sin(i*2),i*.813);
+     const depth=.566+.053*cos(4.673*i);
+     const radial=a=>r*(1+.057*sin(3*a+i)+.041*cos(8*a-2*i)+.035*sin(11*a));
+     const stock=patch(g,28,8,(u,v)=>{
+       const a=u*tau,b=radial(a)*(1+.054*sin(3.283*v+i));
+       const c=rgb(0x432721,0xb98153,.46+.276*sin(12*a+2.1*v)+.213*sin(7*a-i));
+       return [b*sin(a),b*cos(a),(2*v-1)*depth,c]
+     },0xffffff,8,true);
+     smoothJoin(stock,28,8);
+     for(const side of [-1,1]){
+       const cap=patch(g,29,10,(u,v)=>{
+         const a=u*tau,b=radial(a)*v*(1+.054*sin((side>0?3.283:0)+i));
+         const c=rgb(0x8e582d,0xf0b775,.69+.311*cos(v*24.11+sin(a)*.597)-.33*v);
+         c.lerp(color(0x352029),.789*fade(.817,1,v));
+         return [b*sin(a)+r*.083*(1-v),b*cos(a),side*depth,c]
+       },0xffffff,8,side<0);
+       smoothJoin(cap,29,10);
+       for(let j=0;j<3;j++){
+         const a=1.21*i+j*2.391;
+         patch(g,4,1,(u,v)=>{
+           const b=r*(.361+.28*j*.33+.441*u),q=a+.065*sin(7.231*u)+.049*u*v;
+           return [b*sin(q),b*cos(q),side*(depth+.0018)]
+         },0x5e3724)
+       }
+     }
+   }
+ }
+ // Brush, poker and shovel hang from a turned brass crosspiece. Their
+ // silhouettes stay readable down at a small two-column widget size.
+ function tools(){
+   const p=group(base,'',3.947,.035,1.688);
+   p.rotation.y=-.193;
+   turn(p,0,0,0,[[0,0],[.433,0],[.464,.033],[.453,.063],[.391,.089],[.237,.113],
+     [.165,.132],[.127,.181],[.081,.217],[0,.217]],iron,3,44);
+   ring(p,0,.072,0,.418,.017,gold,3,54);
+   turn(p,0,.184,0,[[.102,0],[.074,.106],[.038,.192],[.031,1.198],
+     [.052,1.248],[.068,1.31],[.059,1.398],[.036,1.46],[.068,1.477],[0,1.487]],gold,3,25);
+   for(const y of [.251,.302,1.431,1.518])ring(p,0,y,0,y<1?.093:.067,.016,iron,3,18);
+   oval(p,0,1.709,0,.085,.131,.085,0xa86736,3,20);
+   ring(p,0,1.69,0,.087,.012,gold,3,20);
+   stick(p,[-.394,1.456,.026],[.394,1.456,.026],.029,.029,iron,3,14);
+   for(const d of [-1,1])oval(p,d*.397,1.456,.026,.048,.046,.048,gold,3,12);
+   for(let j=0;j<3;j++){
+     const x=(j-1)*.273,z=j===1?.183:.093;
+     const g=group(p,'',x,1.456,z);
+     g.rotation.z=(j-1)*.053;
+     stick(g,[0,0,-z],[0,0,.038],.017,.019,gold,3);
+     ring(g,0,-.051,0,.072,.013,0xc39665,3,20).rotation.x=0;
+     turn(g,0,-.443,0,[[0,.008],[.051,.008],[.055,.041],[.035,.092],[.036,.208],
+       [.054,.257],[.051,.294],[0,.317]],0x673920,1,18);
+     for(const y of [-.424,-.38,-.19,-.146])ring(g,0,y,0,.053,.009,gold,3,16);
+     stick(g,[0,-.402,0],[0,-1.037,0],.021,.018,iron,3,11);
+     if(j===0){
+       const pan=patch(g,12,8,(u,v)=>{
+         const x=2*u-1;
+         return [(.049+.099*fade(0,.345,v))*x,-.95-.317*v,.05*v+.079*x**6]
+       },iron,3);
+       pan.rotation.y=.26;
+       stick(g,[0,-.92,0],[0,-1.051,0],.032,.03,gold,3)
+     }else if(j===1){
+       sweep(g,[[0,-1.018,0],[0,-1.188,0],[.013,-1.274,0],[.064,-1.239,0],[.095,-1.183,0]],
+         t=>.021*(1-.817*t**4),iron,3,16,7)
+     }else{
+       turn(g,0,-1.116,0,[[.097,0],[.112,.038],[.098,.09],[.041,.143],[.036,.178],[0,.178]],gold,3,20);
+       for(let i=0;i<16;i++){
+         const a=tau*i/16,b=.119+.024*cos(i*2.44);
+         stick(g,[.068*sin(a),-1.077,.062*cos(a)],[b*sin(a),-1.289+.014*cos(a*3),b*cos(a)],
+           .026,.032,i%2?0x5b3730:0x9a6d4b,0,6)
+       }
+     }
+   }
+ }
+ // Repoussé oak leaves curl up from the metalwork. Model the ridged
+ // midrib and cupped edges so they catch the light as the camera moves.
+ function leaf(p,x,y,z,size,angle,tint){
+   const g=group(p,'',x,y,z);
+   g.rotation.z=angle;
+   g.scale.setScalar(size);
+   patch(g,10,4,(u,v)=>{
+     const side=v*2-1,w=.304*pow(sin(PI*u),.84)*(.873+.181*cos(u*20.4));
+     const c=rgb(tint,0xffd384,(v===.5?.26:.063)+.165*u);
+     return [side*w+.112*u*u,u,.145*sin(u*PI)-.179*w*abs(side)+.017*sin(u*19),c]
+   },0xffffff,3,true)
+ }
+ function relief(d){
+   const g=group(base,'',2.529*d,4.128,1.254);
+   const rim=0xbe8b49,moss=0x6e7c4a;
+   // The two scrolls wind into the spandrel between arch and lintel.
+   const path=[[-1.451,0],[-.51,0],[-.206,-.038],[-.049,-.236],[-.044,-.661],
+     [-.05,-1.38],[-.11,-1.544]];
+   const spiral=[[-.089,-.954],[-.224,-.513],[-.544,-.23],[-.741,-.189],
+     [-.814,-.297],[-.7,-.361],[-.646,-.296]];
+   const vein=[[-.472,-.019],[-.364,-.083],[-.276,-.161],[-.235,-.292],
+     [-.138,-.377],[-.113,-.297],[-.174,-.274]];
+   for(const [j,pts] of [path,spiral,vein].entries()){
+     sweep(g,pts.map(([x,y])=>[x*d,y,.024]),u=>.014+.006*cos(u*PI),j?rim:gold,3,26,7)
+   }
+   ornament(g,-.336*d,-.291,.063,.496);
+   for(const [x,y,h,a] of [[-.425,-.264,.216,1.055],[-.192,-.551,.181,.711],
+     [-.115,-.539,.127,2.671],[-.064,-.738,.231,2.844],[-.741,-.184,.182,1.277],
+     [-1.046,-.022,.201,1.859]])leaf(g,x*d,y,.063,h,a*d,moss);
+   for(const [x,y] of [[-.919,-.115],[-1.226,-.052],[-.161,-.801],[-.059,-1.155],[-.547,-.333]]){
+     oval(g,d*x,y,.034,.023,.023,.019,0xe3af6f,3,10)
+   }
+ }
+ function glaze(count){
+   for(const d of [-1,1])relief(d);
+   for(let i=0;i<count;i++){
+     if(i===10)continue;
+     const a=(i+.5)*PI/count;
+     const tile=group(base,'',2.314*cos(a),1.476+2.314*sin(a),1.449);
+     tile.rotation.z=a-PI*.5;
+     const t=0xd09247;
+     for(const d of [-1,1]){
+       const p=[[0,.129],[.119,.038],[.085,-.065],[0,-.134]];
+       arc(tile,p.map(([x,y])=>[d*x,y,0]),.007,t,3,11,5);
+       if(i%2===0)leaf(tile,d*.034,-.038,.009,.092,-d*.178,0x86936d)
+     }
+     box(tile,0,0,.006,.057,.057,.024,0xffc778,3,.009).rotation.z=PI*.25;
+     if(i%2){
+       for(const y of [-.071,.071])oval(tile,0,y,.003,.012,.021,.011,gold,3,9)
+     }
+   }
+   // Narrow brass and dark marble threshold tiles.
+   for(const z of [2.352,2.628]){
+     box(base,0,.036,z,17.218,.009,.019,gold,3,.003)
+   }
+   for(let i=-23;i<=23;i++){
+     const p=group(base,'',i*.365,.036,2.487);
+     box(p,0,0,0,.359,.007,.247,i%2?0x314444:0x383237,9,.001);
+     const m=box(p,0,.006,0,.127,.006,.127,0x917357,3,0);
+     m.rotation.y=PI/4;
+     box(p,0,.011,0,.094,.005,.094,0x374141,9,0).rotation.y=PI/4
    }
  }
  // Lines of carved stone catch grazing light at the edge of each pilaster.
@@ -136,17 +297,18 @@ scenes[75]=scenes[111]=function(k) {
    for(const d of [-1,1])for(let i=0;i<4;i++)for(let j=0;j<12;j++){
      brick(base,d*2.486,.158+j*.354,-1.57+i*.7-.24*(j%2),.319,.331,.691,clay[(i+j*3)%6],.03)
    }
-   box(base,0,4.59,.9,17,2.21,.533,0x49302a);
-   box(base,0,5.911,.477,17,2.316,1.18,0x3a2722);
+   box(base,0,4.59,.9,17,2.21,.533,0x363239);
+   box(base,0,7.269,.477,32,5.211,1.18,0x3a2722);
    for(const d of [-1,1]){
-     box(base,d*5.37,1.9,.881,6.,3.8,.44,0x594136);
-     for(let j=0;j<10;j++)for(let i=0;i<3;i++){
+     box(base,d*9.37,1.9,.881,14.,3.8,.44,0x383139);
+     box(base,d*12.894,2.22,1.061,7.524,4.75,.309,0x44393c,8);
+     for(let j=0;j<10;j++)for(let i=0;i<5;i++){
        const start=i===0?2.602:(j%2?3.651:4.131)+(i-1)*1.61;
        const w=i===0?(j%2?1.028:1.508):1.593;
        brick(base,d*(start+w*.5),.24+j*.492,1.069,w,.485,.309,
-         rgb(0x6b5549,0x927166,.743*rnd()),.021)
+         rgb(0x4c454b,0x837068,.763*rnd()),.021)
      }
-     for(let n=0;n<4;n++)brick(base,d*2.318,.18+n*.351,1.076,.481,.346,.643,0xa07d63);
+     for(let n=0;n<4;n++)brick(base,d*2.318,.18+n*.351,1.076,.481,.346,.643,0x467672);
      for(const [y,a,b] of [[.13,.66,.24],[.31,.586,.094],[1.392,.629,.131],[1.47,.69,.064]]){
        brick(base,d*2.313,y,1.146,a,b,.715,0xbf9372,.024)
      }
@@ -157,6 +319,7 @@ scenes[75]=scenes[111]=function(k) {
      ironwork(d);trim(d)
    }
 
+   cradle();tools();
    const count=21;
    for(let n=0;n<count;n++) {
      const a=(n+.5)*PI/count,t=PI/count-.008;
@@ -166,7 +329,7 @@ scenes[75]=scenes[111]=function(k) {
      sh.moveTo(...vert(a-t*.5,r));sh.lineTo(...vert(a-t*.5,R));
      sh.lineTo(...vert(a+t*.5,R));sh.lineTo(...vert(a+t*.5,r));sh.closePath();
      mesh(base,new T.ExtrudeGeometry(sh,{depth:key?.584:.533,bevelSegments:2,bevelThickness:.021,bevelSize:.006,steps:1}),
-       key?0xc09970:rgb(0x8f6a53,0xc8a080,rnd()),8,0,0,.883)
+       key?0xb99164:rgb(0x245152,0x749a84,rnd()*.77),11,0,0,.883)
    }
    for(const r of [2.067,2.58]){
      const pts=Array.from({length:28},(_,i)=>[r*cos(i*PI/27),1.481+r*sin(i*PI/27),1.441]);
@@ -176,12 +339,12 @@ scenes[75]=scenes[111]=function(k) {
    // masonry. An oblique view should never see through the outside of the arch.
    patch(base,74,4,(u,v)=>{
      const x=-2.51*cos(PI*u),bottom=1.449+2.467*sin(PI*u);
-     return [x,bottom+(5.04-bottom)*v,1.221,rgb(0x61483b,0x7c5c4e,.343+.237*sin(u*18))]
+     return [x,bottom+(4.371-bottom)*v,1.221,rgb(0x162d31,0x3b6058,.416+.264*sin(u*18))]
    },0xffffff,8);
    for(const d of [-1,1]){
-     box(base,d*2.54,2.608,1.057,.152,4.676,.34,0x674739,8,.013);
-     box(base,d*2.677,2.76,1.249,.057,4.94,.144,0x89614c,8,.018);
-     box(base,d*2.723,2.76,1.227,.033,4.94,.159,0xc18e60,8,.014)
+     box(base,d*2.54,2.203,1.057,.152,4.376,.34,0x674739,8,.013);
+     box(base,d*2.677,2.331,1.249,.057,4.531,.144,0x89614c,8,.018);
+     box(base,d*2.723,2.331,1.227,.033,4.531,.159,0xc18e60,8,.014)
    }
    for(const [y,z,w,h,d] of [[4.272,1.191,6.059,.137,.358],[4.376,1.273,6.346,.087,.51],[4.543,1.342,6.566,.246,.649]])
      box(base,0,y,z,w,h,d,0x765243,8,.036);
@@ -189,17 +352,18 @@ scenes[75]=scenes[111]=function(k) {
    ornament(base,0,3.775,1.517,1.29);
    for(const [r,bead] of [[2.13,.037],[2.476,.029],[2.534,.043]]){
      const pts=Array.from({length:31},(_,j)=>[r*cos(j*PI/30),1.475+r*sin(j*PI/30),1.413]);
-     arc(base,pts,bead,0xb3835c,8,96,8)
+     arc(base,pts,bead,0x936849,8,96,8)
    }
    for(let i=0;i<count;i++){
      if(i===10)continue;
      const a=(i+.5)*PI/count;
      oval(base,2.323*cos(a),1.476+2.323*sin(a),1.431,.033,.033,.015,gold,3,10)
    }
+   glaze(count);
    // Hearth slabs and a forged iron spark guard.
-   box(base,0,-.25,0,11,.41,5.8,0x312527);
-   for(let i=-5;i<=5;i++)for(let j=0;j<4;j++){
-     brick(base,i*1.15,-.063,-1.018+1.542*j,1.135,.192,1.536,0x674a43,.026)
+   box(base,0,-.215,3.852,32,.45,18.8,0x312527,9);
+   for(let i=-7;i<=7;i++)for(let j=0;j<5;j++){
+     brick(base,i*1.15,-.063,-1.018+1.542*j,1.135,.192,1.536,0x54444a,.026)
    }
    for(let i=-6;i<=6;i++){
      stick(base,[.232*i,.208,-.8],[.232*i,.187,.899],.036,.037,iron,3);
@@ -555,38 +719,41 @@ scenes[75]=scenes[111]=function(k) {
        float x=world.x,y=world.y;
        float d=length(vec2(x*.77,(y-.81)*1.1));
        float halo=exp(-1.63*d)*(1.-smoothstep(1.31,1.63,d));
-       float intensity=.744+.236*heat+.184*kick;
+       float intensity=.819+.251*heat+.141*kick;
        vec3 sum=vec3(0.);
        float trans=1.;
-       float jitter=.269+.462*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+       float jitter=.358+.284*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
        float sway=.116*sin(uT*2.31)+.04*sin(uT*7.39);
        if(abs(x)<1.83&&y<3.58&&y>.14){
-         for(int j=0;j<28;j++){
-           vec3 p=world+ray*(-.793+.059*(float(j)+jitter));
+         for(int j=0;j<35;j++){
+           vec3 p=world+ray*(-.814+.049*(float(j)+jitter));
            float h=(p.y-.244)/intensity;
            if(h<0.||h>2.815||trans<.017)continue;
-           vec3 u=vec3(p.x*1.61,p.y*.956-uT*1.518,p.z*1.893);
+           vec3 u=vec3(p.x*1.96,p.y*.897-uT*1.281,p.z*1.893);
            vec3 v=cloud(u*1.641+vec3(.079*uT,0.,11.))*2.-1.;
            vec3 w=cloud(u*3.711+v*.665+vec3(0.,-uT*.271,0.))*2.-1.;
            vec3 thread=cloud(u*7.533+v*1.714+w*.226)*2.-1.;
            vec2 q=vec2(p.x,p.z-.171)+(.049+.179*h)*v.xz+(.089+.031*h)*w.xy+.053*thread.xz;
            q.x+=h*(.102*sin(2.486*uT-2.271*h)+sway*.496);
-           float hot=.583-length(q*vec2(.832,1.286))-.176*h-.04*h*h;
-           hot=max(hot,.439-length((q-vec2(.683-.113*h,.031))*vec2(.961,1.492))-.26*h);
-           hot=max(hot,.376-length((q+vec2(.754-.061*h,.086))*vec2(.916,1.406))-.228*h);
-           hot+=.23*v.y+.126*w.x+.078*thread.y+.128*sin(10.772*q.x+3.138*v.z+q.y*3.431+2.9*h-uT*2.646);
+           float hot=.598-length(q*vec2(.832,1.286))-.171*h-.04*h*h;
+           hot=max(hot,.477-length((q-vec2(.683-.113*h,.031))*vec2(.961,1.492))-.241*h);
+           hot=max(hot,.429-length((q+vec2(.754-.061*h,.086))*vec2(.916,1.406))-.214*h);
+           float curl=abs(sin(6.439*q.y+5.37*h+w.z*1.423-uT*5.31));
+           float sheet=(.584+.159*v.x-.213*h)-abs(.434*q.x)-abs(2.79*q.y+.417*sin(4.62*q.x+1.22*h));
+           hot=max(hot,sheet+.13*curl-.124);
+           hot+=.208*v.y+.146*w.x+.099*thread.y+.119*sin(10.772*q.x+3.138*v.z+q.y*3.431+2.9*h-uT*2.646)-.081*curl;
            float f=smoothstep(-.025,.168,hot)*smoothstep(.016,.283,h)*(1.-smoothstep(2.188,2.81,h));
            float peak=exp(-19.45*abs(hot-.201));
-           float a=clamp((.129+.092*peak+.196*smoothstep(.13,.338,hot))*f,0.,.53);
-           vec3 c=mix(vec3(1.046,.073,.002),vec3(1.493,.811,.042),smoothstep(.002,.207,hot));
-           c=mix(c,vec3(1.632,1.47,.862),smoothstep(.132,.394,hot-.059*h));
+           float a=clamp((.083+.101*peak+.142*smoothstep(.13,.338,hot))*f,0.,.53);
+           vec3 c=mix(vec3(.997,.051,.0),vec3(1.363,.585,.018),smoothstep(.002,.207,hot));
+           c=mix(c,vec3(1.533,1.181,.661),smoothstep(.132,.394,hot-.059*h));
            sum+=(c+vec3(.192,.154,.067)*peak)*a*trans;
            trans*=1.-a;
          }
        }
 
        float rim=(1.-smoothstep(1.69,2.09,abs(x)))*smoothstep(.081,.339,y)*(1.-smoothstep(3.13,3.65,y));
-       sum+=vec3(1.,.348,.03)*halo*(.62+.23*heat+.14*sin(uT*5.62));
+       sum+=vec3(1.,.348,.03)*halo*(.46+.196*heat+.116*sin(uT*5.62));
        gl_FragColor=vec4(sum*rim,(1.-trans)*rim);
      }
    `,glow,{transparent:true,depthWrite:false,premultipliedAlpha:true});
@@ -692,7 +859,7 @@ scenes[75]=scenes[111]=function(k) {
      // Keep the moving grain in object space when dragging the camera.
      base.traverse(m=>{
        const mat=m.material,finish=mat?.userData.finish;
-       if(finish!==7&&finish!==8&&finish!==9)return;
+       if(finish!==7&&finish!==8&&finish!==9&&finish!==11)return;
        mat.customProgramCacheKey=()=>'stone'+finish;
        mat.onBeforeCompile=shader=>{
          shader.uniforms.smokeField=glow.noiseTex;
@@ -707,6 +874,15 @@ scenes[75]=scenes[111]=function(k) {
              float patina=.46*grit.x+.37*mottle.y+.17*mottle.z;
              float pits=pow(max(0.,.79-patina),3.);
              diffuseColor.rgb*=clamp(.654+.681*patina-1.54*pits,.27,1.32);
+             if(wallP.y<.091){
+               float rack=length((wallP.xz-vec2(-3.946,1.781))*vec2(1.317,1.233));
+               float tools=length(wallP.xz-vec2(3.948,1.672));
+               float candles=length((vec2(abs(wallP.x),wallP.z)-vec2(3.031,1.473))*vec2(1.614,2.613));
+               float plinth=length((vec2(abs(wallP.x),wallP.z)-vec2(2.33,1.19))*vec2(1.633,1.676));
+               diffuseColor.rgb*=(.137+.863*smoothstep(.498,1.246,rack))*(.081+.919*smoothstep(.368,.769,tools));
+               diffuseColor.rgb*=(.206+.794*smoothstep(.495,1.05,candles))*(.145+.855*smoothstep(.382,.954,plinth));
+             }
+             if(wallP.z<1.727&&wallP.y>3.784)diffuseColor.rgb*=1.-.739*smoothstep(3.784,4.251,wallP.y)*(1.-smoothstep(2.827,3.313,abs(wallP.x)));
              if(wallP.z<.737&&wallP.y>1.74)diffuseColor.rgb*=1.-.782*smoothstep(1.74,3.79,wallP.y);
            `).replace('#include <normal_fragment_maps>',`
              #include <normal_fragment_maps>
@@ -714,6 +890,8 @@ scenes[75]=scenes[111]=function(k) {
            `).replace('#include <opaque_fragment>',`
              #include <opaque_fragment>
              if(FINISH_ID==9){
+               float glint=exp(-4.41*abs(3.03-abs(wallP.x)))*smoothstep(1.29,1.75,wallP.z);
+               gl_FragColor.rgb+=vec3(.068,.019,.001)*glint*(.638+.372*patina);
                float shine=exp(-1.53*abs(wallP.x))*smoothstep(.36,1.35,wallP.z);
                gl_FragColor.rgb+=vec3(.11,.022,.004)*shine*(.39+.72*patina)*(.92+.08*sin(elapsed*8.));
              }
@@ -740,7 +918,7 @@ scenes[75]=scenes[111]=function(k) {
        const a=t*5.47+2.49*i;
        wick.scale.y=.866+.127*sin(a)+.095*cos(2.216*a);
        wick.rotation.z=.162*sin(a*1.12)+.089*cos(2.49*a);
-       l.intensity=.224*wick.scale.y
+       l.intensity=.358*wick.scale.y
      }
      for(let i=0;i<tongues.length;i++){
        const p=tongues[i],a=t*4.76+i*2.13;
@@ -767,7 +945,7 @@ scenes[75]=scenes[111]=function(k) {
        p.rotation.z=.261*cos(u*9.32+i);p.scale.setScalar(.057+sin(PI*u)*(.529+i%4*.192))
      }
      if(volume)orbit([0,1.047,0],max(6.648,6.44/view.aspect),view.yaw+.25,.267+view.pitch,38);
-     else orbit([0,1.835,.522],max(8.746,13.78/view.aspect),view.yaw,.112+view.pitch,34);
+     else orbit([0,1.835,.522],9.202+clamp((1.6-view.aspect)*.963,0,.688),view.yaw,.112+view.pitch,34);
    }
  }
 };
