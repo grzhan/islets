@@ -23,9 +23,9 @@ internal fun Art.brand(app:IsletsApp) {
 }
 
 private fun Art.miniCalendar(d:LocalDate) {
-    tint(0f,0f,272f,154f,0f,col("FFF3E9"),col("E4E9F6"))
-    val c=col("192C44")
-    text("${d.monthValue} 月",23f,37f,20f,col("CA4947"),690)
+    previewSea(col("204575"),col("122845"))
+    val c=ice
+    text("${d.monthValue} 月",23f,37f,20f,sunrise,690)
     text("${d.dayOfMonth}",21f,100f,62f,c,600,spacing=-.04f)
     text(weekday(d),24f,132f,17f,c,580)
     val first=d.withDayOfMonth(1)
@@ -33,15 +33,15 @@ private fun Art.miniCalendar(d:LocalDate) {
         val idx=first.dayOfWeek.value-2+i
         val x=115f+idx%7*22
         val y=24f+idx/7*21
-        if(i==d.dayOfMonth) dot(x,y,10.2f,col("EB5549"))
-        text("$i",x,y+4f,12f,if(i==d.dayOfMonth)ice else if(idx%7>=5)col("CB6058") else c,610,center)
+        if(i==d.dayOfMonth) dot(x,y,10.2f,sunrise)
+        text("$i",x,y+4f,12f,if(i==d.dayOfMonth)inkBlue else if(idx%7>=5)col("FFBA8A") else c,610,center)
     }
 }
 private fun Art.bullion(x:Float,y:Float) {
     g.save();g.translate(x,y)
     poly(col("DA7C14"),0f,21f,39f,0f,72f,11f,81f,31f,42f,56f,0f,42f)
-    poly(col("FFBB42"),0f,21f,39f,34f,42f,56f,0f,42f)
-    poly(col("FFE49C"),0f,21f,39f,0f,72f,11f,39f,34f)
+    poly(col("FFB046"),0f,21f,39f,34f,42f,56f,0f,42f)
+    poly(col("F9D38A"),0f,21f,39f,0f,72f,11f,39f,34f)
     line(1f,21f,39f,34f,col("FFF1BF"),1.7f)
     line(39f,34f,71f,11f,col("FFF5BB"),1.7f)
     line(30f,19f,44f,11f,col("DFA63C"),2.3f)
@@ -49,19 +49,21 @@ private fun Art.bullion(x:Float,y:Float) {
     g.restore()
 }
 private fun Art.marketCard(gold:Boolean,app:IsletsApp,now:Long,on:Boolean) {
-    val c=if(gold)col("FFDA82") else col("A8B5FF")
-    tint(0f,0f,272f,154f,0f,if(gold)col("453021") else col("352C67"),if(gold)col("161719") else col("111930"))
-    glow(228f,90f,125f,if(gold)col("44FFB12B") else col("44776BFF"))
-    for(j in 0..6) line(0f,12f+22*j,272f,12f+22*j,col("0FFFFFFF"))
+    val c=if(gold)goldTint else sea
+    previewSea(if(gold)col("24435F") else col("164778"),col("0F233F"))
+    glow(228f,90f,125f,if(gold)col("2DFBA13D") else col("253B98F8"))
+    for(j in 0..4) line(0f,18f+22*j,272f,18f+22*j,col("0CA1D9FF"))
     if(gold) {
-        bullion(190f,44f);bullion(169f,75f);bullion(176f,41f)
+        g.save();g.translate(176f,38f);g.scale(.82f,.82f)
+        bullion(21f,3f);bullion(0f,34f);bullion(7f,0f)
+        g.restore()
     } else {
         g.save();g.rotate(13f,214f,82f)
         dot(219f,84f,43f,col("C25A16"))
-        dot(214f,81f,43f,col("FF9E2F"))
-        dot(214f,81f,38f,col("FFE5A2"),1.4f)
-        text("B",214f,99f,52f,Color.WHITE,870,center)
-        for(dx in listOf(206f,216f)) line(dx,57f,dx,105f,Color.WHITE,3f)
+        dot(214f,81f,43f,col("F88B41"))
+        dot(214f,81f,38f,col("FFD3A1"),1.4f)
+        text("B",214f,99f,52f,col("FFF2DC"),870,center)
+        for(dx in listOf(206f,216f)) line(dx,57f,dx,105f,col("FFF2DC"),3f)
         g.restore()
     }
     val q=app.goldPrice
@@ -80,22 +82,21 @@ private fun Art.marketCard(gold:Boolean,app:IsletsApp,now:Long,on:Boolean) {
     },20f,125f,16f,c,570)
 }
 
-internal fun hubArt(app:IsletsApp,now:Long):Art=Art(900,568).apply {
+internal fun hubArt(app:IsletsApp,now:Long,ready:Boolean=app.restored):Art=Art(900,568).apply {
     val tools=app.daily
     val current=Instant.ofEpochMilli(now)
     val local=current.atZone(ZoneId.systemDefault())
     val date=local.toLocalDate()
-    base(col("1B2E42"),col("0B1221"))
-    glow(143f,-80f,553f,col("362AAFA8"));glow(768f,535f,480f,col("234875DE"))
+    oceanBase()
     brand(app)
-    text("组件中心",212f,59f,22f,col("DBEAFA"),570)
-    rect(338f,23f,179f,52f,25f,col("20ACF3E8"))
+    text("组件中心",212f,59f,22f,sea,570)
+    rect(338f,23f,179f,52f,25f,glass)
     text("Android 组件",357f,56f,17f,sea,650)
     arrow(493f,49f,1,sea)
     hit("android","Android 组件",330,15,194,68)
-    if(!app.restored || app.groups.switching || app.warning.isNotEmpty()) text(app.warning.ifEmpty { "正在打开组件…" }.take(11),725f,57f,15f,sea,580,right)
+    if(!ready || app.groups.switching || app.warning.isNotEmpty()) text(app.warning.ifEmpty { "正在打开组件…" }.take(11),725f,57f,15f,sea,580,right)
     else {
-        rect(535f,23f,190f,52f,25f,col("2C9381FF"))
+        rect(535f,23f,190f,52f,25f,col("306AA9FF"))
         rect(558f,39f,10f,20f,3f,ice,1.8f)
         rect(573f,39f,10f,9f,2f,ice,1.8f)
         rect(573f,52f,10f,7f,2f,ice,1.8f)
@@ -103,7 +104,7 @@ internal fun hubArt(app:IsletsApp,now:Long):Art=Art(900,568).apply {
         arrow(703f,49f,1,ice)
         hit("groups","切换分组模式",530,15,200,68)
     }
-    rect(745f,23f,124f,53f,25f,col("1AFFFFFF"))
+    rect(745f,23f,124f,53f,25f,glass)
     text("收起",796f,57f,18f,ice,590,center)
     line(827f,44f,834f,51f,ice,2.3f);line(834f,51f,841f,44f,ice,2.3f)
     hit("hide","收起组件中心",734,15,146,71)
@@ -113,11 +114,11 @@ internal fun hubArt(app:IsletsApp,now:Long):Art=Art(900,568).apply {
         val top=96+n/3*231
         g.save();g.translate(left.toFloat(),top.toFloat())
         clip(0f,0f,272f,214f,25f)
-        rect(0f,0f,272f,214f,0f,if(on)col("23394A") else col("202C40"))
+        rect(0f,0f,272f,214f,0f,if(on)col("1A3B5D") else col("162F4B"))
         clip(0f,0f,272f,154f,0f)
         when(i){
             Island.Clock->{
-                tint(0f,0f,272f,154f,0f,col("225C5C"),col("0F2A37"))
+                previewSea(col("17506A"),col("0B2747"))
                 val t=current.atZone(zones[tools.zone].second)
                 face(74f,77f,60f,t,false)
                 text(zones[tools.zone].first,155f,48f,16f,sea,620)
@@ -135,7 +136,7 @@ internal fun hubArt(app:IsletsApp,now:Long):Art=Art(900,568).apply {
             }
             Island.Calendar->miniCalendar(date)
             Island.Timer->{
-                tint(0f,0f,272f,154f,0f,col("432727"),col("201927"))
+                previewSea(col("283E60"),col("152542"))
                 val f=tools.focus
                 val leftMs=f.left(now)
                 progress(75f,77f,53f,leftMs/(f.minutes*60000f))
@@ -148,20 +149,20 @@ internal fun hubArt(app:IsletsApp,now:Long):Art=Art(900,568).apply {
                 }
                 poly(coral,66f,94f,75f,85f,84f,94f)
                 poly(col("FFBE82"),68f,66f,82f,66f,75f,73f)
-                text(when {leftMs==0L->"时间到";f.until>0->"专注中";f.remaining<f.minutes*60000L->"已暂停";else->"倒计时"},147f,60f,17f,col("FFB883"),610)
+                text(when {leftMs==0L->"时间到";f.until>0->"专注中";f.remaining<f.minutes*60000L->"已暂停";else->"倒计时"},147f,60f,17f,sunrise,610)
                 text(countdown(leftMs),144f,104f,35f,ice,660,spacing=-.04f)
             }
             else->marketCard(i==Island.Gold,app,now/1000,on)
         }
         g.restore()
         text(i.title,18f,191f,19f,ice,630)
-        val c=if(on)col("082F36") else ice
-        rect(167f,164f,91f,40f,20f,if(on)sea else col("1FFFFFFF"))
+        val c=if(on)ice else sea
+        rect(167f,164f,91f,40f,20f,if(on)selectedBlue else glass)
         line(183f,184f,195f,184f,c,2.4f)
         if(!on)line(189f,178f,189f,190f,c,2.4f)
         text(if(on)"关闭" else "打开",223f,190f,16f,c,660,center)
         g.restore()
-        rect(1f,1f,270f,212f,24f,if(on)col("D268DBD6") else col("32CCDFEF"),if(on)1.8f else 1f)
+        rect(1f,1f,270f,212f,24f,if(on)col("B479D5EA") else edgeBlue,if(on)1.8f else 1f)
         g.restore()
         hit(i.name,(if(on)"关闭" else "打开")+i.title,left,top,272,214)
     }

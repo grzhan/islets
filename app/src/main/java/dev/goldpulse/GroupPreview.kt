@@ -12,9 +12,11 @@ internal suspend fun checkGroupPreview(app:IsletsApp) {
     app.deleteSharedPreferences(test)
     try {
         val r=Rail.Left
-        val group=groupArt(app)
+        val group=groupArt(app,ready=true)
         val controls=barArt(r,true,3,true)
-        val main=hubArt(app,System.currentTimeMillis())
+        val now=System.currentTimeMillis()
+        val local=java.time.ZonedDateTime.now()
+        val main=hubArt(app,now,ready=true)
         val all=app.cards().associateBy { it.key }
         val c=all.getValue("Clock")
         val keys=listOf("Clock","Bitcoin","Gold")
@@ -41,11 +43,25 @@ internal suspend fun checkGroupPreview(app:IsletsApp) {
         check(restarted.plan(r)==quad)
         val panel=app.groups.plan(Rail.Right)
         val dialog=if(panel.keys.size==3)layoutPicker(Rail.Right,panel,null,all) else layoutPicker(r,quad,null,all)
+        val zone=zones[app.daily.zone]
+        val city=app.daily.city
+        val weather=app.daily.weather
+        val focus=app.daily.focus
         withContext(Dispatchers.IO) {
-            for((name,a) in mapOf("group" to group,"edit" to controls,"home" to main,"picker" to dialog))
+            fun write(name:String,a:Art) {
                 File(app.filesDir,"rail-"+name+".png").outputStream().use {
                     a.bmp.compress(Bitmap.CompressFormat.PNG,100,it)
                 }
+            }
+            write("group",group)
+            write("edit",controls)
+            write("home",main)
+            write("picker",dialog)
+            write("calendar",Art(420,406).apply { calendarPanel(local.toLocalDate(),0) })
+            write("clock",Art(400,400).apply { clockPanel(local.withZoneSameInstant(zone.second),zone.first) })
+            write("timer",Art(408,414).apply { timerPanel(focus,now) })
+            write("weather",Art(500,370).apply { sky(city,weather,false,now/1000) })
+            write("day",Art(500,210).apply { skyline(500f,210f,true,false,city==0) })
         }
         Log.i("Islets","Group check passed: empty slot, resize, drag, reload, templates")
     } finally { app.deleteSharedPreferences(test) }

@@ -117,9 +117,9 @@ internal fun Board(app:IsletsApp,r:Rail,m:Modifier) {
         }
         Box(Modifier.offset(y=BAR.dp).size(dim.w.dp,dim.h.dp)) {
             if(editing) Canvas(Modifier.fillMaxSize()) {
-                drawRoundRect(Color(0xC5102136),cornerRadius=CornerRadius(27.dp.toPx()))
+                drawRoundRect(Color(0xD00B1D35),cornerRadius=CornerRadius(27.dp.toPx()))
                 for(y in 20 until dim.h step 32) for(x in 20 until dim.w step 32)
-                    drawCircle(Color(0x557FCBDA),1.6.dp.toPx(),Offset(x.dp.toPx(),y.dp.toPx()))
+                    drawCircle(Color(0x557BBFED),1.6.dp.toPx(),Offset(x.dp.toPx(),y.dp.toPx()))
             }
             list.forEach { raw->
                 val c=all[raw.key]?:return@forEach
@@ -203,13 +203,13 @@ private fun Handles(r:BoardSize,e:Editor,all:Map<String,Card>) {
             val c=all[raw.key]?:continue
             val t=raw.fit(r,c)
             val selected=raw.key==e.selected
-            val color=if(selected)Color(0xFF69E8DD) else Color(0xBBD9E9F9)
+            val color=if(selected)Color(sea) else Color(0xBBD9E9F9)
             val x=t.x.dp.toPx()
             val y=t.y.dp.toPx()
             val w=t.width.dp.toPx()
             val h=t.height(c).dp.toPx()
             val corner=CornerRadius(20.dp.toPx())
-            drawRoundRect(Color(if(selected)0x3344CCDD else 0x44101B32),Offset(x,y),Size(w,h),corner)
+            drawRoundRect(Color(if(selected)0x284EB6EE else 0x44101B32),Offset(x,y),Size(w,h),corner)
             drawRoundRect(color,Offset(x,y),Size(w,h),corner,Stroke(if(selected)3.5.dp.toPx() else 2.dp.toPx()))
             val handle=Offset(x+w-32.dp.toPx(),y+h-32.dp.toPx())
             drawCircle(Color(0xFF102A41),28.dp.toPx(),handle)

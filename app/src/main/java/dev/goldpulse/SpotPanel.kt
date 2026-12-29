@@ -16,9 +16,9 @@ fun drawSpot(q:Spot?,history:List<Bar>,span:Span,stale:Boolean):Bitmap {
     val g=Canvas(b); g.scale(2f,2f)
     val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
     val base=Typeface.create("sans-serif",Typeface.NORMAL)
-    val white=color("F4F8FF"); val gray=color("ABB8DB")
-    val cyan=color("52E9DA"); val pink=color("FF749D"); val violet=color("9E9CFF")
-    val orange=color("FFA046"); val mid=Paint.Align.CENTER; val right=Paint.Align.RIGHT
+    val white=ice; val gray=dim
+    val cyan=rising; val pink=falling
+    val orange=sunrise; val mid=Paint.Align.CENTER; val right=Paint.Align.RIGHT
     fun paint(col:Int,w:Float=0f,sh:Shader?=null) {
         p.shader=sh; p.pathEffect=null; p.color=col; p.strokeWidth=w
         p.style=if(w>0) Paint.Style.STROKE else Paint.Style.FILL
@@ -38,10 +38,10 @@ fun drawSpot(q:Spot?,history:List<Bar>,span:Span,stale:Boolean):Bitmap {
     }
     fun dot(x:Float,y:Float,r:Float,col:Int){paint(col);g.drawCircle(x,y,r,p)}
     g.clipPath(Path().apply{addRoundRect(0f,0f,640f,420f,36f,36f,Path.Direction.CW)})
-    paint(Color.WHITE,sh=LinearGradient(0f,0f,540f,420f,color("141734"),color("070E22"),Shader.TileMode.CLAMP));g.drawPaint(p)
-    glow(64f,-25f,320f,color("536647D2")); glow(570f,100f,256f,color("232D83FF"))
-    glow(55f,41f,42f,color("5CFF8817"))
-    dot(54f,41f,22f,orange)
+    paint(Color.WHITE,sh=LinearGradient(0f,0f,540f,420f,marine,deepSea,Shader.TileMode.CLAMP));g.drawPaint(p)
+    glow(64f,-25f,320f,color("343578C8")); glow(570f,100f,256f,color("1A4EC9E0"))
+    glow(55f,41f,42f,color("36FF8817"))
+    dot(54f,41f,22f,color("EE863E"))
     g.save(); g.rotate(14f,54f,41f)
     text("B",54f,51f,29f,Color.WHITE,870,mid)
     for(x in listOf(49.5f,55f)) {
@@ -49,12 +49,12 @@ fun drawSpot(q:Spot?,history:List<Bar>,span:Span,stale:Boolean):Bitmap {
     }
     g.restore()
     text("BTC / USD",89f,50f,26f,white,710)
-    box(231f,25f,288f,55f,9f,color("28A597FF"))
-    text("现货",259.5f,46f,16.5f,color("D3C8FF"),600,mid)
-    box(309f,21f,390f,59f,14f,color("21FACC68"))
-    val gold=color("FFDD93")
-    text("组件",340f,46f,17f,gold,600,mid)
-    line(363f,45f,374f,34f,gold,2f);line(364f,34f,374f,34f,gold,2f);line(374f,34f,374f,44f,gold,2f)
+    box(231f,25f,288f,55f,9f,glass)
+    text("现货",259.5f,46f,16.5f,skyBlue,600,mid)
+    box(309f,21f,390f,59f,14f,glass)
+    val link=sea
+    text("组件",340f,46f,17f,link,600,mid)
+    line(363f,45f,374f,34f,link,2f);line(364f,34f,374f,34f,link,2f);line(374f,34f,374f,44f,link,2f)
     val title=when {q==null -> "连接行情";stale -> "报价已过期";else -> "实时中间价"}
     val tc=if(stale)orange else cyan
     val tw=text(title,606f,48f,19f,tc,580,right)
@@ -69,7 +69,7 @@ fun drawSpot(q:Spot?,history:List<Bar>,span:Span,stale:Boolean):Bitmap {
         val accent=if(change>=0)cyan else pink
         val dollars=valStr.substringBefore(".")
         val num=text(dollars,30f,127f,if(dollars.length<=6)72f else 63f,white,610,space=-.029f)
-        text("."+valStr.substringAfter("."),32f+num,127f,53f,color("B3ACFF"),570,space=-.025f)
+        text("."+valStr.substringAfter("."),32f+num,127f,53f,skyBlue,570,space=-.025f)
         val pct=if(q.open==null)"—" else String.format(Locale.US,"%+.2f%%",change*100/q.open)
         box(448f,77f,608f,120f,14f,(accent and 0xffffff) or 0x20000000)
         text(pct,528f,108f,28f,accent,650,mid)
@@ -93,10 +93,10 @@ fun drawSpot(q:Spot?,history:List<Bar>,span:Span,stale:Boolean):Bitmap {
             val half=(step*.35f).coerceIn(1.1f,5f)
             for (i in 0..3) {
                 val y=179f+29f*i
-                line(33f,y,607f,y,color("1C8591CE"),.9f)
+                line(33f,y,607f,y,color("2C9ACAE8"),.9f)
             }
             val lineY=py(q.last)
-            paint(color("809DAAFF"),.9f);p.pathEffect=DashPathEffect(floatArrayOf(3f,4f),0f)
+            paint(color("8095CFF7"),.9f);p.pathEffect=DashPathEffect(floatArrayOf(3f,4f),0f)
             g.drawLine(33f,lineY,607f,lineY,p)
             data.forEachIndexed { i,v ->
                 val x=33f+step*(i+.5f)
@@ -112,23 +112,23 @@ fun drawSpot(q:Spot?,history:List<Bar>,span:Span,stale:Boolean):Bitmap {
                 val t=if(i==3)q.time else data[(i*data.lastIndex/3f).roundToInt()].t
                 val align=when(i){0->Paint.Align.LEFT;3->right;else->mid}
                 text(fmtTime(t,if(span==Span.WEEK || span==Span.MONTH)"MM/dd" else "HH:mm"),
-                    33f+572f*i/3f,312f,16f,if(i==3)violet else gray,500,align)
+                    33f+572f*i/3f,312f,16f,if(i==3)skyBlue else gray,500,align)
             }
         }
-        line(32f,328f,608f,328f,color("2AADB4E3"))
+        line(32f,328f,608f,328f,color("26FFFFFF"))
         listOf("24h 高" to q.hi,"24h 低" to q.lo).forEachIndexed { i,(name,v) ->
             val x=32f+145f*i
             text(name,x,359f,16f,gray)
             text(v?.let { formatPrice(it) }?:"—",x,389f,21f,white,590)
         }
-        box(326f,343f,614f,397f,18f,color("1CBCBBFF"))
+        box(326f,343f,614f,397f,18f,glass)
         Span.entries.forEachIndexed { i,v ->
             val x=TAB_X+i*TAB_W.toFloat()
-            if(span==v) box(x+2.5f,346.5f,x+TAB_W-2.5f,393.5f,14.5f,color("B8B3FF"))
-            text(v.label,x+TAB_W/2,376f,16.5f,if(span==v)color("141838")else gray,600,mid)
+            if(span==v) box(x+2.5f,346.5f,x+TAB_W-2.5f,393.5f,14.5f,selectedBlue)
+            text(v.label,x+TAB_W/2,376f,16.5f,if(span==v)ice else gray,600,mid)
         }
     }
-    paint(Color.WHITE,1.6f,LinearGradient(0f,0f,600f,420f,color("AFBBA3FF"),color("458BAFFF"),Shader.TileMode.CLAMP))
+    paint(Color.WHITE,1.6f,LinearGradient(0f,0f,600f,420f,color("70A6D2F3"),edgeBlue,Shader.TileMode.CLAMP))
     g.drawRoundRect(1f,1f,639f,419f,36f,36f,p)
     return b
 }

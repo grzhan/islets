@@ -1,22 +1,21 @@
 package dev.goldpulse
 
-private val railColors=listOf(sea,col("B4B4FF"),col("FFD198"))
+private val railColors=listOf(sea,skyBlue,sunrise)
 private val Rail.accent get()=railColors[ordinal]
 private fun Art.pill(k:String,label:String,x:Int,y:Int,w:Int,h:Int,
-                     bg:Int=col("1EFFFFFF"),ink:Int=ice,size:Float=17f,enabled:Boolean=true) {
+                     bg:Int=glass,ink:Int=ice,size:Float=17f,enabled:Boolean=true) {
     rect(x.toFloat(),y.toFloat(),w.toFloat(),h.toFloat(),h*.47f,bg)
-    text(label,x+w*.5f,y+h*.5f+size*.35f,size,if(enabled)ink else col("718598"),640,center)
+    text(label,x+w*.5f,y+h*.5f+size*.35f,size,if(enabled)ink else col("849EB5"),640,center)
     if(enabled)hit(k,label,x,y,w,h)
 }
-internal fun groupArt(app:IsletsApp,gs:Groups=app.groups):Art=Art(900,568).apply {
+internal fun groupArt(app:IsletsApp,gs:Groups=app.groups,ready:Boolean=app.restored):Art=Art(900,568).apply {
     val list=gs.orderedCards()
     val maxPage=(list.size-1).coerceAtLeast(0)/6
     val page=gs.page.coerceIn(0,maxPage)
-    base(col("192D44"),col("0C1326"))
-    glow(150f,-80f,560f,col("4031A098"));glow(765f,490f,434f,col("302E58CB"))
+    oceanBase()
     brand(app)
     text("分组模式",212f,59f,22f,sea,620)
-    pill("android","Android 组件",357,21,179,52,col("20ACF3E8"),sea)
+    pill("android","Android 组件",357,21,179,52,glass,sea)
     pill("groups","切回独立模式",550,21,178,52)
     pill("hide","收起",742,21,130,52)
     for(r in Rail.entries) {
@@ -25,7 +24,7 @@ internal fun groupArt(app:IsletsApp,gs:Groups=app.groups):Art=Art(900,568).apply
         val visible=gs.visible(r)
         val c=r.accent
         g.save();g.translate(x.toFloat(),91f)
-        rect(0f,0f,272f,73f,21f,col("2AAACFFF"))
+        rect(0f,0f,272f,73f,21f,if(visible)col("1B78BEF7") else col("140B1D35"))
         rect(1f,1f,270f,71f,21f,if(visible)c else col("35CEDEEE"),1.4f)
         val schema=gs.plan(r)
         val dx=36f/schema.grid.cols
@@ -35,12 +34,12 @@ internal fun groupArt(app:IsletsApp,gs:Groups=app.groups):Art=Art(900,568).apply
         }
         text(r.title,67f,33f,19f,ice,660)
         text((if(n==0)"空组" else gs.plan(r).grid.label)+"  ·  $n 个",67f,56f,15f,c,580)
-        text(if(n==0)"空组" else if(visible)"收起" else "展开",223f,43f,17f,if(n==0)dim else c,600,center)
+        if(n>0)text(if(visible)"收起" else "展开",223f,43f,17f,c,600,center)
         g.restore()
         if(n>0)hit(r.id,r.title,x,91,272,73)
     }
     val tip=when {
-        gs.switching || !app.restored->"正在恢复窗口…"
+        gs.switching || !ready->"正在恢复窗口…"
         gs.note.isNotEmpty()->gs.note
         else->"点左、右、顶分配组件，再点移出。点组内「布局」选行列、换位置。"
     }
@@ -50,7 +49,7 @@ internal fun groupArt(app:IsletsApp,gs:Groups=app.groups):Art=Art(900,568).apply
         val y=215+j/2*89
         val owner=gs.owner(c.key)
         g.save();g.translate(x.toFloat(),y.toFloat())
-        rect(0f,0f,416f,78f,20f,col("1C9EBBDA"))
+        rect(0f,0f,416f,78f,20f,col("187DAADE"))
         val label=if(c.title.length>9)c.title.take(8)+"…" else c.title
         text(label,18f,34f,18f,ice,640)
         text(if(owner==null)"未分组" else if(gs.visible(owner))owner.title+" · 已展开" else owner.title+" · 已收起",
@@ -59,7 +58,7 @@ internal fun groupArt(app:IsletsApp,gs:Groups=app.groups):Art=Art(900,568).apply
         for(r in Rail.entries) {
             val on=r==owner
             pill(r.id+c.key,r.title.take(1),x+199+r.ordinal*70,y+11,62,56,
-                if(on)r.accent else col("17DDEAFF"),if(on)col("142B3B") else ice,19f)
+                if(on)r.accent else glass,if(on)inkBlue else ice,19f)
         }
     }
     text("每组最多 6 个   ·   自动保存",32f,530f,16f,dim,530)
@@ -72,8 +71,8 @@ internal fun groupArt(app:IsletsApp,gs:Groups=app.groups):Art=Art(900,568).apply
 internal fun barArt(r:Rail,editing:Boolean,count:Int,undo:Boolean,dimens:BoardSize=r.initial,grid:Grid?=null)=Art(dimens.w,BAR).apply {
     val c=r.accent
     val end=dimens.w
-    rect(8f,6f,w-16f,68f,32f,col("F01A2A40"))
-    rect(9f,7f,w-18f,66f,31f,col("55BFE5FF"),1.3f)
+    rect(8f,6f,w-16f,68f,32f,col("F4112C4A"))
+    rect(9f,7f,w-18f,66f,31f,edgeBlue,1.3f)
     if(editing) {
         pill("cycle","换一个",18,13,104,54,ink=c,enabled=count>1)
         pill("less","−",131,13,64,54,size=28f)
@@ -81,14 +80,14 @@ internal fun barArt(r:Rail,editing:Boolean,count:Int,undo:Boolean,dimens:BoardSi
         pill("arrange","自动排版",275,13,121,54)
         pill("undo","撤销",404,13,98,54,enabled=undo)
         if(w>750)text("拖动组件移动   ·   拖右下角缩放   ·   松手保存",540f,47f,18f,dim)
-        pill("finish","完成",end-136,13,116,54,c,col("122B3F"),19f)
+        pill("finish","完成",end-136,13,116,54,c,inkBlue,19f)
     } else {
         dot(39f,40f,6f,c)
         text(r.title,59f,47f,21f,ice,660)
         text("$count 个组件",152f,46f,16f,dim,550)
         pill("layout","布局  "+(grid?.label?:""),end-418,13,123,54,col("244FCAEA"),c,16f,count>0)
         pill("home","组件中心",end-285,13,138,54)
-        pill("edit","编辑",end-136,13,116,54,c,col("122B3F"),19f,enabled=count>0)
+        pill("edit","编辑",end-136,13,116,54,c,inkBlue,19f,enabled=count>0)
     }
 }
 
@@ -97,12 +96,11 @@ internal fun barArt(r:Rail,editing:Boolean,count:Int,undo:Boolean,dimens:BoardSi
 internal fun layoutPicker(r:Rail,p:Plan,selected:Int?,all:Map<String,Card>,error:Boolean=false)=Art(648,444).apply {
     val accent=r.accent
     val grid=p.grid
-    base(col("1A3047"),col("0A1428"))
-    glow(38f,-20f,430f,col("2E51D6BC"))
+    oceanBase()
     text("选择布局",24f,46f,24f,ice,700)
     text(r.title+"  ·  "+p.keys.size+" 个组件",143f,45f,16f,dim,550)
     pill("cancel","取消",406,13,99,50)
-    pill("apply","应用",515,13,111,50,accent,col("132337"))
+    pill("apply","应用",515,13,111,50,accent,inkBlue)
     line(20f,75f,628f,75f,col("32DDEBFF"))
     text("行 × 列",25f,106f,16f,dim,580)
     text(when {
@@ -116,7 +114,7 @@ internal fun layoutPicker(r:Rail,p:Plan,selected:Int?,all:Map<String,Card>,error
         val y=121+idx*77
         val on=grid==gc
         val ink=if(on)accent else dim
-        rect(18f,y.toFloat(),150f,66f,17f,if(on)col("304EF3D6") else col("18DDEEFF"))
+        rect(18f,y.toFloat(),150f,66f,17f,if(on)(accent and 0xffffff) or 0x21000000 else glass)
         if(on)rect(19f,y+1f,148f,64f,16f,accent,1.6f)
         val a=44f/gc.cols
         val b=36f/gc.rows
@@ -140,20 +138,20 @@ internal fun layoutPicker(r:Rail,p:Plan,selected:Int?,all:Map<String,Card>,error
         val cy=y+h/2
         val empty=k==""
         val rad=minOf(18f,h*.28f)
-        rect(x,y,w,h,rad,when {on->col("4854B6CC");empty->col("2415293F");else->col("3156789A")})
+        rect(x,y,w,h,rad,when {on->selectedBlue;empty->col("2415293F");else->col("2D5299D6")})
         rect(x+1,y+1,w-2,h-2,rad,when {on->accent;empty->col("807B96AF");else->col("3FBEE7FC")},if(on)3f else 1.5f)
         val label=all[k]?.title?:if(empty)"空格" else "不可用"
         val limit=((w-16)/16).toInt().coerceAtLeast(2)
         val name=if(label.length<=limit)label else label.take(limit-1)+"…"
         if(!empty && h>84) {
             val ink=when(k) {
-                "Gold"->col("FFD78F")
-                "Bitcoin"->col("C2B6FF")
-                "Weather"->col("8FDAFF")
+                "Gold"->goldTint
+                "Bitcoin"->skyBlue
+                "Weather"->sea
                 else->accent
             }
             dot(mid,cy-18,16f,ink)
-            text("${i+1}",mid,cy-12,16f,col("152A43"),750,center)
+            text("${i+1}",mid,cy-12,16f,inkBlue,750,center)
         }
         if(empty && h>84) {
             line(mid-11,cy-18,mid+11,cy-18,dim,2f)

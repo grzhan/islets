@@ -7,12 +7,12 @@ import java.util.Locale
 import kotlin.math.*
 
 private fun c(s:String)=Color.parseColor("#$s")
-private val cream=c("FFF8EA")
-private val gold=c("FFD47D")
-private val muted=c("ABB3B7")
-private val faint=c("8D989F")
-private val up=c("66E4BD")
-private val down=c("FF8981")
+private val cream=ice
+private val gold=goldTint
+private val muted=dim
+private val faint=col("98B5CF")
+private val up=rising
+private val down=falling
 private fun money(x:Double) = String.format(Locale.US,"%,.2f",x)
 private fun signed(x:Double) = String.format(Locale.US,"%+.2f",x)
 private fun time(ts:Long,format:String) =
@@ -58,11 +58,11 @@ fun drawPanel(q:Quote?, period:PeriodView, offline:Boolean, now:Long,
     val right=Paint.Align.RIGHT
     val center=Paint.Align.CENTER
     cv.clipPath(Path().apply {addRoundRect(0f,0f,640f,420f,36f,36f,Path.Direction.CW)})
-    ink(Color.WHITE,shader=LinearGradient(0f,0f,180f,420f,c("151B20"),c("090F14"),Shader.TileMode.CLAMP))
+    ink(Color.WHITE,shader=LinearGradient(0f,0f,180f,420f,marine,deepSea,Shader.TileMode.CLAMP))
     cv.drawPaint(p)
-    halo(90f,-60f,363f,c("36C78926"))
-    halo(610f,122f,295f,c("1311807D"))
-    // Layered gold ingot, drawn with the same geometry as the launcher mark.
+    halo(90f,-60f,363f,c("1EE5AB65"))
+    halo(610f,122f,295f,c("20428BDD"))
+    // Gold remains the chart accent. Navigation uses the common sea palette.
     val x=53f
     halo(x,41f,42f,c("28F6B325"))
     for (k in 0..1) {
@@ -78,11 +78,11 @@ fun drawPanel(q:Quote?, period:PeriodView, offline:Boolean, now:Long,
     txt("COMEX 黄金",87f,50f,25f,cream,660)
     rect(246f,25f,294f,54f,9f,c("24F0BD58"))
     txt("GC",270f,46f,17f,gold,680,center,.04f)
-    rect(309f,21f,390f,59f,14f,c("19FFA347"))
-    txt("组件",340f,46f,17f,c("FFBF7A"),640,center)
-    line(363f,45f,374f,34f,c("FFBF7A"),2f)
-    line(364f,34f,374f,34f,c("FFBF7A"),2f)
-    line(374f,34f,374f,44f,c("FFBF7A"),2f)
+    rect(309f,21f,390f,59f,14f,glass)
+    txt("组件",340f,46f,17f,sea,640,center)
+    line(363f,45f,374f,34f,sea,2f)
+    line(364f,34f,374f,34f,sea,2f)
+    line(374f,34f,374f,44f,sea,2f)
     val age = if(q!=null) max(0L,now-q.time) else 0L
     val old=age>1200
     val status=when {
@@ -102,7 +102,7 @@ fun drawPanel(q:Quote?, period:PeriodView, offline:Boolean, now:Long,
     if(q==null) {
         txt(if(offline) "暂时无法获取黄金期货报价" else "正在获取 COMEX 行情",320f,210f,27f,cream,600,center)
         txt(if(offline) "轻点重试 · 也会自动重新连接" else "GC   /   美元每金衡盎司",320f,252f,18f,muted,440,center)
-        rect(1f,1f,639f,419f,36f,c("44F6D593"),1.5f)
+        rect(1f,1f,639f,419f,36f,edgeBlue,1.5f)
         return b
     }
     val diff=q.last-q.previous
@@ -140,7 +140,7 @@ fun drawPanel(q:Quote?, period:PeriodView, offline:Boolean, now:Long,
         val lastY=yAt(q.last)
         for(j in 0..3) {
             val y=top+(bottom-top)*j/3
-            ink(c("28CCD6DE"),.8f)
+            ink(c("2C9ACAE8"),.8f)
             p.pathEffect=DashPathEffect(floatArrayOf(3f,6f),0f)
             cv.drawLine(left,y,end,y,p)
         }
@@ -166,16 +166,16 @@ fun drawPanel(q:Quote?, period:PeriodView, offline:Boolean, now:Long,
             }
             val fill=Path(path).apply { lineTo(end,bottom+10); lineTo(left,bottom+10); close() }
             ink(Color.WHITE,shader=LinearGradient(0f,top-4f,0f,bottom+10,
-                intArrayOf(c("65FFC24B"),c("24FFB823"),c("00FFBF33")),null,Shader.TileMode.CLAMP))
+                intArrayOf(c("4AF8BA5B"),c("1BFFB257"),c("00FFBF33")),null,Shader.TileMode.CLAMP))
             cv.drawPath(fill,p)
             p.strokeJoin=Paint.Join.ROUND
             ink(c("12FFAC2A"),10f); cv.drawPath(path,p)
             ink(c("21FFBC33"),5.6f); cv.drawPath(path,p)
             ink(Color.WHITE,if(points.size<150)2.8f else 2.1f,LinearGradient(left,0f,end,0f,
-                intArrayOf(c("D79338"),c("FFCA5A"),c("FFF0AB")),null,Shader.TileMode.CLAMP))
+                intArrayOf(c("EF9D4F"),c("FBC274"),c("FFD898")),null,Shader.TileMode.CLAMP))
             cv.drawPath(path,p)
         }
-        halo(end,lastY,24f,c("82FFBB27"))
+        halo(end,lastY,24f,c("5AF9B551"))
         ink(c("47FFCB65")); cv.drawCircle(end,lastY,10f,p)
         ink(c("FFCC56")); cv.drawCircle(end,lastY,5.5f,p)
         ink(cream); cv.drawCircle(end,lastY,3.2f,p)
@@ -187,15 +187,15 @@ fun drawPanel(q:Quote?, period:PeriodView, offline:Boolean, now:Long,
         txt(money(price),xpos,389f,20f,cream,570)
     }
     val tabs = PeriodView.entries
-    rect(TAB_X.toFloat(),343f,(TAB_X+tabs.size*TAB_W).toFloat(),397f,18f,c("16FFFFFF"))
+    rect(TAB_X.toFloat(),343f,(TAB_X+tabs.size*TAB_W).toFloat(),397f,18f,glass)
     tabs.forEachIndexed { index, view ->
         val x0 = (TAB_X+index*TAB_W).toFloat()
         val selected = view == period
-        if(selected) rect(x0+2.5f,346.5f,x0+TAB_W-2.5f,393.5f,14.5f,c("FFE0A0"))
-        txt(view.label,x0+TAB_W/2,376.5f,17f,if(selected)c("241A09") else muted,600,center)
+        if(selected) rect(x0+2.5f,346.5f,x0+TAB_W-2.5f,393.5f,14.5f,selectedBlue)
+        txt(view.label,x0+TAB_W/2,376.5f,17f,if(selected)ice else muted,600,center)
     }
     ink(Color.WHITE,1.6f,LinearGradient(10f,0f,500f,420f,
-        intArrayOf(c("99F6D593"),c("29FFFFFF"),c("44B9CAD9")),null,Shader.TileMode.CLAMP))
+        intArrayOf(c("70A6D2F3"),c("299FC4EB"),edgeBlue),null,Shader.TileMode.CLAMP))
     cv.drawRoundRect(1f,1f,639f,419f,36f,36f,p)
     return b
 }

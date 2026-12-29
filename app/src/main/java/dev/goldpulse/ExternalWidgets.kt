@@ -338,7 +338,7 @@ internal fun AndroidPanel(app:IsletsApp,id:Int,s:Source?,m:Modifier,w:Int,h:Int)
     SideEffect { activity?.cardId=id }
     val bg=remember(s,w,h,remote.loaded) {
         Art(w,h).apply {
-            base(col("1B3447"),col("0E172D"))
+            oceanBase()
             val short=s?.name?:"Android 组件"
             text(if(short.length>13) short.take(12)+"…" else short,23f,41f,19f,ice,630)
             grid(w-34,34)
