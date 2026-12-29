@@ -1,4 +1,4 @@
-# 浮岛 3.4.0
+# 浮岛 3.4.1
 
 适用于 PICO Space Pro 的原生空间组件应用。基于 Kotlin 和 PICO Spatial SDK 6.3.4，保留应用 ID `dev.goldpulse`，支持覆盖安装之前的浮岛和鎏金。
 
@@ -64,6 +64,12 @@
 5. 绑定记录和打开状态只保存在头显本地。浮岛不申请系统日历读取权限，不记录或上传第三方组件中的文字和图片。第三方组件可能显示个人信息，分享屏幕时请留意。
 
 在 PICO OS 6.3.3 的 Space Pro 上验证过中号飞书日历、系统数字时钟和哔哩哔哩热词组件的绑定和视图加载。中号飞书日历、哔哩哔哩热词组件已验证重启应用后恢复。
+
+## 应用图标
+
+可编辑矢量源文件为 [design/islets.svg](design/islets.svg)。按原画布 1024 × 1024 像素依次单独导出 icon_bg、icon_fg2 和 icon_fg3 三个图层，保留背景层的不透明底色和两个前景层的透明区域。不要预先裁成圆形或添加阴影。
+
+使用 [PICO CLI](https://developer.picoxr.com/zh/document/pico-cli/command-reference/) 的 project icon create 命令从底到顶传入三张 PNG，目标模块为 :app。当前资源由 CLI 1.0.1 生成，包含分层图、SDF 和合成图。组件中心两个页面共用合成图，系统启动器使用独立的分层资源。
 
 ## 本机构建
 

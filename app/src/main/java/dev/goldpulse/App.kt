@@ -81,6 +81,10 @@ private fun WindowContainerScope.fixed(w:Int,h:Int)=Modifier.windowConstraints(
     minWidth=w.dp,minHeight=h.dp,maxWidth=w.dp,maxHeight=h.dp)
 
 class IsletsApp : Application() {
+    internal val badge by lazy {
+        android.graphics.BitmapFactory.decodeResource(resources,R.mipmap.ic_spatial_launcher,
+            android.graphics.BitmapFactory.Options().apply { inScaled=false;inSampleSize=4 })
+    }
     internal val groups by lazy { Groups(this) }
     internal val external by lazy { ExternalWidgets(this) }
     internal val daily by lazy { Daily(this) }

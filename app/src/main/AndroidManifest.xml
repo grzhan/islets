@@ -5,7 +5,8 @@
         <intent><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent>
         <package android:name="com.ss.android.lark"/>
     </queries>
-    <application android:name=".IsletsApp" android:label="浮岛" android:icon="@drawable/islets"
+    <application android:name=".IsletsApp" android:label="浮岛"
+        android:icon="@mipmap/ic_spatial_launcher" android:roundIcon="@mipmap/ic_spatial_launcher"
         android:allowBackup="false" android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Translucent.NoTitleBar.Fullscreen">
         <activity android:name=".LaunchActivity" android:launchMode="singleTop" android:exported="true">
@@ -120,6 +121,8 @@
             <meta-data android:name="pico.spatial.windowcontainer.worldscaletype" android:value="1"/>
             <meta-data android:name="pico.spatial.windowcontainer.materialbackground" android:value="0"/>
         </activity>
+        <meta-data android:name="icon.3d.list" android:resource="@array/icon_3d_list"/>
+        <meta-data android:name="icon.sdf.list" android:resource="@array/icon_sdf_list"/>
     </application>
 </manifest>
 

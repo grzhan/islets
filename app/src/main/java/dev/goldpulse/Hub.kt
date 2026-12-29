@@ -7,13 +7,19 @@ import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
 import kotlinx.coroutines.*
 import java.time.*
 
-private fun Art.mark() {
-    poly(col("8176FF"),30f,57f,58f,42f,86f,57f,58f,73f)
-    poly(col("263256"),30f,51f,58f,36f,86f,51f,58f,67f)
-    poly(col("75E9DD"),30f,45f,58f,30f,86f,45f,58f,61f)
-    poly(ice,32f,44f,58f,30f,68f,35f,42f,50f)
-    poly(col("3386F1"),45f,52f,71f,37f,86f,45f,58f,61f)
-    poly(col("FFD78F"),79f,18f,82f,26f,90f,29f,82f,32f,79f,40f,76f,32f,68f,29f,76f,26f)
+// The launcher applies a circular mask. Use its composite here with the same crop.
+internal fun Art.brand(app:IsletsApp) {
+    val icon=app.badge
+    val shader=BitmapShader(icon,Shader.TileMode.CLAMP,Shader.TileMode.CLAMP)
+    shader.setLocalMatrix(Matrix().apply {
+        setScale(60f/icon.width,60f/icon.height)
+        postTranslate(27f,19f)
+    })
+    g.drawCircle(57f,49f,30f,Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        this.shader=shader
+    })
+    text("浮岛",102f,62f,33f,ice,720)
+    line(191f,35f,191f,64f,col("45DEEDFC"),1.3f)
 }
 
 private fun Art.miniCalendar(d:LocalDate) {
@@ -81,9 +87,7 @@ internal fun hubArt(app:IsletsApp,now:Long):Art=Art(900,568).apply {
     val date=local.toLocalDate()
     base(col("1B2E42"),col("0B1221"))
     glow(143f,-80f,553f,col("362AAFA8"));glow(768f,535f,480f,col("234875DE"))
-    mark()
-    text("浮岛",102f,62f,33f,ice,720)
-    line(191f,35f,191f,64f,col("45DEEDFC"),1.3f)
+    brand(app)
     text("组件中心",212f,59f,22f,col("DBEAFA"),570)
     rect(338f,23f,179f,52f,25f,col("20ACF3E8"))
     text("Android 组件",357f,56f,17f,sea,650)
