@@ -7,7 +7,7 @@
 const assert=require('node:assert/strict');
 const settings={
  111:{radius:.46,skip:/^(Flame|Ember|Glow)/},
- 112:{radius:1.04,skip:/^(Bubble|Swimmer|Feed|Silt|Shine|Ray)/},
+ 112:{radius:1.04,skip:/^(Bubble|Swimmer|Feed|Silt|Shine|Ray|Valve|Pearl|Hermit)/},
  113:{radius:.51,skip:/^(Rain|Moisture|Drop|Butterfly|Drift)/},
  115:{radius:.436,skip:/^(Flurry|Drops|Bolt|Night|Snowcap|Sun|Cloud)/},
  117:{radius:.359,skip:/^(Eyes|Closed|Grin|Joy|Snack|Dream|Mouth|Delight)/},

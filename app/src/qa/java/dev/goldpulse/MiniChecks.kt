@@ -83,7 +83,21 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
             animate(.54f)
             when(i) {
                 111->check(toy.d.n("heat")==2)
-                112->{check(visible("Feed1"));animate(8f);check(!visible("Feed1"))}
+                112->{
+                    check(visible("Feed1"))
+                    fun pose(name:String)=checkNotNull(part(name).components[TransformComponent::class.java])
+                    val glints=pose("Shimmer").position
+                    val crab=pose("Hermit").position
+                    val elbow=pose("Claw1").eulerAngles
+                    val breathing=pose("Valve").eulerAngles
+                    animate(1.725f)
+                    check(pose("Pearl").position.y>.072f)
+                    check(pose("Valve").eulerAngles!=breathing && pose("Claw1").eulerAngles!=elbow)
+                    animate(8f)
+                    check(!visible("Feed1") && pose("Pearl").position.y<.05f)
+                    check(pose("Shimmer").position!=glints && pose("Hermit").position!=crab)
+                    part("Shaft");part("Stride0");part("Stride1")
+                }
                 113->{check(visible("Rain"));animate(5f);check(!visible("Rain"))}
                 114->{
                     check(visible("LunarOrbit") && visible("MoonPath") && visible("Clouds"))

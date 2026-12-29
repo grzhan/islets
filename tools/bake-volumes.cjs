@@ -66,11 +66,34 @@ function bake(id,variant){
  }
  const palette=swatches();
  const contact=bakeContact(s);
+ // A procedural texture on a regular patch uses the same UVs in the
+ // preview and the asset. Multiply in the light baked at the grid knots
+ // without increasing vertex count or relying on COLOR_0 support.
+ function micrograph(map,grid,colors){
+   const {data,width,height}=map.image;
+   assert(grid&&data.length===width*height*4&&!map.flipY);
+   const [cols,rows]=grid;
+   assert(cols*rows===colors.length);
+   const pix=Buffer.from(data);
+   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+     const p=(x+.5)/width*(rows-1),q=(y+.5)/height*(cols-1);
+     const i=Math.floor(p)*cols+Math.floor(q),u=p%1,v=q%1;
+     const off=(y*width+x)*4;
+     for(let k=0;k<3;k++){
+       const a=colors[i][k]*(1-u)+colors[i+cols][k]*u;
+       const b=colors[i+1][k]*(1-u)+colors[i+1+cols][k]*u;
+       pix[off+k]=Math.round(pix[off+k]*(a*(1-v)+b*v)/255)
+     }
+   }
+   return png(width,height,pix,4)
+ }
+ const detailed=new Map();
  const rawMeshes=new Map();
  function prepare(m) {
    const geo=m.geometry,src=geo.attributes;
    assert(m.isMesh && src.normal && !m.material.isShaderMaterial,'Mesh expected');
-   const base=m.material.color,tag=m.userData.texture;
+   const base=m.material.color,detail=m.material.map?.isDataTexture?m.material.map:null;
+   const tag=detail||m.userData.texture;
    const p=[],uv=[],n=[],idx=[],map=new Map();
    const size=geo.index?.count||src.position.count;
    const pos=new T.Vector3(),normal=new T.Vector3(),point=new T.Vector3();
@@ -89,6 +112,7 @@ function bake(id,variant){
      }
      return pixel
    });
+   if(detail)detailed.set(m,micrograph(detail,geo.userData.grid,colors));
    const getCell=palette.grid(geo.userData.charts||(geo.userData.grid?[[0,...geo.userData.grid]]:[]),colors,m.material.userData.finish===10);
    for(let j=0;j<size;j+=3){
      const face=[0,1,2].map(i=>geo.index?geo.index.getX(j+i):j+i);
@@ -106,7 +130,7 @@ function bake(id,variant){
          normal.normalize();
          bounds.expandByPoint(point.copy(pos).applyMatrix4(m.matrixWorld));
          p.push(pos.x,pos.y,pos.z);n.push(normal.x,normal.y,normal.z);
-         if(tag)uv.push(src.uv.getX(i),1-src.uv.getY(i));else uv.push(grid[0],grid[k+1])
+         if(tag)uv.push(src.uv.getX(i),detail?src.uv.getY(i):1-src.uv.getY(i));else uv.push(grid[0],grid[k+1])
        }
        idx.push(map.get(key))
      }
@@ -122,7 +146,8 @@ function bake(id,variant){
  function part(m){
    const {p,n,uv,idx,tag}=rawMeshes.get(m);
    let tex=0;
-   if(tag){
+   if(detailed.has(m))tex=image(detailed.get(m));
+   else if(tag){
      if(!textures.has(tag))textures.set(tag,image(fs.readFileSync(path.join(__dirname,'planet-maps',tag)),tag.endsWith('.png')?'image/png':'image/jpeg'));
      tex=textures.get(tag)
    }else atlas.resolve(uv);
@@ -133,7 +158,7 @@ function bake(id,variant){
      const power=k===2?.94:transparent?.041:k===1?.212:.187;
      const mat={name:'Finish_'+key,doubleSided:true,alphaMode:transparent?'BLEND':'OPAQUE',
        pbrMetallicRoughness:{baseColorFactor:[1,1,1,a],baseColorTexture:{index:tex},
-         metallicFactor:k===3?.59:k===6?.19:0,roughnessFactor:transparent?.224:[.82,.394,.91,.266,.742,.64,.328,.917,.842,.448,.737][k]},
+         metallicFactor:k===3?.59:k===6?.19:k===11?.071:0,roughnessFactor:transparent?.224:[.82,.394,.91,.266,.742,.64,.328,.917,.842,.448,.737,.38][k]},
        emissiveTexture:{index:tex},emissiveFactor:[power,power,power]};
      if(optical){
        const [diffuse,emission,oneSide]=optical;

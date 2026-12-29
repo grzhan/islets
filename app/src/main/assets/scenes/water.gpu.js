@@ -117,7 +117,24 @@ gpuPipelines[74]=gpuPipelines[110]=s=>{
      var c=albedo*(hemi+sun+ripple)*(.983-.137*low)*(.811+.189*light);
      let h=sat(dot(N,H));
      let r=reflect(-V,N);
-     if(gloss==6.){
+     // Keep the edge of each scale stable when the fish is smaller than a
+     // pixel per scale. The glint rolls across it with the view direction.
+     let detail=sat(1.-24.*length(fwidth(v.uv)));
+     if(gloss==11.){
+       let x=v.uv.x;
+       let q=v.uv.y*35.4+1.075*sin(4.1*x)+.21*cos(12.*x+4.*v.uv.y);
+       let arc=fract(q)-.5;
+       let u=x*31.4+.5*floor(q)-1.152*arc*arc+.17*cos(floor(q)*3.69);
+       let lip=fract(u);
+       let glint=pow(sat(.68+.27*cos(u*6.283-2.41)+.13*dot(r,H)),8.);
+       let ridge=.5+.5*sin(6.283*lip-.49);
+       let reflectance=.5+.5*sin(floor(u)*8.14+floor(q)*3.18);
+       let pool=smoothstep(.084,.264,x)*(1.-smoothstep(.698,.814,x))*detail;
+       let high=glint*(.019+.054*reflectance)*(.62+.38*N.y);
+       c*=1.-(.084*ridge+exp(-17.*lip)*.138)*pool;
+       c+=pool*(high+.013*pow(lip,6.))*mix(tint,vec3f(1.,.872,.521),reflectance)*lit;
+       c+=edge+pow(h,72.)*.137*light+albedo*vec3f(.047,.08,.097)*rim;
+     }else if(gloss==6.){
        // Layered silver: dark reflected bottom, cool broad ceiling panel and
        // a narrow warm reflection that travels over each convex lamella.
        let ceiling=smoothstep(.047,.95,r.y);

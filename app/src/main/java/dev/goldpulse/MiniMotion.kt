@@ -77,29 +77,69 @@ internal class MiniMotion(private val root:Entity) {
         }
     }
 
-    private fun tank(t:Float,age:Float) {
+    // Positions are in the tank's local space. Drive the native GLB with
+    // the same phase and terrain function as the panel's coastal habitat.
+    private fun shore(t:Float,age:Float){
+        at("Shimmer",.227f*sin(.618f*t),.008f*sin(.936f*t),.159f*cos(.463f*t))
+        at("Shaft",.226f*sin(.416f*t)+.098f*cos(.817f*t),0f,0f)
+        val feed=smooth((age-.24f)/.973f)*smooth((4.447f-age)/2.237f)
+        val gape=.552f+.102f*sin(t*1.083f)+.055f*sin(t*2.63f)+.297f*feed
+        rotate("Valve",x=-DEG*gape)
+        at("Pearl",0f,.039f+.039f*feed+.003f*sin(t*3.02f),.374f)
+        val phase=t*.476f
+        val pace=t*5.18f
+        val busy=smooth((abs(cos(phase))-.093f)/.471f)
+        val x=-.168f+.453f*sin(phase)
+        val z=1.471f+.087f*sin(phase*2)
+        val ripple=sin(.917f*x+z*.28f)
+        val ridge=.063f*sin(x*1.21f+ripple*1.63f-z*.74f)+.04f*sin(z*2.4f+.483f*x)
+        val floor=-1.816f+ridge*.493f+.013f*cos(8.16f*x+sin(z*8.14f))
+        at("Hermit",x,floor+.006f+.012f*abs(sin(pace))*busy,z)
+        rotate("Hermit",y=DEG*(.358f*cos(phase)+.196f*sin(t*.758f)))
+        repeat(2){i->
+            val d=if(i==0)1f else -1f
+            at("Stride$i",.046f*d*cos(pace)*busy,.047f*max(0f,d*sin(pace))*busy,0f)
+            val lift=.238f*abs(sin(t*1.817f+i))+.737f*feed*(.736f+.264f*sin(7.3f*t+i))
+            rotate("Claw$i",x=-lift*DEG,z=DEG*d*(.15f+.213f*cos(t*1.717f+i)))
+        }
+    }
+
+    // The five ellipses have independent widths to clear the planted
+    // banks, with staggered approaches to the floating food.
+    private class Swim(val speed:Float,val start:Float,val lane:Float,val depth:Float,
+        val width:Float,val radius:Float,val feedY:Float,val feedZ:Float,val reach:Float)
+    private val lanes by lazy(LazyThreadSafetyMode.NONE){ arrayOf(
+        Swim(0.242f,-0.706f,0.176f,0.912f,2.712f,0.29f,0.123f,0.913f,0.633f),
+        Swim(-0.206f,0.624f,0.758f,-0.288f,2.517f,0.31f,0.622f,-0.673f,0.692f),
+        Swim(-0.279f,-0.146f,1.287f,0.753f,2.729f,0.321f,1.044f,0.734f,0.556f),
+        Swim(0.298f,-0.466f,-0.743f,1.112f,1.934f,0.246f,-0.723f,1.057f,0.489f),
+        Swim(-0.251f,0.536f,-0.391f,-0.074f,1.81f,0.253f,-0.504f,-0.279f,0.702f)
+    ) }
+    private var schoolStart=-60f
+
+    private fun tank(t:Float,grains:Float) {
+        val stamp=t-grains
+        if(stamp-schoolStart>=6.63f)schoolStart=stamp
+        val age=t-schoolStart
+        shore(t,age)
         val chase=smooth(age*.567f)*smooth((6.63f-age)*.46f)
-        val feedX=.816f*sin((t-age)*2.2f)
+        val feedX=.816f*sin(schoolStart*2.2f)
         repeat(5){i->
-            val speed=when(i){0->.242f;1->-.206f;2->-.279f;3->.298f;else->-.251f}
-            val start=when(i){0->-.706f;1->.624f;2->-.146f;3->-.466f;else->.536f}
-            val lane=when(i){0->.116f;1->.692f;2->1.243f;3->-.952f;else->-.495f}
-            val depth=when(i){0->.691f;1->.069f;2->-.172f;3->.764f;else->.198f}
-            val q=t*speed+start
+            val path=lanes[i]
+            val speed=path.speed
+            val q=t*speed+path.start
             val direction=if(speed>0)1 else -1
-            val r=.364f+.036f*(i%3)
-            val x=2.732f*sin(q)
-            val y=lane+.087f*sin(.788f*t+.692f*i)
-            val z=depth+r*cos(q)
-            // Choose a fixed bank for the whole feeding gesture. Switching
-            // sides halfway around a turn used to teleport fish across the tank.
-            val side=if(2.732f*sin((t-age)*speed+start)>feedX)-1 else 1
-            val approach=feedX-side*(.512f+.236f*(i%3))
-            val targetY=1.316f-.296f*age+.248f*(i-2)
-            at("Swimmer$i",x+(approach-x)*chase,y+(targetY-y)*chase,
-                z+(.284f+.714f*cos(2.37f*i)-z)*chase)
+            val r=path.radius
+            val x=path.width*sin(q)
+            val y=path.lane+.057f*sin(.788f*t+.692f*i)
+            val z=path.depth+r*cos(q)
+            val side=if(path.width*sin(schoolStart*speed+path.start)>feedX)-1 else 1
+            val approach=feedX-side*path.reach
+            val targetY=max(-.029f,.708f-age*.199f)+path.feedY
+            at("Swimmer$i",x+(approach-x)*chase,y+(targetY-y)*chase,z+(path.feedZ-z)*chase)
+
             val wave=t*(5.91f+i*.174f)+2.12f*i
-            val yaw=atan2(r*sin(q)*direction,2.732f*cos(q)*direction)
+            val yaw=atan2(r*sin(q)*direction,path.width*cos(q)*direction)
             val facing=(if(side>0)0f else Math.PI.toFloat())+.182f*sin(i*1.733f)
             val track=q+(if(direction<0)Math.PI.toFloat() else 0f)
             val base=track+atan2(sin(yaw-track),cos(yaw-track))
@@ -110,10 +150,10 @@ internal class MiniMotion(private val root:Entity) {
             rotate("Tail$i",y=sin(wave-1.31f)*(27.7f+chase*6f))
             rotate("Fin${i}L",y=10f+sin(wave*.731f+.442f)*13f,z=6f*cos(wave*.74f))
             rotate("Fin${i}R",y=-10f-sin(wave*.731f-.442f)*13f,z=6f*cos(wave*.74f))
-            show("Feed$i",age<3.711f+i*.154f)
-            if(age<4.5f){
-                at("Feed$i",feedX+.184f*cos(i*1.72f+age*.777f),1.923f-age*(.391f+i*.016f),.327f+.26f*sin(i*1.98f))
-                size("Feed$i",((3.711f+i*.154f-age)*6f).coerceIn(.01f,1f))
+            show("Feed$i",grains<3.711f+i*.154f)
+            if(grains<4.5f){
+                at("Feed$i",feedX+.184f*cos(i*1.72f+grains*.777f),1.923f-grains*(.391f+i*.016f),path.feedZ+.098f*sin(i*1.98f))
+                size("Feed$i",((3.711f+i*.154f-grains)*6f).coerceIn(.01f,1f))
             }
         }
         repeat(6){rotate("Kelp$it",z=3.41f*sin(t+it*.38f))}
