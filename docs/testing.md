@@ -1,4 +1,4 @@
-# 浮岛 4.2 验证方式
+# 浮岛 4.3 验证方式
 
 ## 两个独立的安装包
 
@@ -87,3 +87,34 @@ adb -s $serial shell am instrument -w -e mode marketbackup $runner
 - 全量行情编号 1 至 12 为期货，13 至 24 为加密货币，25 至 48 为美股，49 至 72 为中国股市，73 至 77 额外验证 PLTR、SH601857、F、SH510300、HK80700。完整检查依赖市场开市进度和网络，刚开盘时可能还没有足够的分时样本。
 - `marketbackup` 检查部分美股的腾讯备用接口，同时记录黄金的 Yahoo 和东方财富接口实际可用性。后两项是可选探测，需单独查看 `WidgetCheck` 日志。
 - `dials`、`tapecheck`、`overview` 和 `tapelive` 可加 `-e dark true` 检查深色渲染。
+
+## 4.3 三维场景
+
+用前文的独立测试包。确认测试设备可用且头显已唤醒。以下 PowerShell 命令只向测试包派发动作。每项应返回 `status=PASS`，请串行运行。
+
+```powershell
+function Invoke-IsletsSceneCheck {
+    param([string]$Mode,[int]$Start,[int]$End,[bool]$Dark=$false)
+    $theme=$Dark.ToString().ToLowerInvariant()
+    $runner='dev.goldpulse.qa/dev.goldpulse.WidgetCheck'
+    $result=adb -s $serial shell am instrument -w -e mode $Mode -e start $Start -e end $End -e dark $theme -e example true $runner
+    $result
+    if ($LASTEXITCODE -or !($result -match 'status=PASS')) { throw "Failed $Mode $Start-$End" }
+}
+
+foreach ($dark in @($false,$true)) {
+    foreach ($test in @(1,2,3)) {
+        Invoke-IsletsSceneCheck scenes $test $test $dark
+    }
+}
+foreach ($span in @(@(111,113),@(114,116),@(117,118))) {
+    Invoke-IsletsSceneCheck miniPrepare $span[0] $span[1] $true
+    Invoke-IsletsSceneCheck mini $span[0] $span[1] $true
+}
+```
+
+- `scenes` 的第 1 组运行七个平面组件的交互与放大检查。第 2 组四开宠物、壁炉、水族箱与发财树。第 3 组四开银龙鱼、月相、星空与宠物。月相和星空在没有操作时按需绘制，空闲帧数可以为零。
+- 结果在测试包的 `files/qa/scenes1.txt` 至 `scenes3.txt`。图片从测试应用自己的虚拟显示器获取，包含实际 WebView 图层。浅色与深色会使用相同文件名，保存图片时请按轮次分别导出。
+- `miniPrepare` 重设测试包的已开窗口和演示数据。该命令的 `dark` 参数沿用测试入口，表示是否在分组模式中打开摆件。`mini` 在 Shared Space 创建立体窗口，检查模型载入、动作节点、暂停和资源释放，不抓取房间画面。若窗口位于后台，测试会直接推进动画时钟。单独指定 `113 113` 或 `117 117` 会连续跑两轮换季或换伙伴，记录每轮内存和旧实体状态。
+- 在项目根目录运行 `node tools/check-sky.cjs`、`node tools/check-island.cjs`、`node tools/check-orbits.cjs`、`node tools/check-tanks.cjs`，检查星图取景、岛上结构、行星空间与鱼群路径。离线模型预览的生成方式见[三维场景](3d.md)。
+- 在 PICO Space Pro 和 TTWebView 138 上实际运行时，七个平面场景均选用了 WebGPU。桌面另行检查 WebGL 2 回退、图形上下文恢复和拖动后保持视角。头显设备的固件、同时打开的窗口数量和是否佩戴都会影响结果。建议佩戴时确认立体窗口的相对大小、遮挡、可点击范围和长期舒适度。

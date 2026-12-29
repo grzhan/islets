@@ -7,6 +7,7 @@
 - 计时器按时间戳保存状态。浮岛在卡片可见时运行刷新和提示，后台、休眠或进程退出时不保证准点响铃。完成一轮专注会记入历史，休息结束后等待你手动开始下一轮。
 - 设备电量来自 Android 系统报告，可能只反映计算主机或系统合并值。网络速度按两次系统字节计数的差值估算，包含其他应用。启动坞通过系统列举有启动入口的应用。
 - 工作区只记录浮岛内可控的内容。独立模式保存打开项，分组模式保存三个组的成员、行列、坐标、大小、层叠顺序与展开状态。PICO 负责系统窗口的空间位置。快照不会关闭、移动或启动投屏。
+- [空间摆件](3d.md)另存当前打开的摆件编号。每个摆件的天气模式、季节等偏好保存在应用私有数据。换季和换伙伴时加载 APK 内的本地模型。平面组件的 WebView 禁止网络加载、读取本地文件和弹出新窗口。没有从外部网址导入脚本的入口。
 - 时间胶囊按本机日历日期解封。便签、日记与胶囊均未设计成密码保管工具。六爻和故事牌用于娱乐和写作。
 
 ## 授权与互联
@@ -25,7 +26,7 @@
 
 | 编号 | 来源与用途 | 刷新与限制 |
 | --- | --- | --- |
-| 41、42、73、101 | [Open-Meteo 天气](https://open-meteo.com/en/docs)与 [CAMS / Open-Meteo 空气质量](https://open-meteo.com/en/docs/air-quality-api)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 署名 | 降雨约 30 分钟，空气约 45 分钟，风景窗与天气约 15 分钟。使用所选地点坐标和模型数据，不申请定位。城市搜索默认使用本机索引，仅主动点击[联网搜索](https://open-meteo.com/en/docs/geocoding-api)时向该服务提交搜索内容。免费端点按[非商业条款](https://open-meteo.com/en/terms)使用。 |
+| 41、42、73、101、115 | [Open-Meteo 天气](https://open-meteo.com/en/docs)与 [CAMS / Open-Meteo 空气质量](https://open-meteo.com/en/docs/air-quality-api)，按 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) 署名 | 降雨约 30 分钟，空气约 45 分钟，风景窗与天气约 15 分钟。使用所选地点坐标和模型数据，不申请定位。城市搜索默认使用本机索引，仅主动点击[联网搜索](https://open-meteo.com/en/docs/geocoding-api)时向该服务提交搜索内容。免费端点按[非商业条款](https://open-meteo.com/en/terms)使用。 |
 | 53 | [欧洲央行参考汇率](https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml)，备用 [Frankfurter](https://frankfurter.dev/) | 按来源标明参考日期。 |
 | 61 | 默认 [IT 之家 RSS](https://www.ithome.com/rss/)，可自订 HTTPS RSS 或 Atom | 约 30 分钟，最多设 6 个订阅源，跳转到来源阅读。 |
 | 62 | [GitHub 官方接口](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api) | 公开仓库，约 30 分钟，匿名请求有服务端频率限制。 |
@@ -48,4 +49,5 @@
 - 图标路径来自 [Lucide](https://lucide.dev/license)，使用版本 0.468.0。QR 编码使用 [ZXing](https://github.com/zxing/zxing) 3.5.3。正则匹配使用 [RE2/J](https://github.com/google/re2j) 1.8。
 - 天体位置计算包含 [Astronomy Engine](https://github.com/cosinekitty/astronomy) 的 Kotlin 实现。星图使用 [d3-celestial](https://github.com/ofrohn/d3-celestial) 的精简数据，地图使用 [Natural Earth](https://www.naturalearthdata.com/) 的简化轮廓。图示适合日常参考。
 - 每日画廊的 30 张图片来自 [The Metropolitan Museum of Art 开放获取计划](https://www.metmuseum.org/about-the-met/policies-and-documents/open-access)，使用 CC0 作品。每件作品的馆藏链接和图片地址保留在 [gallery.json](../app/src/main/assets/gallery.json)，卡片可直接打开馆藏页。中文导览为应用撰写。
+- 三维场景使用 [Three.js](../app/src/main/assets/licenses/Three.txt)。月面地形、日夜地球及行星表面的来源见 [SpaceMaps.txt](../app/src/main/assets/licenses/SpaceMaps.txt)。仰望星空使用 XHIP 亮星与银河背景，详见 [StarMap.txt](../app/src/main/assets/licenses/StarMap.txt)。这些纹理、几何体和星表均随包提供。
 - 许可文本见 [assets/licenses](../app/src/main/assets/licenses)。网络服务和第三方内容各自适用其原有许可，公开或商业发布前需另行核对使用范围。
