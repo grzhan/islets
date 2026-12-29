@@ -4,7 +4,7 @@
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib');
 const assert=require('node:assert/strict');
 const assets=path.resolve(__dirname,'../app/src/main/assets');
-const dest=path.join(assets,'models');
+const dest=process.env.ISLETS_DEST||path.join(assets,'models');
 const read=n=>fs.readFileSync(path.join(assets,'scenes',n+'.js'),'utf8');
 const T=new Function(read('three.min')+';return THREE')();
 const scenes={111:'fire',112:'water',113:'plant',114:'orbit',115:'cloud',116:'orbit',117:'buddy',118:'isle'};
@@ -29,36 +29,8 @@ function png(w,h,pixels){
   chunk('IDAT',zlib.deflateSync(src,{level:9})),chunk('IEND',Buffer.alloc(0))])
 }
 
-// Bake the procedural vertex tints to a conventional baseColorTexture. A
-// small, padded tile also carries the three colors of a gradient triangle.
-function swatches(){
- const cells=[],lookup=new Map();
- const convert=c=>c.map(x=>Math.max(0,Math.min(255,Math.round(255*(x<=.0031308?12.92*x:1.055*x**(1/2.4)-.055)))));
- function add(a,b,c){
-   const key=[a,b,c].join(',');
-   if(!lookup.has(key)){lookup.set(key,cells.length);cells.push([a,b,c])}
-   const i=lookup.get(key),x=(i%128)*6+1.5,y=Math.floor(i/128)*6+1.5;
-   if(a.toString()===b.toString()&&a.toString()===c.toString())return [[x,y],[x,y],[x,y]];
-   return [[x,y],[x+3,y],[x,y+3]]
- }
- function build(){
-   const w=768,h=6*Math.max(1,Math.ceil(cells.length/128));
-   assert(h<=4096);
-   const pixels=Buffer.alloc(w*h*3);
-   cells.forEach(([a,b,c],n)=>{
-     const x0=n%128*6,y0=Math.floor(n/128)*6;
-     for(let y=0;y<6;y++)for(let x=0;x<6;x++){
-       const u=Math.max(0,Math.min(1,(x-1)/3)),v=Math.max(0,Math.min(1,(y-1)/3));
-       const d=Math.max(1,u+v);
-       const off=((y0+y)*w+x+x0)*3;
-       for(let c0=0;c0<3;c0++)pixels[off+c0]=Math.max(0,Math.min(255,Math.round(a[c0]*(1-(u+v)/d)+(b[c0]*u+c[c0]*v)/d)))
-     }
-   });
-   return {bytes:png(w,h,pixels),w,h}
- }
- return {add,build,convert}
-}
-
+const swatches=require('./miniature-atlas.cjs');
+const bakeContact=require('./bake-contact.cjs');
 function bake(id,variant){
  const make=new Function(read('kit')+'\n'+read(scenes[id])+'\nreturn studio;')();
  const s=make(T,id,true,{season:variant,species:variant});
@@ -92,6 +64,7 @@ function bake(id,variant){
    return g.textures.length-1
  }
  const palette=swatches();
+ const contact=bakeContact(s);
  const rawMeshes=new Map();
  function prepare(m) {
    const geo=m.geometry,src=geo.attributes;
@@ -100,19 +73,25 @@ function bake(id,variant){
    const p=[],uv=[],n=[],idx=[],map=new Map();
    const size=geo.index?.count||src.position.count;
    const pos=new T.Vector3(),normal=new T.Vector3(),point=new T.Vector3();
+   const ao=contact.get(m);
    const colors=Array.from({length:src.position.count},(_,i)=>{
      const c=src.color?new T.Color().fromBufferAttribute(src.color,i).multiply(base):base;
+     if(ao){
+       const d=1-Math.pow(1-ao[i],1.94);
+       return palette.convert([c.r*(1-.841*d),c.g*(1-.91*d),c.b*(1-.863*d)])
+     }
      return palette.convert(c.toArray())
    });
+   const getCell=palette.grid(geo.userData.charts||[],colors);
    for(let j=0;j<size;j+=3){
      const face=[0,1,2].map(i=>geo.index?geo.index.getX(j+i):j+i);
      const [a,b,c]=face.map(i=>new T.Vector3().fromBufferAttribute(src.position,i));
      const fn=new T.Vector3().subVectors(b,a).cross(new T.Vector3().subVectors(c,a));
      if(fn.lengthSq()<1e-21)continue;
      fn.normalize();
-     const coords=tag?face.map(i=>[src.uv.getX(i),1-src.uv.getY(i)]):palette.add(...face.map(i=>colors[i]));
+     const grid=tag?null:getCell(face);
      for(let k=0;k<3;k++){
-       const i=face[k],key=i+'_'+coords[k].join('_');
+       const i=face[k],key=tag?i:i+'_'+grid[0];
        if(!map.has(key)){
          map.set(key,p.length/3);
          pos.fromBufferAttribute(src.position,i);normal.fromBufferAttribute(src.normal,i);
@@ -120,7 +99,7 @@ function bake(id,variant){
          normal.normalize();
          bounds.expandByPoint(point.copy(pos).applyMatrix4(m.matrixWorld));
          p.push(pos.x,pos.y,pos.z);n.push(normal.x,normal.y,normal.z);
-         uv.push(...coords[k])
+         if(tag)uv.push(src.uv.getX(i),1-src.uv.getY(i));else uv.push(grid[0],grid[k+1])
        }
        idx.push(map.get(key))
      }
@@ -130,7 +109,7 @@ function bake(id,variant){
  }
  s.root.updateMatrixWorld(true);
  s.root.traverse(m=>{if(m.isMesh)prepare(m)});
- const atlas=palette.build();
+ const atlas=palette.build(png);
  image(atlas.bytes);
  const textures=new Map();
  function part(m){
@@ -139,7 +118,7 @@ function bake(id,variant){
    if(tag){
      if(!textures.has(tag))textures.set(tag,image(fs.readFileSync(path.join(assets,'scenes',tag)),tag.endsWith('.png')?'image/png':'image/jpeg'));
      tex=textures.get(tag)
-   }else for(let i=0;i<uv.length;i++)uv[i]/=i%2?atlas.h:atlas.w;
+   }else atlas.resolve(uv);
    const k=m.material.userData.finish||0,a=m.material.opacity,transparent=a<1;
    const key=[k,a,tex].join('_');
    if(!materials.has(key)){
@@ -181,7 +160,7 @@ function bake(id,variant){
  const name=id+'_'+variant+'.glb';
  fs.writeFileSync(path.join(dest,name),Buffer.concat([header,text,bin,...pieces]));
  const show=v=>v.toArray().map(n=>n.toFixed(2)).join(',');
- console.log(name,total>>10,'KiB',tris,'triangles',names.size,'nodes',show(bounds.min),'→',show(bounds.max))
+ console.log(name,total>>10,'KiB',atlas.w+'x'+atlas.h,tris,'triangles',names.size,'nodes',show(bounds.min),'→',show(bounds.max))
 }
 fs.mkdirSync(dest,{recursive:true});
 for(const id of tasks){

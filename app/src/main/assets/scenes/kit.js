@@ -29,18 +29,59 @@ function studio(T,id,volume,initial={}) {
   function mesh(parent,geo,c,k=0,x=0,y=0,z=0){
     const m=new T.Mesh(geo,material(c,k));parent.add(m);m.position.set(x,y,z);return m
   }
+  // Keep tiny details cheap, reserve dense silhouettes for objects near the eye.
+  function segments(n,r){
+    const budget=r>=.74?80:r>=.42?60:r>=.25?40:r>=.14?28:r>=.075?20:r>=.04?14:10;
+    return n>=budget?n:max(n,min(budget,Math.ceil(.78*n+budget*.53)))
+  }
   function oval(parent,x,y,z,a,b,d,c,k=0,n=16){
-    const m=mesh(parent,new T.SphereGeometry(1,n,max(5,n*2/3|0)),c,k,x,y,z);
+    const detail=segments(n,max(a,b,d));
+    const m=mesh(parent,new T.SphereGeometry(1,detail,max(5,Math.round(.56*detail))),c,k,x,y,z);
     m.scale.set(a,b,d);return m
   }
-  function box(parent,x,y,z,w,h,d,c,k=0){
-    return mesh(parent,new T.BoxGeometry(w,h,d),c,k,x,y,z)
+  // A face grid with its internal rows concentrated at the edges. The normals
+  // from the rounded core agree even where Three splits vertices at UV seams.
+  function box(parent,x,y,z,w,h,d,c,k=0,r=min(.036,min(w,h,d)*.15),q=r>.013?2:1){
+    r=min(w*.499,h*.499,d*.499,r);
+    if(r<.002)return mesh(parent,new T.BoxGeometry(w,h,d),c,k,x,y,z);
+    const count=2*q+1,unit=1/count;
+    const g=new T.BoxGeometry(2,2,2,count,count,count);
+    const {position:p,normal:n}=g.attributes;
+    const core=vec(w/2-r,h/2-r,d/2-r),pos=vec(),dir=vec(),off=vec();
+    function offset(v){
+      return Math.sign(v)*Math.tan(PI/4*max(0,(abs(v)-unit)/(1-unit)))
+    }
+    for(let i=0;i<p.count;i++){
+      pos.fromBufferAttribute(p,i);
+      dir.set(offset(pos.x),offset(pos.y),offset(pos.z)).normalize();
+      off.set(Math.sign(pos.x)*core.x,Math.sign(pos.y)*core.y,Math.sign(pos.z)*core.z);
+      off.addScaledVector(dir,r);
+      p.setXYZ(i,off.x,off.y,off.z);n.setXYZ(i,dir.x,dir.y,dir.z)
+    }
+    return mesh(parent,g,c,k,x,y,z)
   }
-  function cyl(parent,x,y,z,top,bot,h,c,k=0,n=20){
-    return mesh(parent,new T.CylinderGeometry(top,bot,h,n),c,k,x,y,z)
+  function turn(parent,x,y,z,profile,c,k=0,n=64){
+    const pts=profile.map(([r,b])=>new T.Vector2(r,b));
+    return mesh(parent,new T.LatheGeometry(pts,n),c,k,x,y,z)
+  }
+  function cyl(parent,x,y,z,top,bot,h,c,k=0,n=20,r=0){
+    const detail=segments(n,max(top,bot));
+    r=min(.49*h,.75*min(top,bot),r);
+    if(r<=.0001)return mesh(parent,new T.CylinderGeometry(top,bot,h,detail),c,k,x,y,z);
+    const profile=[[0,-h/2]];
+    for(let j=0;j<=4;j++){
+      const a=PI*.125*j;
+      profile.push([bot-r+sin(a)*r,-h/2+r*(1-cos(a))])
+    }
+    for(let j=0;j<=4;j++){
+      const a=PI*.125*j;
+      profile.push([top-r+cos(a)*r,h/2-r*(1-sin(a))])
+    }
+    profile.push([0,h/2]);
+    return turn(parent,x,y,z,profile,c,k,detail)
   }
   function ring(parent,x,y,z,r,t,c,k=1,n=32,q=7){
-    const b=mesh(parent,new T.TorusGeometry(r,t,q,n),c,k,x,y,z);
+    const b=mesh(parent,new T.TorusGeometry(r,t,max(q,t>.055?14:t>.018?10:7),segments(n,r)),c,k,x,y,z);
     b.rotation.x=PI/2;return b
   }
   function stick(parent,a,b,r1,r2,c,k=0,sides=10){
@@ -50,8 +91,41 @@ function studio(T,id,volume,initial={}) {
   }
   function arc(parent,pts,r,c,k=0,n=12,q=6){
     const curve=new T.CatmullRomCurve3(pts.map(v=>vec(...v)));
-    return mesh(parent,new T.TubeGeometry(curve,n,r,q,false),c,k)
+    return mesh(parent,new T.TubeGeometry(curve,max(n,pts.length*3-1),r,max(q,r>.054?18:r>.021?11:7),false),c,k)
   }
+  // Reconcile normals on a periodic patch without welding away texture seams.
+  function smoothJoin(m,I,J,rows=true,poles=false){
+    const g=m.geometry,n=g.attributes.normal,v=vec(),w=vec();
+    function join(offset,step,count){
+      v.set(0,0,0);
+      for(let t=0;t<count;t++)v.add(w.fromBufferAttribute(n,offset+step*t));
+      v.normalize();
+      for(let t=0;t<count;t++)n.setXYZ(offset+step*t,v.x,v.y,v.z)
+    }
+    if(rows){
+      for(let j=0;j<=J;j++)join(j,I*(J+1),2);
+      if(poles){join(0,J+1,I+1);join(J,J+1,I+1)}
+    }else{
+      for(let i=0;i<=I;i++)join(i*(J+1),J,2);
+      if(poles){join(0,1,J+1);join(I*(J+1),1,J+1)}
+    }
+    return m
+  }
+  // Parallel transported rings follow the centreline, including tight curls
+  // and inflection points. Vary the radius, color or cross-section along it.
+  function sweep(parent,pts,r,c,k=0,n=24,q=12,shape){
+    const curve=new T.CatmullRomCurve3(pts.map(v=>vec(...v)));
+    const frames=curve.computeFrenetFrames(n,false),line=curve.getSpacedPoints(n),p=vec();
+    const varying=typeof c==='function';
+    const m=patch(parent,n,q,(u,v,i)=>{
+      const a=v*tau,rad=typeof r==='function'?r(u,a):r;
+      const [x,y]=shape?shape(u,a,rad):[cos(a)*rad,sin(a)*rad];
+      p.copy(line[i]).addScaledVector(frames.normals[i],x).addScaledVector(frames.binormals[i],y);
+      return [p.x,p.y,p.z,varying?c(u,a):null]
+    },varying?0xffffff:c,k,true);
+    return smoothJoin(m,n,q,false)
+  }
+
   function patch(parent,I,J,fn,c,k=0,back=false) {
     const xyz=[],uv=[],colors=[],idx=[];
     for(let i=0;i<=I;i++)for(let j=0;j<=J;j++){
@@ -66,6 +140,7 @@ function studio(T,id,volume,initial={}) {
     }
     const g=new T.BufferGeometry();
     g.setIndex(idx);g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+    if(volume)g.userData.grid=[J+1,I+1];
     g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
     g.computeVertexNormals();
     const m=mesh(parent,g,c,k);
@@ -76,10 +151,19 @@ function studio(T,id,volume,initial={}) {
     return m
   }
   function rock(parent,x,y,z,a,b,d,c,detail=0) {
-    const geo=new T.DodecahedronGeometry(1,detail);
-    const m=mesh(parent,geo,c,0,x,y,z);m.rotation.y=rnd()*tau;
-    m.scale.set(a,b,d);return m
+    const size=max(a,b,d),phase=rnd()*tau;
+    const I=(size<.027?7:size<.07?9:size<.132?12:size<.23?15:22)+detail*6,J=Math.ceil(I*.55);
+    const round=x=>Math.sign(x)*pow(abs(x),.873);
+    const o=patch(parent,I,J,(u,v)=>{
+      const l=tau*u,t=PI*v,p=sin(l)*sin(t),q=-cos(t),r=cos(l)*sin(t);
+      const deform=1+.077*sin(3.7*p+2.1*q+phase)*cos(4.1*r+phase)+.042*sin(5.3*r-4.8*q+phase);
+      const y=round(q)*deform+.05*p-.09*r;
+      return [(round(p)*deform+.19*q-.12*r),y,round(r)*deform+.073*q]
+    },c);
+    smoothJoin(o,I,J,true,true);
+    o.position.set(x,y,z);o.rotation.y=phase;o.scale.set(a,b,d);return o
   }
+
   function dir(col,intensity,x,y,z){
     const l=new T.DirectionalLight(col,intensity);l.position.set(x,y,z);scene.add(l);return l
   }
@@ -113,6 +197,27 @@ function studio(T,id,volume,initial={}) {
     camera.fov=fov;camera.position.set(target[0]+r*sin(yaw)*cos(pitch),target[1]+r*sin(pitch),target[2]+r*cos(yaw)*cos(pitch));
     camera.lookAt(...target);camera.updateProjectionMatrix()
   }
+  // The volume exporter can keep shared vertices on these regular grids
+  // and bake local color and occlusion into one texel per sample.
+  function charts(g,base,out){
+    const grid=g.userData.grid,p=g.parameters;
+    if(grid){out.push([base,...grid]);return}
+    if(!p)return;
+    switch(g.type){
+      case 'SphereGeometry':out.push([base,p.widthSegments+1,p.heightSegments+1]);break;
+      case 'TorusGeometry':out.push([base,p.tubularSegments+1,p.radialSegments+1]);break;
+      case 'TubeGeometry':out.push([base,p.radialSegments+1,p.tubularSegments+1]);break;
+      case 'LatheGeometry':out.push([base,p.points.length,p.segments+1]);break;
+      case 'CylinderGeometry':out.push([base,p.radialSegments+1,p.heightSegments+1]);break;
+      case 'BoxGeometry':{
+        let start=base;
+        const w=p.widthSegments+1,h=p.heightSegments+1,d=p.depthSegments+1;
+        for(const [a,b] of [[d,h],[d,h],[w,d],[w,d],[w,h],[w,h]]){
+          out.push([start,a,b]);start+=a*b
+        }
+      }
+    }
+  }
   // Flatten static siblings into a few indexed, vertex-colored surfaces per joint.
   function batch(node) {
     const sets=new Map(),discard=[];
@@ -123,10 +228,11 @@ function studio(T,id,volume,initial={}) {
         if(!m.isMesh||m.material.userData.live||m.material.map||m.material.transparent||m.material.userData.finish==null)continue;
         const k=m.material.userData.finish;
         let b=sets.get(k);
-        if(!b){b={p:[],n:[],c:[],i:[]};sets.set(k,b)}
+        if(!b){b={p:[],n:[],c:[],i:[],charts:[]};sets.set(k,b)}
         const base=b.p.length/3,geo=m.geometry,{position,normal,color:colors}=geo.attributes,
           mat=new T.Matrix4().copy(node.matrixWorld).invert().multiply(m.matrixWorld),
           norm=new T.Matrix3().getNormalMatrix(mat),vec3=vec(),col=m.material.color;
+        if(volume)charts(geo,base,b.charts);
         for(let i=0;i<position.count;i++){
           vec3.fromBufferAttribute(position,i).applyMatrix4(mat);b.p.push(vec3.x,vec3.y,vec3.z);
           vec3.fromBufferAttribute(normal,i).applyNormalMatrix(norm);b.n.push(vec3.x,vec3.y,vec3.z);
@@ -145,12 +251,13 @@ function studio(T,id,volume,initial={}) {
       for(const [key,data] of [['position',b.p],['normal',b.n],['color',b.c]])
         geo.setAttribute(key,new T.Float32BufferAttribute(data,3));
       geo.setIndex(b.i);
+      if(volume)geo.userData.charts=b.charts;
       const mat=material(0xffffff,k).clone();mat.vertexColors=true;
       const merged=mesh(node,geo,mat);merged.userData.baked=true
     }
     for(const child of node.children.slice())if(child.isGroup && !child.name && !child.children.length)node.remove(child)
   }
-  const kit={T,scene,root,camera,volume,state,view,id,rnd,PI,tau,sin,cos,abs,pow,sqrt,max,min,clamp,vec,color,rgb,group,material,mesh,oval,box,cyl,ring,stick,arc,patch,rock,dir,lights,shader,plain,backdrop,shade,orbit};
+  const kit={T,scene,root,camera,volume,state,view,id,rnd,PI,tau,sin,cos,abs,pow,sqrt,max,min,clamp,vec,color,rgb,group,material,mesh,oval,box,cyl,ring,stick,arc,patch,rock,turn,smoothJoin,sweep,dir,lights,shader,plain,backdrop,shade,orbit};
   const controller=scenes[id](kit)||{};
   scene.updateMatrixWorld(true);
   batch(root);

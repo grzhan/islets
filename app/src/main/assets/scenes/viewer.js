@@ -13,7 +13,8 @@
  function resize() {
    const w=Math.max(2,innerWidth),h=Math.max(2,innerHeight);
    document.body.style.height=h+'px';canvas.style.height=h+'px';canvas.style.width=w+'px';
-   const d=Math.min(devicePixelRatio||1,(conf.limit||970)*level/w,780*level/h,Math.sqrt(550000*level*level/w/h));
+   const cap=conf.demo?1.82:1;
+   const d=Math.min(devicePixelRatio||1,(conf.limit||970)*cap*level/w,780*cap*level/h,Math.sqrt(550000*cap*cap*level*level/w/h));
    renderer.setSize(Math.max(4,Math.round(w*d)),Math.max(4,Math.round(h*d)),false);
    const s=studioNow;
    s.view.aspect=s.camera.aspect=w/h;
@@ -63,7 +64,7 @@
    const s=studioNow;
    const old={...s.state};
    Object.assign(s.state,p);
-   visible=p.active!==false;paused=!!s.state.frozen;
+   visible=s.state.active!==false;paused=!!s.state.frozen;
    if(p.level!=null&&p.level!==level){level=p.level;resize()}
    s.sync?.(s.state,old);
    invalidate(paused?0:480)
@@ -91,6 +92,8 @@
    status.fallback=String(e?.message||e).slice(0,320);
    if(raf)cancelAnimationFrame(raf);
    raf=0;status.ok=false;hasDrawn=false;last=0;
+   const old=studioNow;
+   old?.release?.();
    renderer?.dispose();renderer=null;
    const fresh=document.createElement('canvas');canvas.replaceWith(fresh);canvas=fresh;
    open(false).catch(failure)
@@ -112,12 +115,30 @@
      finally{clearTimeout(timer)}
    }else{
      renderer=new THREE.WebGLRenderer({canvas,antialias:conf.aa!==false,alpha:false,stencil:false,powerPreference:'low-power'});
+     if(studioNow.softShadow&&conf.aa!==false){
+       const {target,span}=studioNow.softShadow,l=studioNow.scene.children.find(o=>o.isDirectionalLight);
+       if(l){
+         l.castShadow=true;
+         l.shadow.mapSize.set(768,768);
+         Object.assign(l.shadow.camera,{left:-span,right:span,bottom:-span,top:span,near:.08,far:24});
+         l.shadow.camera.updateProjectionMatrix();
+         l.shadow.normalBias=.007;l.shadow.bias=-.00024;l.shadow.radius=3;
+         l.target.position.set(...target);l.position.add(l.target.position);
+         studioNow.scene.add(l.target);
+         studioNow.root.traverse(m=>{
+           if(!m.isMesh||m.material.transparent||!m.material.isMeshPhongMaterial)return;
+           m.receiveShadow=true;m.castShadow=true;
+           for(let o=m;o;o=o.parent)if(o.userData.skipShadow)m.castShadow=false
+         });
+         renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFShadowMap;
+       }
+     }
      renderer.debug.onShaderError=(gl,p,v,f)=>failure(Error(gl.getProgramInfoLog(p)+' '+gl.getShaderInfoLog(v)+' '+gl.getShaderInfoLog(f)));
    }
    status.backend=renderer.gpu?'webgpu':'webgl2';
    resize();sync(queued);
    canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();status.lost++;status.ok=false;cancelAnimationFrame(raf);raf=0});
-   canvas.addEventListener('webglcontextrestored',()=>{last=0;invalidate()});
+   canvas.addEventListener('webglcontextrestored',()=>{hasDrawn=false;last=0;invalidate()});
    if(conf.demo){
      let press=null;
      canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);press=[e.clientX,e.clientY,0]});

@@ -123,34 +123,61 @@ internal class MiniMotion(private val root:Entity) {
     }
     private fun pet(toy:MiniatureSession,t:Float,age:Float) {
         val asleep=toy.d.b("asleep")
-        val excited=age<2.38f && !asleep
-        val energy=if(excited)1-age/2.38f else 0f
-        val hop=abs(sin(age*6.4f))*energy
-        val breath=sin(t*(if(asleep)1.61f else 2.52f))
-        at("Buddy",0f,.254f+.254f*hop,0f)
-        at("Body",0f,(if(asleep).861f else .951f)+.027f*breath,0f)
-        size("Body",1f,(if(asleep).873f else 1f)+.026f*breath,1f)
-        rotate("Body",y=8.31f*sin(.95f*t),z=(if(asleep)6.79f else 2.63f*sin(t*1.23f))+energy*9.6f*sin(8.52f*age))
+        val species=toy.variant
+        val excited=age in 0f..2.38f && !asleep
+        val feeding=excited && toy.eventKind==1 && age<1.26f
+        val energy=if(excited)(1-age/2.38f)*smooth(age/.132f) else 0f
+        val hop=if(feeding)0f else abs(sin(max(0f,age-.132f)*(if(species==1)7.2f else 6.24f)))*energy
+        val breath=sin(t*(if(asleep)1.63f else 2.37f+.098f*species))
+        val squash=if(excited&&!feeding).071f*(1-smooth((age-.036f)/.194f)) else 0f
+        val tilt=if(feeding)9.1f*abs(sin(age*5.33f)) else 0f
+        val look=if(asleep)1.95f else 8.36f*sin(.96f*t)+2.92f*sin(1.83f*t)+(if(feeding)12f*energy else 0f)
+        val narrow=1+.281f*squash-.024f*hop
+        val height=when(species){4->.34f;1->.351f;3->.18f;else->.271f}
+        at("Buddy",0f,.254f+height*hop,0f)
+        at("Body",0f,(if(asleep).829f else .933f)+.023f*breath-squash+.039f*hop,0f)
+        size("Body",narrow,(if(asleep).866f else 1f)+.021f*breath-squash+.052f*hop,narrow)
+        rotate("Body",x=tilt+(if(asleep)6.76f else 1.09f*sin(t*2.17f)),y=look,
+            z=(if(asleep)7.27f else 2.35f*sin(t*1.23f))+energy*10.43f*sin(8.54f*age))
         for(j in listOf(-1,1)){
-            val suffix=if(j<0)"L" else "R"
-            rotate("Arm$suffix",z=j*(if(asleep)-31f else 6.762f+sin(t*2.3f)*6.27f+energy*(61.8f+23f*sin(age*9f))))
-            rotate("Ear$suffix",z=-j*(16.7f+4.03f*sin(2.73f*t+j*.48f)+hop*14.3f))
-            rotate("Foot$suffix",x=hop*15f)
+            val side=if(j<0)"L" else "R"
+            val wave=energy*(1.02f+.416f*sin(age*9f+j*.35f))
+            val flap=if(species==3).11f*sin(t*4.1f) else 0f
+            val arm=when {asleep->-.497f;feeding->-.58f;else->.105f+sin(t*2.3f+j*.37f)*.112f+wave+flap}
+            rotate("Arm$side",y=j*(if(feeding)-53.3f else if(asleep)-16f else 0f),z=j*arm*DEG)
+            if(species!=0){
+                val twitch=max(0f,cos(t*1.71f+j*1.92f)).pow(18)*sin(t*18+j)
+                val ear=when(species){1->.211f;3->.349f;else->.279f}
+                val tiltEar=ear+.055f*sin(2.73f*t+j*.48f)+hop*.329f+(if(asleep&&species==1).461f else .094f*twitch)
+                rotate("Ear$side",x=if(asleep)-18.3f else 2f*sin(3.25f*t+j*.68f),z=-j*DEG*tiltEar)
+            }
+            if(species==4){
+                val angle=(if(asleep).78f else .242f)+(.183f+.734f*energy)*sin(t*4.78f+age*1.56f)
+                rotate("Wing$side",y=j*angle*DEG,z=j*(if(asleep)-40.1f else 6.93f*sin(t*3.18f)+energy*12.49f))
+            }
+            rotate("Foot$side",x=hop*19.48f)
         }
-        rotate("Tuft",z=7.2f*sin(2.8f*t))
-        rotate("Tail",z=11.93f*sin(3*t))
+        if(species==0)rotate("Tuft",z=6.93f*sin(2.8f*t)+24.4f*energy*sin(age*12)-(if(asleep)19.48f else 0f))
+        else rotate("Tail",y=8.71f*sin(t*2.26f),z=sin(t*(if(species==2)3.17f else 2.68f))*
+            (if(asleep)4.18f else 10.71f+22.29f*energy))
+        val smile=excited&&((!feeding&&age in 0.16f..0.765f)||age in .867f..1.324f)
         val blink=asleep||t%4.93f in 2.62f..2.77f
-        show("Eyes",!blink);show("Closed",blink)
+        show("Eyes",!blink&&!smile);show("Closed",blink&&!smile);show("Grin",smile)
         show("Mouth",!excited);show("Joy",excited)
+        if(excited)size("Joy",1f,if(feeding).824f+.294f*abs(sin(13f*age)) else 1f,1f)
         show("Dream",asleep)
-        val eat=age<1.04f && !asleep && toy.eventKind==1
+        if(asleep)at("Dream",0f,.043f*sin(2.91f*t),0f)
+        val eat=feeding && age<1.06f
         show("Snack",eat)
         if(eat){
-            val u=(age/.87f).coerceIn(0f,1f)
-            at("Snack",.84f*(1-u),.31f+.71f*u+.45f*sin(u*3.14159f),.92f)
-            size("Snack",((1.04f-age)*5f).coerceIn(.01f,1f));rotate("Snack",z=210f*u)
+            val u=smooth(age/.91f)
+            val scale=when(species){1->.89f;3->.956f;4->.91f;else->1f}
+            at("Snack",.929f*(1-u)+look/DEG*scale*u,.347f+(.73f*scale-.054f)*u+.206f*sin(u*3.14159f),.948f-.08f*u)
+            size("Snack",max(.01f,1-smooth((age-.68f)/.38f)))
+            rotate("Snack",z=216.6f*(1-u))
         }
     }
+
     private fun planet(toy:MiniatureSession,t:Float) {
         rotate("Globe",y=(150f+t*5.15f+toy.d.n("angle"))%360f)
         rotate("Clouds",y=(t*6.28f+toy.d.n("angle"))%360f)

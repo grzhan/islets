@@ -40,6 +40,7 @@ class WidgetCheck:android.app.Instrumentation() {
                 if(mode in listOf("internet","hosts","pc","tapelive","marketbackup","overview"))delay(1400)
                 when(mode) {
                     "scenes"->sceneChecks(app,folder,start,palette)
+                    "renderBench"->sceneChecks(app,folder,start,palette,true)
                     "miniPrepare"->miniPrepare(app,start,end,dark)
                     "mini"->miniCheck(app,folder,start,end)
                     "library"->{

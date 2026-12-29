@@ -119,11 +119,11 @@ internal val pets=listOf("潮芽","云团兔","柑橘猫","星点鸮","糯糯龙
 internal val coat=listOf(0,3,1,2,0)
 private val greetings=listOf("在等海风","在听云说话","想晒太阳","在数星星","想去探险")
 private val petAbout=listOf(
-    "头顶小芽会随风晃动。它最喜欢海边和刚摘下的莓果。",
-    "一双长耳朵能听见云朵飘过，睡觉时喜欢轻轻歪头。",
+    "海风吹动头顶的小芽。它最爱刚摘下的莓果。",
+    "长耳朵听得见云飘过。睡觉时爱歪着头。",
     "带着一条奶油尾巴，总把午后的阳光留给自己。",
-    "夜里才有精神的小小观察员，最喜欢收集闪亮的东西。",
-    "扇着一对薄荷色小翅膀，每天都想试试能飞多高。"
+    "入夜才精神，喜欢把闪亮的东西藏在翅膀下。",
+    "扇着薄荷色小翅膀，想飞到云朵上。"
 )
 
 // w82 remains the active pet. Existing installations already have this slot.

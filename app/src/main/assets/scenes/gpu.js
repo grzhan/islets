@@ -12,6 +12,7 @@ async function gpuStudio(canvas,s,conf,fail) {
  try {
    const {T,scene,camera,view}=s;
    const spec=gpuPipelines[conf.id](s);
+   const ao=conf.ao!==false&&spec.ao;
    const shadowEdge=spec.shadow||0,samples=conf.aa===false?1:4;
    const format=gpu.getPreferredCanvasFormat();
    const colorTarget={format},depthFormat='depth24plus';
@@ -19,10 +20,10 @@ async function gpuStudio(canvas,s,conf,fail) {
    device.lost.then(errors);
    device.addEventListener('uncapturederror',e=>errors(e.error));
    device.pushErrorScope('validation');
-   const frame=new Float32Array(80);
+   const frame=new Float32Array(88);
    const globals=`
      struct Frame {
-       vp:mat4x4f, sun:mat4x4f, eye:vec4f, light:vec4f, clock:vec4f, extra:array<vec4f,9>
+       vp:mat4x4f, sun:mat4x4f, eye:vec4f, light:vec4f, clock:vec4f, extra:array<vec4f,9>, axisX:vec4f, axisY:vec4f
      }
      struct ObjectData { model:mat4x4f, normal:mat4x4f, params:vec4f }
      struct VertexIn {
@@ -62,6 +63,9 @@ async function gpuStudio(canvas,s,conf,fail) {
      @vertex fn depthV(v:VertexIn)->@builtin(position) vec4f{
         return project(f.sun,posOf(v));
      }
+     @vertex fn cameraV(v:VertexIn)->@builtin(position) vec4f{
+        return project(f.vp,posOf(v));
+     }
      struct Sky { @builtin(position) clip:vec4f, @location(0) uv:vec2f }
      @vertex fn skyV(@builtin(vertex_index) i:u32)->Sky{
        let uv=vec2f(f32((i<<1u)&2u),f32(i&2u));
@@ -76,6 +80,27 @@ async function gpuStudio(canvas,s,conf,fail) {
         let uv=proj.xy*vec2f(.5,-.5)+.5;
         let cmpDepth=proj.z-.00047;
         let texel=1./${shadowEdge}.;
+        ${spec.softShadow?`
+        let size=vec2i(textureDimensions(shadeMap));
+        let origin=vec2i(uv*vec2f(size));
+        var penumbra=0.;
+        let plane=cmpDepth-0.0018;
+        for(var i=0;i<5;i++){
+          let offset=array<vec2i,5>(vec2i(0,0),vec2i(-3,1),vec2i(3,-2),vec2i(-1,-4),vec2i(1,4))[i];
+          let z=textureLoad(shadeMap,clamp(origin+offset,vec2i(0),size-1),0);
+          penumbra+=clamp(plane-z,0.,.071);
+        }
+        let radius=texel*clamp(1.34+penumbra*${spec.softShadow},1.34,13.);
+        let phi=fract(dot(floor(p.xy*64.)+p.z,vec2f(.754878,.56984)))*1.4;
+        var rot=vec2f(cos(phi),sin(phi));
+        var total=0.;
+        for(var i=0;i<16;i++){
+          rot=mat2x2f(-.737369,.67549,-.67549,-.737369)*rot;
+          let r=radius*sqrt((f32(i)+.5)/16.);
+          total+=textureSampleCompareLevel(shadeMap,shadeSampler,uv+rot*r,cmpDepth-.11*r);
+        }
+        return total/16.;
+        `:`
         var sum=0.;
         for(var i=-1;i<=1;i++){
           for(var j=-1;j<=1;j++){
@@ -83,10 +108,39 @@ async function gpuStudio(canvas,s,conf,fail) {
             sum+=textureSampleCompareLevel(shadeMap,shadeSampler,uv+offset,cmpDepth);
           }
         }
-        return sum/9.;
+        return sum/9.;`}
      }
    `:'fn shade(p:vec3f,n:vec3f)->f32{return 1.;}';
-   const source=globals+shadow+(spec.bindings||'')+`
+   const obscurance=ao?`
+     @group(1) @binding(${shadowEdge?2:0}) var frontMap:texture_depth_2d;
+     fn contact(p:vec3f,n:vec3f,screen:vec4f)->f32 {
+       let cameraRay=p-f.eye.xyz;
+       let eyeZ=1./screen.w;
+       let size=vec2f(textureDimensions(frontMap));
+       let uv=screen.xy/f.clock.zw;
+       let pixel=f.axisX.xyz*eyeZ;
+       let radius=min(${ao.radius}*screen.w/length(f.axisX.xyz),.15*f.clock.w);
+       let plane=vec2f(f.axisX.w,f.axisY.w);
+       var occlusion=0.;
+       // Fermat spiral with logarithmic weighting near the contact point.
+       let phi=fract(dot(floor(screen.xy),vec2f(.754878,.56984)))*1.35;
+       var dir=vec2f(cos(phi),sin(phi));
+       for(var i=0;i<16;i++){
+         dir=mat2x2f(-.737369,.67549,-.67549,-.737369)*dir;
+         let len=(f32(i)+1.)/16.;
+         let t=vec2i((uv+dir*(1.2+radius*len*len)/f.clock.zw)*size);
+         let z=textureLoad(frontMap,t,0);
+         let worldZ=plane.x*plane.y/(plane.y-z*(plane.y-plane.x));
+         let d=((vec2f(t)+.5)/size-uv)*f.clock.zw;
+         let a=cameraRay*(worldZ*screen.w-1.)+(d.x*f.axisX.xyz+d.y*f.axisY.xyz)*worldZ;
+         let dist2=dot(a,a)+.0000001;
+         let weight=sat(1.-dist2/sq(${ao.radius}));
+         occlusion+=sat((dot(a,n)-length(pixel)*.7)*inverseSqrt(dist2)-.026)*weight;
+       }
+       return max(.28,1.-occlusion*${ao.power}/16.);
+     }
+   `:'fn contact(p:vec3f,n:vec3f,screen:vec4f)->f32{return 1.;}';
+   const source=globals+obscurance+shadow+(spec.bindings||'')+`
      @fragment fn lit(v:Surface,@builtin(front_facing) face:bool)->@location(0) vec4f {
         let albedo=v.albedo;
         let N=normalize(v.n)*select(-1.,1.,face);
@@ -95,6 +149,7 @@ async function gpuStudio(canvas,s,conf,fail) {
         let H=normalize(L+V);
         let light=shade(v.world,N);
         let gloss=v.params.x;
+        let ambient=contact(v.world,N,v.clip);
         ${spec.material}
      }
      @fragment fn sky(screen:Sky)->@location(0) vec4f {
@@ -125,6 +180,12 @@ async function gpuStudio(canvas,s,conf,fail) {
      imageEntries.push({resource:shadowView,texture:{sampleType:'depth'}},
        {resource:device.createSampler({compare:'less-equal',minFilter:'linear',magFilter:'linear'}),sampler:{type:'comparison'}})
    }
+   let frontTexture=null,frontView=null;
+   if(ao){
+     frontTexture=device.createTexture({size:[ao.size||640,ao.size||640],format:'depth24plus',usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING});
+     frontView=frontTexture.createView();
+     imageEntries.push({resource:frontView,texture:{sampleType:'depth'}})
+   }
    const images=await spec.images?.(device);
    if(images)imageEntries.push(...images);
    const texLayout=device.createBindGroupLayout({entries:imageEntries.map(({resource,...item},binding)=>({binding,visibility:GPUShaderStage.FRAGMENT,...item}))});
@@ -146,6 +207,7 @@ async function gpuStudio(canvas,s,conf,fail) {
      make({vertex,fragment:{module,entryPoint:'lit',targets:[colorTarget]},depthStencil:depthState}),
      make({vertex:{module,entryPoint:'skyV'},fragment:{module,entryPoint:'sky',targets:[colorTarget]},depthStencil:{...depthState,depthWriteEnabled:false}}),
      shadowEdge&&make({layout:device.createPipelineLayout({bindGroupLayouts:[dataLayout]}),vertex:{...vertex,entryPoint:'depthV'},multisample:{count:1},depthStencil:{...depthState,format:'depth32float',depthBias:1,depthBiasSlopeScale:1.25}}),
+     ao&&make({layout:device.createPipelineLayout({bindGroupLayouts:[dataLayout]}),vertex:{...vertex,entryPoint:'cameraV'},multisample:{count:1},depthStencil:depthState}),
      spec.post&&make({vertex:{module,entryPoint:'skyV'},fragment:{module,entryPoint:'post',targets:[{format,blend:spec.blend||{
        color:{srcFactor:'src-alpha',dstFactor:'one',operation:'add'},alpha:{srcFactor:'one',dstFactor:'one',operation:'max'}
      }}]},depthStencil:{...depthState,depthWriteEnabled:false,depthCompare:'always'}})
@@ -173,14 +235,14 @@ async function gpuStudio(canvas,s,conf,fail) {
    const vb=bufferOf(new Float32Array(vs),GPUBufferUsage.VERTEX),ib=bufferOf(new Uint32Array(indices),GPUBufferUsage.INDEX);
    const uniforms=bufferOf(frame,GPUBufferUsage.UNIFORM),transforms=bufferOf(matData,GPUBufferUsage.STORAGE);
    const data=device.createBindGroup({layout:dataLayout,entries:[{binding:0,resource:{buffer:uniforms}},{binding:1,resource:{buffer:transforms}}]});
-   const [effect,surface,sky,depth,post]=await isReady;
+   const [effect,surface,sky,depth,front,post]=await isReady;
    const error=await device.popErrorScope();
    if(error)throw Error(error.message);
    const context=canvas.getContext('webgpu');
    context.configure({device,format,alphaMode:'opaque'});
    let target,z;
    const info={render:{calls:0,triangles:0}};
-   const temp=new T.Matrix4(),extra=frame.subarray(44);
+   const temp=new T.Matrix4(),extra=frame.subarray(44,80);
    const light=new T.OrthographicCamera(-1,1,1,-1,.01,26);
    const normal=new T.Matrix4();
    function setSize(w,h){
@@ -191,7 +253,7 @@ async function gpuStudio(canvas,s,conf,fail) {
      z=device.createTexture({...opt,format:depthFormat})
    }
 
-   const visible=[],effects=[];
+   const visible=[],casters=[],effects=[];
    function render(){
      if(closed)return;
      scene.updateMatrixWorld();camera.updateMatrixWorld();
@@ -206,18 +268,27 @@ async function gpuStudio(canvas,s,conf,fail) {
      temp.multiplyMatrices(light.projectionMatrix,light.matrixWorldInverse).toArray(frame,16);
      frame.set(camera.position.toArray(),32);
      frame.set([view.time,view.aspect,canvas.width,canvas.height],40);
+     if(ao){
+       const m=camera.matrixWorld.elements,factor=2/(camera.projectionMatrix.elements[5]*canvas.height);
+       frame.set([m[0]*factor,m[1]*factor,m[2]*factor,camera.near,-m[4]*factor,-m[5]*factor,-m[6]*factor,camera.far],80)
+     }
      spec.update?.(extra);
-     visible.length=0;effects.length=0;
+     visible.length=0;casters.length=0;effects.length=0;
      let triangles=0;
      for(const item of meshes){
        const {i,m,len}=item;let node=m;
-       while(node&&node.visible)node=node.parent;
+       let throwsShadow=!!shadowView;
+       while(node&&node.visible){
+         if(node.userData.skipShadow)throwsShadow=false;
+         node=node.parent
+       }
        if(node)continue;
        const off=36*i;
        m.matrixWorld.toArray(matData,off);normal.copy(m.matrixWorld).invert().transpose().toArray(matData,off+16);
        matData[off+32]=m.material.userData.finish||0;
        matData[off+33]=m.userData.gpuTag||0;
        matData[off+34]=m.material.opacity;
+       if(throwsShadow&&!m.userData.gpuSurface)casters.push(item);
        (m.userData.gpuSurface?effects:visible).push(item);triangles+=len/3
      }
      device.queue.writeBuffer(uniforms,0,frame);
@@ -232,7 +303,13 @@ async function gpuStudio(canvas,s,conf,fail) {
        const p=commands.beginRenderPass({colorAttachments:[],depthStencilAttachment:{
          view:shadowView,depthLoadOp:'clear',depthClearValue:1,depthStoreOp:'store'
        }});
-       draw(p,depth);p.end()
+       draw(p,depth,casters);p.end()
+     }
+     if(frontView){
+       const p=commands.beginRenderPass({colorAttachments:[],depthStencilAttachment:{
+         view:frontView,depthLoadOp:'clear',depthClearValue:1,depthStoreOp:'store'
+       }});
+       draw(p,front);p.end()
      }
      const out=context.getCurrentTexture().createView();
      const pass=commands.beginRenderPass({colorAttachments:[{
@@ -245,11 +322,11 @@ async function gpuStudio(canvas,s,conf,fail) {
      if(effect)draw(pass,effect,effects);
      if(post){pass.setPipeline(post);pass.draw(3)}
      pass.end();device.queue.submit([commands.finish()]);
-     info.render.calls=visible.length*(shadowEdge?2:1)+1+(post?1:0)+effects.length;info.render.triangles=triangles
+     info.render.calls=visible.length*(ao?2:1)+casters.length+1+(post?1:0)+effects.length;info.render.triangles=triangles
    }
    return {gpu:true,info,setSize,render,ready:()=>device.queue.onSubmittedWorkDone(),dispose(){
      if(closed)return;
-     closed=true;context.unconfigure();target?.destroy();z?.destroy();shadowTexture?.destroy();device.destroy()
+     closed=true;context.unconfigure();target?.destroy();z?.destroy();shadowTexture?.destroy();frontTexture?.destroy();device.destroy()
    }}
  }catch(e){closed=true;device.destroy();throw e}
 }

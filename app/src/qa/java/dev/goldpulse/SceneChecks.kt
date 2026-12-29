@@ -40,7 +40,7 @@ private suspend fun WebView.inspect(script:String="JSON.stringify(window.renderS
 
 // A private, own-content-only display. The reader sees just the QA widgets,
 // including Chromium compositor layers missed by a software bitmap of a View.
-internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Palette) {
+internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Palette,benchmark:Boolean=false) {
     check(app.packageName.endsWith(".qa"))
     val many=test==2 || test==3
     val width=if(many)1424 else 1040
@@ -192,7 +192,20 @@ internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Pale
             for(id in listOf(82,74,75,109,110,36,37).filter{test<4 || it==test}){
                 show=listOf(id);ready();delay(410)
                 val pad=all.getValue(id)
-                if(id==74 || id==75)sample(3)
+                if(!benchmark && (id==74 || id==75))sample(3)
+                if(benchmark){
+                    check(id!=37)
+                    tap(id,"放大")
+                    delay(840)
+                    val large=content.pages().single()
+                    val state=large.inspect("window.currentScene.fps=120;JSON.stringify(window.renderState)")
+                    log("Large $id "+state)
+                    delay(510)
+                    sample(6)
+                    snap("bench$id")
+                    tap(id,"还原");delay(280)
+                    continue
+                }
                 snap("scene$id")
                 val page=content.pages().single()
                 val x=if(id==36||id==37||id==82||id==109)111f else 202f
