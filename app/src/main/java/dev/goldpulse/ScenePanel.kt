@@ -80,22 +80,20 @@ internal fun Face.view3D(
 
 internal fun Face.finalize3D() {
     val original=scene?:return
-    if(id!=37) {
-        val large=v.b("enlarged")
-        btn(if(large)"还原" else "放大",271,12,80,42,if(large)2 else 0,16){v.toggle("enlarged")}
-        if(large){
-            targets.removeAll{it.y>=59}
-            box(13,59,454,289,colors.tone("F1F2F4","25262B"),22)
-            val variant=when(id){
-                74,110->d.n("decor")
-                75->d.n("heat",1)
-                82->d.n("species")
-                109->d.n("pot")
-                else->0
-            }
-            if(id!=36)sceneImage(pad.app,id,variant,14,60,452,286,21)
-            scene=original.copy(x=14,y=60,width=452,height=286)
+    val large=v.b("enlarged")
+    btn(if(large)"还原" else "放大",271,12,80,42,if(large)2 else 0,16){v.toggle("enlarged")}
+    if(large){
+        targets.removeAll{it.y>=59}
+        box(13,59,454,289,colors.tone("F1F2F4","25262B"),22)
+        val variant=when(id){
+            74,110->d.n("decor")
+            75->d.n("heat",1)
+            82->d.n("species")
+            109->d.n("pot")
+            else->0
         }
+        if(id!=36 && id!=37)sceneImage(pad.app,id,variant,14,60,452,286,21)
+        scene=original.copy(x=14,y=60,width=452,height=286)
     }
     val area=checkNotNull(scene)
     action(area.label,area.x,area.y,area.width,area.height){area.tap(.5f,.5f)}
@@ -129,6 +127,7 @@ private object SceneFiles {
         // Only numeric/boolean state is used in the page. The fixed placeholder
         // origin provides a secure context without WebView file or network access.
         val config=obj("id" to card.id,"initial" to card.props,"gpu" to !glOnly)
+        if(card.id==37)config.put("catalog",data(context,"hip.bin")).put("galaxy",data(context,"milkyway.jpg"))
         if(card.id==36){
             config.put("map",org.json.JSONArray(listOf(data(context,"lroc.jpg"),data(context,"lola.png"))))
             config.put("terrain",data(context,"luna.bin"))

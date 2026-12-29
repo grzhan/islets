@@ -208,7 +208,7 @@ async function gpuStudio(canvas,s,conf,fail) {
    };
    const isReady=Promise.all([
      spec.fx&&make({vertex,fragment:{module,entryPoint:'fx',targets:[{format,blend:alphaBlend}]},depthStencil:{...depthState,depthWriteEnabled:false}}),
-     make({vertex,fragment:{module,entryPoint:'lit',targets:[colorTarget]},depthStencil:depthState}),
+     make({vertex,fragment:{module,entryPoint:'lit',targets:[spec.composite?{format,blend:alphaBlend}:colorTarget]},depthStencil:depthState}),
      make({vertex:{module,entryPoint:'skyV'},fragment:{module,entryPoint:'sky',targets:[colorTarget]},depthStencil:{...depthState,depthWriteEnabled:false}}),
      shadowEdge&&make({layout:device.createPipelineLayout({bindGroupLayouts:[dataLayout]}),vertex:{...vertex,entryPoint:'depthV'},multisample:{count:1},depthStencil:{...depthState,format:'depth32float',depthBias:1,depthBiasSlopeScale:1.25}}),
      ao&&make({layout:device.createPipelineLayout({bindGroupLayouts:[dataLayout]}),vertex:{...vertex,entryPoint:'cameraV'},multisample:{count:1},depthStencil:depthState}),

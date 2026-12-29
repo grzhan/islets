@@ -236,7 +236,41 @@ internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Pale
                     }
                     109->{check(pad.d.n("growth")==1);delay(470);snap("watering")}
                     75->check(pad.d.n("heat")==2)
-                    37->{tap(id,"俯视");delay(390);check(content.pages().isEmpty());continue}
+                    37->{
+                        suspend fun checkDome(guide:Int){
+                            delay(270)
+                            val inspect=content.pages().single().inspect("""JSON.stringify({
+                                count:currentScene.catalogSize,
+                                guide:currentScene.uniform.guide.value,
+                                horizon:currentScene.state.horizon.length,
+                                latitude:currentScene.uniform.forward.value.dot(currentScene.uniform.zenith.value),
+                                aim:Math.sin(currentScene.view.pitch)
+                            })""")
+                            check(inspect.getInt("count")==5044 && inspect.getInt("horizon")==9)
+                            check(inspect.getInt("guide")==guide)
+                            check(kotlin.math.abs(inspect.getDouble("latitude")-inspect.getDouble("aim"))<.0001)
+                        }
+                        checkDome(0)
+                        tap(id,"全部连线  ›");checkDome(1);snap("selectedStars")
+                        tap(id,"仅选中星座  ›");checkDome(2);snap("skyOnly")
+                        tap(id,"纯净星空  ›");checkDome(0)
+                        tap(id,"放大");delay(420);checkDome(0)
+                        snap("large37")
+                        val dragBefore=content.pages().single().inspect().optInt("touches")
+                        touch(257f,158f,-82f,-85f)
+                        checkDome(0);snap("pan37")
+                        check(content.pages().single().inspect().optInt("touches")>dragBefore)
+                        tap(id,"还原");delay(310)
+                        tap(id,"今晚 21 时");checkDome(0);snap("night37")
+                        touch(348f,228f,63f,0f)
+                        check(pad.v.n("cursor")>0)
+                        tap(id,"现在");checkDome(0)
+                        check(pad.v.n("cursor")==0)
+                        tap(id,"俯视");delay(390);check(content.pages().isEmpty())
+                        tap(id,"仰望");ready()
+                        checkDome(0)
+                        continue
+                    }
                     36->{
                         val checkZoom=page.inspect("JSON.stringify({zoom:window.currentScene.view.zoom,terrain:window.currentScene.sphere.geometry.attributes.position.count})")
                         check(checkZoom.getDouble("zoom")>1.9 && checkZoom.getInt("terrain")>51000)

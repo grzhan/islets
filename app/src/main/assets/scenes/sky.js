@@ -152,14 +152,23 @@ scenes[36]=function(k) {
  }
 };
 
-// The J2000 line endpoints in stars.json are rotated into the observer's
-// horizontal coordinates by the same sidereal time as the overhead chart.
+// J2000 equatorial coordinates. X points to the vernal equinox, Y to 6h
+// right ascension, and Z to the north celestial pole. The Android host gives
+// both the overhead chart and this inside view the same horizon rotation.
 scenes[37]=function(k) {
  const {T,root,camera,state:s,view,PI,tau,sin,cos,abs,sqrt,max,min,clamp,vec,shader,group,backdrop}=k;
- const data=window.CONFIG.stars,rad=PI/180,points=[],idx=[],aux=[],uv=[];
- const starVector=(ra,dec)=>vec(cos(dec*rad)*cos(ra*rad),sin(dec*rad),cos(dec*rad)*sin(ra*rad));
+ const conf=window.CONFIG,data=conf.stars,rad=PI/180,points=[],idx=[],aux=[],uv=[];
+ const starVector=(ra,dec)=>vec(cos(dec*rad)*cos(ra*rad),cos(dec*rad)*sin(ra*rad),sin(dec*rad));
  const earth=group(root,'SkySphere');
- const uniform={choice:{value:0},aspect:{value:1},uT:{value:0},elev:{value:0}};
+ earth.matrixAutoUpdate=false;
+ const image=new Image(),galaxy=new T.Texture(image);
+ galaxy.wrapS=T.RepeatWrapping;galaxy.minFilter=T.LinearFilter;galaxy.generateMipmaps=false;
+ image.src=conf.galaxy;
+ const ready=image.decode().then(()=>{galaxy.needsUpdate=true});
+ const uniform={
+   choice:{value:0},guide:{value:0},aspect:{value:1},uT:{value:0},width:{value:1},
+   forward:{value:vec()},rightward:{value:vec()},upward:{value:vec()},zenith:{value:vec()},east:{value:vec()},south:{value:vec()},milkyWay:{value:galaxy}
+ };
  function stream(){
    const g=new T.BufferGeometry();
    g.setIndex(idx.slice());
@@ -170,114 +179,250 @@ scenes[37]=function(k) {
    points.length=aux.length=uv.length=idx.length=0;
    return g
  }
- function quad(a,b,c,d,num,type){
+ // Each layer is a single indexed draw. Tag 1 is a catalogue star, 2 a
+ // constellation endpoint, 3 a segment, and 4..6 the local navigation grid.
+ function quad(a,b,c,d,num,type,extra=0){
    const j=points.length/3;
-   for(const p of [a,b,c,d]){points.push(p.x,p.y,p.z);aux.push(num,type,0)}
+   for(const p of [a,b,c,d]){points.push(p.x,p.y,p.z);aux.push(num,type,extra)}
    uv.push(-1,-1,1,-1,1,1,-1,1);
    idx.push(j,j+1,j+2,j,j+2,j+3)
  }
- function line(a,b,n,thick,type=0){
-   const w=vec().crossVectors(a,b).normalize().multiplyScalar(thick);
+ function line(a,b,n,thick,type=3){
+   const w=vec().crossVectors(a,b);
+   if(w.lengthSq()<1e-14)return;
+   w.normalize().multiplyScalar(thick);
    quad(a.clone().sub(w),b.clone().sub(w),b.clone().add(w),a.clone().add(w),n,type)
  }
- function star(a,n) {
-   const x=vec().crossVectors(a,vec(0,1,0)).normalize().multiplyScalar(.023);
+ function star(a,n,r,t,extra=0) {
+   const x=vec().crossVectors(a,vec(0,0,1)).normalize().multiplyScalar(r);
    const y=vec().crossVectors(a,x);
-   quad(a.clone().sub(x).sub(y),a.clone().add(x).sub(y),a.clone().add(x).add(y),a.clone().sub(x).add(y),n,1)
+   quad(a.clone().sub(x).sub(y),a.clone().add(x).sub(y),a.clone().add(x).add(y),a.clone().sub(x).add(y),n,t,extra)
  }
- function layer(parent){
+ function layer(parent,order){
    const m=shader(parent,stream(),`
      attribute vec3 color;
-     varying vec3 dir;varying vec2 ref;varying vec2 st;
+     varying vec3 dir;varying vec3 kind;varying vec2 st;
      void main(){
        vec4 p=modelMatrix*vec4(position,1.);
-       ref=color.xy;st=uv;dir=p.xyz;
+       kind=color;st=uv;dir=p.xyz;
        gl_Position=projectionMatrix*viewMatrix*p;
      }
    `,`
-     varying vec3 dir;varying vec2 ref;varying vec2 st;
-     uniform float choice;
-     void main(){
-       bool selected=abs(choice-ref.x)<.4&&ref.x>0.;
-       if(dir.y<-.002&&ref.y<2.5)discard;
-       vec3 c=selected?vec3(1.,.765,.294):vec3(.265,.461,.68);
-       if(ref.y<.5){
-         if(!selected&&abs(st.y)>.47)discard;
-       }else if(ref.y<1.5){
-         float r=length(st);
-         if(r>(selected?.784:.381))discard;
-         c=mix(selected?vec3(1.,.81,.427):vec3(.73,.886,1.),vec3(1.),1.-smoothstep(.1,.4,r));
-       }else c=ref.y<2.5?vec3(.134,.251,.351):vec3(.56,.816,.862);
-       gl_FragColor=vec4(c,1.);
+     varying vec3 dir;varying vec3 kind;varying vec2 st;
+     uniform float choice,guide;
+     vec4 skyMark(vec3 kind,vec3 dir,vec2 st){
+       float category=kind.y;
+       float edge=min(.74,.583*fwidth(st.y));
+       float r=length(st);
+       float dist=abs(st.y);
+       if(dir.y<-.0015&&category<4.5){discard;}
+       if(category<1.5){
+         // Approximate the catalogue B-V colour with a cool, white and
+         // amber sequence. The flux curve is compressed for small panels.
+         float k=clamp((6.36-kind.x)/6.36,0.,1.);
+         vec3 tint=mix(vec3(.51,.694,1.),vec3(1.,.935,.81),smoothstep(-.23,.61,kind.z));
+         vec3 rgb=mix(tint,vec3(1.,.477,.204),smoothstep(.61,1.68,kind.z));
+         float core=(.327+1.283*k)*exp(-78.*r*r);
+         float halo=(.124+.489*k*k)*exp(-5.86*r);
+         float beam=(exp(-33.*abs(st.x))+exp(-33.*abs(st.y)))*max(0.,1.-r);
+         float glint=beam*.496*smoothstep(.59,.992,k);
+         float brightness=core+halo+glint;
+         float air=.42+.58*smoothstep(-.001,.189,dir.y);
+         return vec4((rgb*brightness+vec3(.321)*core*core)*air,0.);
+       }
+       bool chosen=abs(choice-kind.x)<.34;
+       if(guide>1.5)return vec4(0.);
+       if(category<2.5){
+         if(!chosen){
+           float spark=exp(-346.*r*r);
+           return vec4(vec3(.405,.579,.694)*spark*.63*(1.-guide),0.);
+         }
+         float glow=exp(-6.06*r);
+         float ring=exp(-1463.*(r-.298)*(r-.298));
+         vec3 accent=vec3(1.,.633,.226);
+         return vec4(accent*(1.18*glow+.434*ring),0.);
+       }
+       if(category<3.5){
+         if(!chosen&&guide>.5)return vec4(0.);
+         if(chosen){
+           float coverage=1.-smoothstep(.38-edge,.38+edge,dist);
+           float light=.724*coverage+.188*exp(-2.83*dist);
+           return vec4(vec3(1.,.716,.343)*light,light*.83);
+         }
+         float wire=(1.-smoothstep(.18-edge,.18+edge,dist))*.436;
+         return vec4(vec3(.419,.689,.916)*wire,wire*.593);
+       }
+       if(category<4.5){
+         if(guide>.5)return vec4(0.);
+         float chart=(1.-smoothstep(.246-edge,.246+edge,dist))*.204;
+         return vec4(vec3(.418,.679,.801)*chart,chart*.69);
+       }
+       if(category<5.5)return vec4(.393,.646,.726,.71);
+       if(kind.x<.5)return vec4(1.,.72,.382,.926);
+       return vec4(.701,.898,1.,.89);
      }
-   `,uniform,{side:T.DoubleSide,depthTest:false,depthWrite:false});
-   m.userData.gpuDraw=true;m.frustumCulled=false;
+     void main(){gl_FragColor=skyMark(kind,dir,st);}
+   `,uniform,{side:T.DoubleSide,depthTest:false,depthWrite:false,transparent:true,
+      forceSinglePass:true,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor});
+   m.userData.gpuDraw=true;m.frustumCulled=false;m.renderOrder=order;
    return m
  }
  const local=(a,h)=>vec(sin(a)*cos(h),sin(h),-cos(a)*cos(h));
- for(let i=0;i<12;i++)for(let j=0;j<9;j++)line(local(i*tau/12,j*PI/18),local(i*tau/12,(j+1)*PI/18),0,.00151,2);
- for(let i=0;i<3;i++)for(let j=0;j<80;j++)line(local(j*tau/80,i*PI/6),local((j+1)*tau/80,i*PI/6),0,i?.00161:.0049,i?2:3);
- // Cardinal letters lie on the rim of the horizon.
+ for(let i=0;i<12;i++)for(let j=0;j<13;j++)
+   line(local(i*tau/12,j*PI/27),local(i*tau/12,(j+1)*PI/27),0,.0036,4);
+ for(let i=0;i<3;i++)for(let j=0;j<144;j++)
+   line(local(j*tau/144,i*PI/6),local((j+1)*tau/144,i*PI/6),0,i?.0036:.0047,i?4:5);
+ for(let i=0;i<120;i++){
+   const a=i*tau/120;
+   line(local(a,.003),local(a,i%5?.013:.031),0,i%5?.0015:.00294,5)
+ }
  const directions=[[[0,0],[0,1],[.66,0],[.66,1]],[[.66,1],[0,1],[0,.5],[.55,.5],[0,.5],[0,0],[.66,0]],
     [[.66,1],[0,1],[0,.5],[.66,.5],[.66,0],[0,0]],[[0,1],[.14,0],[.33,.57],[.53,0],[.68,1]]];
  directions.forEach((ch,i)=>{
-   let prev=null;for(const [x,y] of ch){
-     const p=local(i*PI/2+(x-.33)*.147,.067+.142*y);
-     if(prev)line(prev,p,0,.008,3);prev=p
+   let prev=null;
+   for(const [x,y] of ch){
+     const p=local(i*PI/2+(x-.33)*.064,-.095+.064*y);
+     if(prev)line(prev,p,i,.0045,6);prev=p
    }
  });
- layer(root).renderOrder=1;
- const records=[];
+ layer(root,1);
+ const records=[],merged=new Map(),indices=[];
  for(let i=0;i<data.length;i++){
-   const lines=data[i][1],p=[];
-   for(const linePoints of lines){
+   const [key,paths]=data[i];
+   // The catalogue represents Serpens in two non-contiguous pieces.
+   if(!merged.has(key))merged.set(key,i);
+   const id=merged.get(key);
+   indices.push(id);
+   if(!records[id])records[id]=new Map();
+   for(const chain of paths){
      let last;
-     for(const [ra,dec] of linePoints){
+     for(const [ra,dec] of chain){
        const v=starVector(ra,dec);
-       if(last)line(last,v,i+1,.00448);
-       p.push(v);last=v
+       if(last)line(last,v,id+1,.00763);
+       records[id].set(Math.round(ra*32767/180)+','+Math.round(dec*32767/90),v);
+       last=v
      }
    }
-   records.push(p)
  }
- const link=layer(earth);link.renderOrder=2;
- for(const [i,pts] of records.entries())for(const v of pts)star(v,i+1);
- layer(earth).renderOrder=3;
+ layer(earth,2);
+ const bytes=Uint8Array.from(atob(conf.catalog),a=>a.charCodeAt(0));
+ const catalog=new DataView(bytes.buffer),ids=new Set();
+ for(let i=0;i<bytes.length;i+=6){
+   const lon=catalog.getInt16(i,true),lat=catalog.getInt16(i+2,true);
+   const mag=bytes[i+4]/31.75-2,bv=bytes[i+5]/96-.4;
+   const strength=clamp((6.36-mag)/6.36);
+   star(starVector(lon*180/32767,lat*90/32767),mag,.0111+.0398*strength,1,bv);
+   ids.add(lon+','+lat)
+ }
+ for(const record of records)if(record)for(const [id,point] of record)if(!ids.has(id)){
+   star(point,6.04,.0121,1,.52);ids.add(id)
+ }
+ layer(earth,3);
+ for(const [i,record] of records.entries())if(record)for(const v of record.values())star(v,i+1,.0442,2);
+ layer(earth,4);
  backdrop(`
-   uniform float elev;
+   uniform float width,guide;
+   uniform vec3 forward,rightward,upward,zenith,east,south;
+   uniform sampler2D milkyWay;
+   vec3 skyColor(vec2 p){return texture2D(milkyWay,p).rgb;}
    void main(){
-     vec2 p=(vUv-.5)*vec2(aspect,1.);
-     float b=sin(elev)+p.y*1.79*cos(elev);
-     vec3 c=mix(vec3(.057,.226,.281),vec3(.011,.021,.091),smoothstep(-.04,1.02,b));
-     c+=vec3(.112,.069,.148)*exp(-3.68*abs(p.x*.71-p.y-.11));
-     c=mix(vec3(.038,.068,.101),c,smoothstep(-.004,.002,b));
+     vec2 uv=vUv;
+     vec2 p=(uv-.5)*vec2(aspect,1.)*2.*width;
+     vec3 ray=normalize(forward+p.x*rightward+p.y*upward);
+     float h=dot(ray,zenith);
+     // ICRS -> Galactic, J2000. The NASA SVS texture is centred on
+     // the Galactic Centre with positive longitude to the left.
+     float gx=dot(ray,vec3(-.05487556,-.87343709,-.48383502));
+     float gy=dot(ray,vec3(.49410943,-.44482963,.74698224));
+     float gz=dot(ray,vec3(-.86766615,-.19807637,.45598378));
+     float lon=atan(gy,gx);
+     float lat=asin(clamp(gz,-1.,1.));
+     vec2 mapUV=vec2(.5-lon*.159154943,.5+lat*.318309886);
+     vec2 da=vec2(.000114,.000105);
+     vec3 field=skyColor(mapUV)*.56+.22*(skyColor(mapUV+da)+skyColor(mapUV-da));
+     float band=dot(field,vec3(.31,.56,.13));
+     vec3 dusk=mix(vec3(.022,.034,.097),vec3(.025,.103,.191),pow(1.-clamp(h,0.,1.),1.72));
+     vec3 dust=mix(vec3(.367,.419,.714),vec3(.763,.509,.366),smoothstep(.18,.57,band));
+     vec3 stars=field*dust+vec3(.068,.127,.209)*band;
+     float clarity=.416+.584*smoothstep(.0,.322,h);
+     vec3 celestial=dusk+stars*clarity*(.98+guide*.149);
+     vec3 air=vec3(.128,.227,.287)*exp(-11.8*abs(h))+vec3(.244,.104,.082)*exp(-35.*abs(h));
+     // A continuous landscape below the geometric horizon. Its azimuth
+     // belongs to the observer, and never drifts with the star field.
+     float az=atan(dot(ray,east),dot(ray,south));
+     float crag=.026*sin(4.*az)+.013*sin(13.*az+.63)+.007*cos(38.*az)
+       +.004*sin(87.*az+1.37)+.0022*cos(193.*az);
+     float sierra=-.069+crag-.008*sin(7.*az+.41);
+     float heights=-.17+.045*sin(2.*az-.61)+.016*sin(11.*az)+.013*cos(33.*az+1.)-crag*.34;
+     float trees=-.241+.057*sin(6.*az+.86)+.015*cos(16.*az)-.006*sin(44.*az)+.007*cos(160.*az)*sin(312.*az);
+     vec3 mist=mix(vec3(.13,.206,.378),vec3(.417,.457,.601),exp(11.*min(0.,h)));
+     vec3 farBlue=mix(vec3(.113,.152,.257),vec3(.19,.285,.427),smoothstep(0.,.13,sierra-h));
+     vec3 midBlue=mix(vec3(.047,.084,.167),vec3(.123,.181,.236),smoothstep(0.,.12,heights-h));
+     vec3 ground=mix(vec3(.013,.021,.052),vec3(.046,.073,.113),exp(-9.*max(0.,trees-h)));
+     vec3 land=mix(ground,midBlue,smoothstep(trees-.003,trees+.003,h));
+     vec3 below=mix(mix(land,farBlue,smoothstep(heights-.003,heights+.003,h)),mist,smoothstep(sierra-.003,sierra+.002,h));
+     vec3 c=mix(below,celestial+air,smoothstep(-.014,.0001,h));
      gl_FragColor=vec4(c,1.);
    }
  `,uniform);
+ const inverse=new T.Matrix4();
  let follow=true,prev=-2;
  return {
-   still:true,uniform,
-   drag(x,y){follow=false;view.yaw-=x*1.69;view.pitch=clamp(view.pitch+y*1.65,.061,1.568)},
+   still:true,uniform,ready,earth,catalogSize:bytes.length/6,
+   release(){galaxy.dispose()},
+   drag(x,y){follow=false;view.yaw-=x*view.aspect*uniform.width.value*2.18;view.pitch=clamp(view.pitch+y*uniform.width.value*2.21,.056,1.568)},
    tap(){follow=true},
    reset(){follow=true},
+   sync(state,last){if(state.reset!==last.reset)follow=true},
    draw(){
      const a=(s.lst??98)*rad,h=(s.lat??31.2)*rad;
-     earth.matrixAutoUpdate=false;
-     earth.matrix.set(-sin(a),0,cos(a),0,cos(h)*cos(a),sin(h),cos(h)*sin(a),0,sin(h)*cos(a),-cos(h),sin(h)*sin(a),0,0,0,0,1);
+     const m=s.horizon||[-sin(a),cos(a),0,cos(h)*cos(a),cos(h)*sin(a),sin(h),sin(h)*cos(a),sin(h)*sin(a),-cos(h)];
+     earth.matrix.set(m[0],m[1],m[2],0,m[3],m[4],m[5],0,m[6],m[7],m[8],0,0,0,0,1);
      earth.matrixWorldNeedsUpdate=true;
-     const pick=clamp(s.choice??data.findIndex(([code])=>code==='Ori'),0,data.length-1);
+     inverse.copy(earth.matrix).transpose();
+     const pick=indices[clamp(s.choice??data.findIndex(([code])=>code==='Ori'),0,data.length-1)];
      if(prev!==pick){follow=true;prev=pick}
+     let size=.783;
      if(follow){
-       const best=vec();
-       for(const pt of records[pick]){
+       const best=vec(),visible=[];
+       for(const pt of records[pick].values()){
          const v=pt.clone().applyMatrix4(earth.matrix);
-         if(v.y>0)best.add(v)
+         if(v.y>0){best.add(v);visible.push(v)}
        }
        if(best.length()<.02)best.set(0,.86,-.21);
-       best.normalize();view.yaw=Math.atan2(best.x,-best.z);view.pitch=clamp(Math.asin(best.y),.246,1.561);
-     }
-     uniform.choice.value=pick+1;uniform.elev.value=view.pitch;uniform.aspect.value=view.aspect;
-     camera.position.set(0,0,0);camera.fov=83.66;camera.lookAt(local(view.yaw,view.pitch));camera.updateProjectionMatrix()
+       best.normalize();
+       // The mean of the endpoints can sit near one end of a long
+       // asymmetric figure. Try its widest pair as an alternate centre.
+       let lo=1,left,right;
+       for(let i=0;i<visible.length;i++)for(let j=i+1;j<visible.length;j++){
+         const d=visible[i].dot(visible[j]);
+         if(d<lo){lo=d;left=visible[i];right=visible[j]}
+       }
+       if(left&&lo<.819){
+         const mid=left.clone().add(right).normalize();
+         const score=p=>visible.reduce((a,b)=>min(a,p.dot(b)),1);
+         if(score(mid)>score(best)+.001)best.copy(mid)
+       }
+       view.yaw=Math.atan2(best.x,-best.z);view.pitch=clamp(Math.asin(clamp(best.y,-1,1)),.169,1.562);
+       const center=local(view.yaw,view.pitch);
+       let maxAngle=0;
+       for(const v of visible)maxAngle=max(maxAngle,Math.acos(clamp(v.dot(center),-1,1)));
+       size=clamp(maxAngle*1.078+.132,.526,1.199);
+       view.framing=size
+     }else size=view.framing||size;
+     const forward=local(view.yaw,view.pitch);
+     const right=vec(cos(view.yaw),0,sin(view.yaw));
+     const up=vec().crossVectors(right,forward);
+     const width=Math.tan(size)/min(view.aspect,1);
+     uniform.choice.value=pick+1;uniform.guide.value=s.guide||0;
+     uniform.width.value=width;uniform.aspect.value=view.aspect;
+     uniform.forward.value.copy(forward).applyMatrix4(inverse);
+     uniform.rightward.value.copy(right).applyMatrix4(inverse);
+     uniform.upward.value.copy(up).applyMatrix4(inverse);
+     uniform.zenith.value.set(m[3],m[4],m[5]);
+     uniform.east.value.set(m[0],m[1],m[2]);uniform.south.value.set(m[6],m[7],m[8]);
+     camera.position.set(0,0,0);camera.fov=2*Math.atan(width)/rad;
+     camera.lookAt(forward);camera.updateProjectionMatrix()
    }
  }
 };

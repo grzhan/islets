@@ -67,5 +67,5 @@ internal fun InteractiveLayer(pad:Pad,art:Face) {
     if(pad.id==4)TaskDrag(pad,art)
     if(pad.id==12)DrawLayer(pad)
     if(pad.id==57 || pad.id==80 && pad.v.b("zoom") || pad.id==77 && pad.v.n("len")>0)MediaDrag(pad)
-    if(pad.id==33 || pad.id==37)TimeDrag(pad,pad.id==37)
+    if(pad.id==33 || (pad.id==37 && !pad.v.b("enlarged")))TimeDrag(pad,pad.id==37)
 }

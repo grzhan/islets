@@ -10,3 +10,23 @@ Redistribution and use in source and binary forms, with or without modification,
 3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
 
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+The constellation lines and compact star catalog are adapted from d3-celestial
+by Olaf Frohn. Hipparcos positions are rounded in the compact file. Apparent
+magnitudes and B-V colour indices are quantized for an illustrative display.
+https://github.com/ofrohn/d3-celestial
+https://github.com/ofrohn/d3-celestial/blob/master/data/stars.6.json
+https://github.com/ofrohn/d3-celestial/blob/master/data/constellations.lines.json
+
+XHIP: An Extended Hipparcos Compilation, Anderson E., Francis C. (2012).
+VizieR catalogue V/137D
+https://cdsarc.cds.unistra.fr/viz-bin/cat/V/137D
+The Milky Way panorama is derived from Deep Star Maps 2020 by Ernie Wright,
+NASA's Scientific Visualization Studio. Gaia Data Release 2, Gaia team/ESA.
+The galactic EXR without the bright stars has been compressed and tone
+mapped. The artificial landscape sits below the geometric horizon.
+https://science.nasa.gov/svs/deep-star-maps-2020/
+https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004800/a004851/milkyway_2020_4k_gal.exr
+The sky atlas neglects atmospheric
+refraction and individual stellar proper motion. The highlighted figures
+are guides and do not represent the official boundaries of constellations.

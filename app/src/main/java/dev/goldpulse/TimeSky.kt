@@ -311,7 +311,8 @@ private fun Face.moon() {
     label("照亮  ${fmt(f*100,1)}%",263,181,188,18,accent)
     label("月龄  ${fmt(age,1)} 天",263,216,188,18)
     label("下次满月  ${fmt(full,1)} 天",263,251,195,18)
-    buttons("前一天" to {v.add("delta",-1)},"今天" to {v.set("delta" to 0)},"后一天" to {v.add("delta")})
+    buttons("前一天" to {v.add("delta",-1)},"今天" to {v.set("delta" to 0)},"后一天" to {v.add("delta")},
+        selected=if(v.n("delta")==0)1 else -1)
 }
 
 private data class StarLine(val id:Int,val name:String,val points:List<Pair<Double,Double>>)
@@ -343,36 +344,60 @@ private object SkyFiles {
 }
 private fun mapX(lon:Double)=(240+lon*440/360).toFloat()
 private fun mapY(lat:Double)=(172-lat*220/180).toFloat()
-private val starNames=mapOf("And" to "仙女","Aql" to "天鹰","Aqr" to "宝瓶","Ari" to "白羊","Aur" to "御夫",
-    "Boo" to "牧夫","CMa" to "大犬","CMi" to "小犬","Cap" to "摩羯","Cas" to "仙后","Cep" to "仙王","Cet" to "鲸鱼",
-    "Cnc" to "巨蟹","CrB" to "北冕","Cyg" to "天鹅","Dra" to "天龙","Gem" to "双子","Her" to "武仙",
-    "Leo" to "狮子","Lib" to "天秤","Lyr" to "天琴","Oph" to "蛇夫","Ori" to "猎户","Peg" to "飞马",
-    "Per" to "英仙","Psc" to "双鱼","Sco" to "天蝎","Sgr" to "人马","Tau" to "金牛","UMa" to "大熊",
-    "UMi" to "小熊","Vir" to "室女","Hya" to "长蛇","Pup" to "船尾")
+private val starNames=mapOf(
+    "And" to "仙女","Ant" to "唧筒","Aps" to "天燕","Aqr" to "宝瓶","Aql" to "天鹰","Ara" to "天坛","Ari" to "白羊",
+    "Aur" to "御夫","Boo" to "牧夫","Cae" to "雕具","Cam" to "鹿豹","Cnc" to "巨蟹","CVn" to "猎犬","CMa" to "大犬",
+    "CMi" to "小犬","Cap" to "摩羯","Car" to "船底","Cas" to "仙后","Cen" to "半人马","Cep" to "仙王","Cet" to "鲸鱼",
+    "Cha" to "蝘蜓","Cir" to "圆规","Col" to "天鸽","Com" to "后发","CrA" to "南冕","CrB" to "北冕","Crv" to "乌鸦",
+    "Crt" to "巨爵","Cru" to "南十字","Cyg" to "天鹅","Del" to "海豚","Dor" to "剑鱼","Dra" to "天龙","Equ" to "小马",
+    "Eri" to "波江","For" to "天炉","Gem" to "双子","Gru" to "天鹤","Her" to "武仙","Hor" to "时钟","Hya" to "长蛇",
+    "Hyi" to "水蛇","Ind" to "印第安","Lac" to "蝎虎","Leo" to "狮子","LMi" to "小狮","Lep" to "天兔","Lib" to "天秤",
+    "Lup" to "豺狼","Lyn" to "天猫","Lyr" to "天琴","Men" to "山案","Mic" to "显微镜","Mon" to "麒麟","Mus" to "苍蝇",
+    "Nor" to "矩尺","Oct" to "南极","Oph" to "蛇夫","Ori" to "猎户","Pav" to "孔雀","Peg" to "飞马","Per" to "英仙",
+    "Phe" to "凤凰","Pic" to "绘架","Psc" to "双鱼","PsA" to "南鱼","Pup" to "船尾","Pyx" to "罗盘","Ret" to "网罟",
+    "Sge" to "天箭","Sgr" to "人马","Sco" to "天蝎","Scl" to "玉夫","Sct" to "盾牌","Ser" to "巨蛇","Sex" to "六分仪",
+    "Tau" to "金牛","Tel" to "望远镜","Tri" to "三角","TrA" to "南三角","Tuc" to "杜鹃","UMa" to "大熊","UMi" to "小熊",
+    "Vel" to "船帆","Vir" to "室女","Vol" to "飞鱼","Vul" to "狐狸"
+)
+private val famous=setOf("UMa","Cas","Ori","Cyg","Sco","Leo","CMa","Tau","Gem","Peg","Cru","Lyr","Sgr")
+
 private fun Face.constellations() {
     val city=skyCity()
-    val delta=v.n("cursor")
-    val at=v.l("evening",now)+3600000L*delta
+    val delta=v.n("cursor").coerceIn(-12,12)
+    val tonight=v.b("tonight")
+    val date=city.localTime(now).toLocalDate()
+    val base=if(tonight)date.atTime(21,0).atZone(city.zone).toInstant().toEpochMilli() else now
+    val at=base+3600000L*delta
+    val offset=when(city.localTime(at).toLocalDate().compareTo(date).sign){
+        -1->"昨 "
+        1->"明 "
+        else->""
+    }
     val time=Time.fromMillisecondsSince1970(at)
-    val lst=siderealTime(time)*15+city.lon
-    val lat=Math.toRadians(city.lat)
-    val c=cos(lat);val s=sin(lat)
-    val sky=col("1C2445")
-    dot(130f,172f,109f,sky);glow(130f,172f,107f,col("70446C9C"))
-    for(r in listOf(50f,86.6f,100f))dot(130f,172f,r,col("264AA8F8"),1f)
+    // Both cameras use one J2000 -> horizontal rotation including precession.
+    // Astronomy Engine returns north, west, up. The dome is east, up, south.
+    val m=rotationEqjHor(time,Observer(city.lat,city.lon,0.0)).rot
     val stars=linkedMapOf<String,MutableList<Pair<PointF?,Double>>>()
-    for(group in SkyFiles.lines(pad)) {
+    val lines=SkyFiles.lines(pad)
+    for(group in lines) {
         val list=stars.getOrPut(group.name){mutableListOf()}
         list.add(null to -1.0)
         for((ra,dec)in group.points) {
-            val h=Math.toRadians(lst-ra);val d=Math.toRadians(dec)
-            val z=s*sin(d)+c*cos(d)*cos(h)
-            val pt=if(z<=0)null else PointF(130+(97*cos(d)*sin(h)).toFloat(),172-(97*(c*sin(d)-s*cos(d)*cos(h))).toFloat())
-            list.add(pt to z)
+            val d=Math.toRadians(dec);val a=Math.toRadians(ra)
+            val x=cos(d)*cos(a);val y=cos(d)*sin(a);val z=sin(d)
+            fun coord(i:Int)=x*m[0][i]+y*m[1][i]+z*m[2][i]
+            val h=coord(2)
+            val pt=if(h<=0)null else PointF(130+(97*coord(1)).toFloat(),172-(97*coord(0)).toFloat())
+            list.add(pt to h)
         }
     }
-    val names=stars.filter { (k,p)->k in starNames && p.count{it.first!=null}>=2 }.toList().sortedByDescending{it.second.maxOf { it.second }}.map{it.first}
-    val selected=v.s("star").takeIf{it in names}?:names.firstOrNull()
+    val names=stars.filter { (k,p)->k in starNames && p.mapNotNull{it.first}.distinct().size>=2 }
+        .toList().sortedByDescending{(_,l)->l.maxOf{it.second}}.map{it.first}
+    val selected=v.s("star").takeIf{it in names}?:names.firstOrNull{it in famous}?:names.firstOrNull()
+    val dome=d.b("dome",true)
+    val style=d.n("guide").coerceIn(0,2)
+    dot(130f,172f,109f,col("111D39"));glow(130f,172f,107f,col("70446C9C"))
+    for(r in listOf(50f,86.6f,100f))dot(130f,172f,r,col("264AA8F8"),1f)
     for((k,list)in stars) {
         var prev:PointF?=null
         val chosen=k==selected
@@ -389,23 +414,33 @@ private fun Face.constellations() {
         val a=PI*j/2
         middle(t.toString(),177-(98*cos(a)).toInt(),13,Color.WHITE,26,130+(98*sin(a)).toInt())
     }
-    val dome=d.b("dome")
-    btn(if(dome)"俯视" else "仰望",265,12,86,42,if(dome)2 else 0,16){d.toggle("dome")}
     if(dome) {
-        val choice=SkyFiles.lines(pad).firstOrNull{it.name==selected}?.id?:0
-        view3D("对准星座",obj("choice" to choice,"lat" to city.lat,"lst" to lst),x=21,y=63,width=218,height=218)
-    }else action("仰望星空",21,63,218,218){d.set("dome" to true)}
-    middle("${city.name}   ${city.time(at)}",100,20,ink,202,352)
-    middle((starNames[selected]?:"星空")+"座",149,29,accent,202,352)
-    middle(if(dome)"拖动环视  ·  点图归位" else "点选星座  ·  拖动时间",184,15,muted,208,352)
-    action("选择星座",251,110,201,85){pad.choose("地平线上方的星座",names.map{"${starNames[it]}座"}){v.set("star" to names[it])}}
+        val horizon=JSONArray()
+        for(i in listOf(1,2,0))for(j in 0..2)horizon.put(m[j][i]*(if(i==2)1.0 else -1.0))
+        val choice=lines.firstOrNull{it.name==selected}?.id?:0
+        view3D("拖动环视，点图对准星座",obj("choice" to choice,"horizon" to horizon,"guide" to style,"reset" to v.n("aim")),
+            x=21,y=63,width=218,height=218)
+        btn("俯视",182,12,81,42,0,16){d.set("dome" to false);v.set("enlarged" to false)}
+    }else{
+        btn("仰望",265,12,86,42,2,16){d.set("dome" to true)}
+        action("仰望星空",21,63,218,218){d.set("dome" to true)}
+    }
+    middle("${city.name}   $offset${city.time(at)}",94,19,ink,204,352)
+    middle((starNames[selected]?:"星空")+"座  ›",138,26,accent,204,352)
+    action("选择星座",251,102,201,47){pad.choose("地平线上方的星座",names.map{"${starNames[it]}座"}){
+        v.set("star" to names[it]);v.add("aim")
+        if(style==2)d.set("guide" to 1)
+    }}
+    if(dome)btn(listOf("全部连线","仅选中星座","纯净星空")[style]+"  ›",265,155,174,40,0,16){d.cycle("guide",3)}
+    else middle("点图仰望  ·  拖动时间",181,15,muted,208,352)
     line(250f,225f,450f,225f,fade(accent,92),4f)
     dot(350f+delta*100f/12,225f,9f,accent)
-    middle(if(v.l("evening")==0L)"−12 h        现在        +12 h" else "−12 h      21 时      +12 h",261,15,muted,220,350)
-    buttons("城市" to {pad.pickCity()},"现在" to {v.set("evening" to null,"cursor" to 0)},"今晚 21 时" to {
-        val local=city.localTime(now)
-        v.set("cursor" to 0,"star" to null,"evening" to local.toLocalDate().atTime(21,0).atZone(city.zone).toInstant().toEpochMilli())
-    })
+    middle(if(!tonight)"−12 h        现在        +12 h" else "−12 h      21 时      +12 h",261,15,muted,220,350)
+    buttons("城市" to {pad.pickCity()},"现在" to {
+        v.set("tonight" to false,"cursor" to 0);v.add("aim")
+    },"今晚 21 时" to {
+        v.set("cursor" to 0,"star" to null,"tonight" to true);v.add("aim")
+    },selected=when {delta!=0->-1;tonight->2;else->1})
 }
 
 private val worldCities=listOf(cities[0],City("伦敦",51.5,-.13),City("纽约",40.71,-74.01),City("悉尼",-33.87,151.21),

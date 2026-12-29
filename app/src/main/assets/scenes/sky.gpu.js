@@ -108,34 +108,128 @@ gpuPipelines[36]=s=>({
 });
 
 gpuPipelines[37]=s=>({
- ordered:true,
- update(a){a.set([s.uniform.choice.value,s.view.pitch])},
+ ordered:true,composite:true,
+ async images(device){
+   const source=s.uniform.milkyWay.value.image;
+   const size=[source.naturalWidth,source.naturalHeight];
+   const texture=device.createTexture({size,format:'rgba8unorm',usage:GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.RENDER_ATTACHMENT});
+   device.queue.copyExternalImageToTexture({source,flipY:true},{texture},size);
+   const sampler=device.createSampler({minFilter:'linear',magFilter:'linear',addressModeU:'repeat'});
+   return [{resource:texture.createView(),texture:{}},{resource:sampler,sampler:{}}]
+ },
+ bindings:`
+   @group(1) @binding(0) var milkyWay:texture_2d<f32>;
+   @group(1) @binding(1) var mapSampler:sampler;
+   fn skyColor(p:vec2f)->vec3f{return textureSampleLevel(milkyWay,mapSampler,p,0.).rgb;}
+ `,
+ update(a){
+   const u=s.uniform;
+   a.set([u.choice.value,u.guide.value,u.width.value,0]);
+   a.set(u.forward.value.toArray(),4);a.set(u.rightward.value.toArray(),8);
+   a.set(u.upward.value.toArray(),12);a.set(u.zenith.value.toArray(),16);
+   a.set(u.east.value.toArray(),20);a.set(u.south.value.toArray(),24)
+ },
  material:`
-    let selected=abs(f.extra[0].x-v.albedo.r)<.4&&v.albedo.r>.3;
-    let category=v.albedo.y;
-    let st=v.uv;
-    if(v.world.y<-.002&&category<2.5){discard;}
-    var c=select(vec3f(.276,.463,.684),vec3f(1.,.765,.294),selected);
-    if(category<.5){
-      if(!selected&&abs(st.y)>.54){discard;}
-    }else if(category<1.5){
-      let r=length(st);
-      if(r>select(.464,1.,selected)){discard;}
-      let a=select(vec3f(.73,.886,1.),vec3f(1.,.81,.427),selected);
-      c=mix(a,vec3f(1.),1.-smoothstep(.146,.46,r));
-      c=mix(c,c*.344,smoothstep(.29,select(.496,.971,selected),r));
-    }else{
-      c=select(vec3f(.56,.816,.862),vec3f(.134,.251,.351),category<2.5);
-    }
-    return vec4f(c,1.);
+       let choice=f.extra[0].x;
+       let guide=f.extra[0].y;
+       let kind=v.albedo;
+       let st=v.uv;
+       let dir=v.world;
+       let category=kind.y;
+       let edge=min(.74,.583*fwidth(st.y));
+       let r=length(st);
+       let dist=abs(st.y);
+       if(dir.y<-.0015&&category<4.5){discard;}
+       if(category<1.5){
+         // Approximate the catalogue B-V colour with a cool, white and
+         // amber sequence. The flux curve is compressed for small panels.
+         let k=clamp((6.36-kind.x)/6.36,0.,1.);
+         let tint=mix(vec3f(.51,.694,1.),vec3f(1.,.935,.81),smoothstep(-.23,.61,kind.z));
+         let rgb=mix(tint,vec3f(1.,.477,.204),smoothstep(.61,1.68,kind.z));
+         let core=(.327+1.283*k)*exp(-78.*r*r);
+         let halo=(.124+.489*k*k)*exp(-5.86*r);
+         let beam=(exp(-33.*abs(st.x))+exp(-33.*abs(st.y)))*max(0.,1.-r);
+         let glint=beam*.496*smoothstep(.59,.992,k);
+         let brightness=core+halo+glint;
+         let air=.42+.58*smoothstep(-.001,.189,dir.y);
+         return vec4f((rgb*brightness+vec3f(.321)*core*core)*air,0.);
+       }
+       let chosen=abs(choice-kind.x)<.34;
+       if(guide>1.5){return vec4f(0.);}
+       if(category<2.5){
+         if(!chosen){
+           let spark=exp(-346.*r*r);
+           return vec4f(vec3f(.405,.579,.694)*spark*.63*(1.-guide),0.);
+         }
+         let glow=exp(-6.06*r);
+         let ring=exp(-1463.*(r-.298)*(r-.298));
+         let accent=vec3f(1.,.633,.226);
+         return vec4f(accent*(1.18*glow+.434*ring),0.);
+       }
+       if(category<3.5){
+         if(!chosen&&guide>.5){return vec4f(0.);}
+         if(chosen){
+           let coverage=1.-smoothstep(.38-edge,.38+edge,dist);
+           let beamStrength=.724*coverage+.188*exp(-2.83*dist);
+           return vec4f(vec3f(1.,.716,.343)*beamStrength,beamStrength*.83);
+         }
+         let wire=(1.-smoothstep(.18-edge,.18+edge,dist))*.436;
+         return vec4f(vec3f(.419,.689,.916)*wire,wire*.593);
+       }
+       if(category<4.5){
+         if(guide>.5){return vec4f(0.);}
+         let chart=(1.-smoothstep(.246-edge,.246+edge,dist))*.204;
+         return vec4f(vec3f(.418,.679,.801)*chart,chart*.69);
+       }
+       if(category<5.5){return vec4f(.393,.646,.726,.71);}
+       if(kind.x<.5){return vec4f(1.,.72,.382,.926);}
+       return vec4f(.701,.898,1.,.89);
  `,
  sky:`
-    let p=(uv-.5)*vec2f(f.clock.y,1.);
-    let elev=f.extra[0].y;
-    let b=sin(elev)+p.y*1.79*cos(elev);
-    var c=mix(vec3f(.057,.226,.281),vec3f(.011,.021,.091),smoothstep(-.04,1.02,b));
-    c+=vec3f(.112,.069,.148)*exp(-3.68*abs(p.x*.71-p.y-.11));
-    c=mix(vec3f(.038,.068,.101),c,smoothstep(-.004,.002,b));
-    return vec4f(c,1.);
+     let aspect=f.clock.y;
+     let guide=f.extra[0].y;
+     let width=f.extra[0].z;
+     let forward=f.extra[1].xyz;
+     let rightward=f.extra[2].xyz;
+     let upward=f.extra[3].xyz;
+     let zenith=f.extra[4].xyz;
+     let east=f.extra[5].xyz;
+     let south=f.extra[6].xyz;
+     let p=(uv-.5)*vec2f(aspect,1.)*2.*width;
+     let ray=normalize(forward+p.x*rightward+p.y*upward);
+     let h=dot(ray,zenith);
+     // ICRS -> Galactic, J2000. The NASA SVS texture is centred on
+     // the Galactic Centre with positive longitude to the left.
+     let gx=dot(ray,vec3f(-.05487556,-.87343709,-.48383502));
+     let gy=dot(ray,vec3f(.49410943,-.44482963,.74698224));
+     let gz=dot(ray,vec3f(-.86766615,-.19807637,.45598378));
+     let lon=atan2(gy,gx);
+     let lat=asin(clamp(gz,-1.,1.));
+     let mapUV=vec2f(.5-lon*.159154943,.5+lat*.318309886);
+     let da=vec2f(.000114,.000105);
+     let field=skyColor(mapUV)*.56+.22*(skyColor(mapUV+da)+skyColor(mapUV-da));
+     let band=dot(field,vec3f(.31,.56,.13));
+     let dusk=mix(vec3f(.022,.034,.097),vec3f(.025,.103,.191),pow(1.-clamp(h,0.,1.),1.72));
+     let dust=mix(vec3f(.367,.419,.714),vec3f(.763,.509,.366),smoothstep(.18,.57,band));
+     let stars=field*dust+vec3f(.068,.127,.209)*band;
+     let clarity=.416+.584*smoothstep(.0,.322,h);
+     let celestial=dusk+stars*clarity*(.98+guide*.149);
+     let air=vec3f(.128,.227,.287)*exp(-11.8*abs(h))+vec3f(.244,.104,.082)*exp(-35.*abs(h));
+     // A continuous landscape below the geometric horizon. Its azimuth
+     // belongs to the observer, and never drifts with the star field.
+     let az=atan2(dot(ray,east),dot(ray,south));
+     let crag=.026*sin(4.*az)+.013*sin(13.*az+.63)+.007*cos(38.*az)
+       +.004*sin(87.*az+1.37)+.0022*cos(193.*az);
+     let sierra=-.069+crag-.008*sin(7.*az+.41);
+     let heights=-.17+.045*sin(2.*az-.61)+.016*sin(11.*az)+.013*cos(33.*az+1.)-crag*.34;
+     let trees=-.241+.057*sin(6.*az+.86)+.015*cos(16.*az)-.006*sin(44.*az)+.007*cos(160.*az)*sin(312.*az);
+     let mist=mix(vec3f(.13,.206,.378),vec3f(.417,.457,.601),exp(11.*min(0.,h)));
+     let farBlue=mix(vec3f(.113,.152,.257),vec3f(.19,.285,.427),smoothstep(0.,.13,sierra-h));
+     let midBlue=mix(vec3f(.047,.084,.167),vec3f(.123,.181,.236),smoothstep(0.,.12,heights-h));
+     let ground=mix(vec3f(.013,.021,.052),vec3f(.046,.073,.113),exp(-9.*max(0.,trees-h)));
+     let land=mix(ground,midBlue,smoothstep(trees-.003,trees+.003,h));
+     let below=mix(mix(land,farBlue,smoothstep(heights-.003,heights+.003,h)),mist,smoothstep(sierra-.003,sierra+.002,h));
+     let c=mix(below,celestial+air,smoothstep(-.014,.0001,h));
+     return vec4f(c,1.);
  `
 });
