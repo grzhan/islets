@@ -380,8 +380,44 @@ internal class Groups(private val app:IsletsApp,storage:String="groups") {
         return snap
     }
 
+    private data class WorkspaceRail(val plan:Plan,val size:BoardSize,val tiles:List<Tile>,val show:Boolean)
+    internal fun restoreGroupLayout(snap:JSONObject,onApplied:()->Unit={},showRail:(Rail,Boolean)->Unit):String {
+        val all=app.cards().associateBy { it.key }
+        val used=mutableSetOf<String>()
+        val parts=Rail.entries.map { r->
+            val o=snap.getJSONObject(r.name)
+            val dim=BoardSize.valueOf(o.getString("size"))
+            val p=o.getJSONObject("plan")
+            val grid=Grid(p.getInt("rows"),p.getInt("cols"))
+            val a=p.getJSONArray("slots")
+            val order=Plan(grid,List(a.length()){a.getString(it)})
+            if(order.keys.size>LIMIT || grid !in templates(order.keys.size) || grid.capacity!=a.length())return "布局不兼容"
+            if(order.keys.any {it !in all || !used.add(it)})return "有组件未绑定或重复"
+            val tiles=o.getJSONArray("tiles")
+            val positions=List(tiles.length()){
+                val t=tiles.getJSONObject(it)
+                val k=t.getString("key")
+                if(k !in order.keys)return "布局数据不完整"
+                Tile(k,t.getDouble("x").toFloat(),t.getDouble("y").toFloat(),t.getDouble("w").toFloat()).fit(dim,all.getValue(k))
+            }
+            if(positions.map{it.key}.sorted()!=order.keys.sorted())return "布局数据不完整"
+            WorkspaceRail(order,dim,positions,o.getBoolean("show"))
+        }
+        for(r in Rail.entries) {
+            val (order,dim,tiles,_)=parts[r.ordinal]
+            install(r,order,dim,tiles)
+        }
+        revision++
+        onApplied()
+        for(r in Rail.entries) {
+            val data=parts[r.ordinal]
+            showRail(r,data.show && data.tiles.isNotEmpty())
+        }
+        return "已恢复组内布局"
+    }
+
     // Restore only after the entire scene validates, including all bound external widgets.
-    fun restoreSnapshot(nav:SpatialNavigator,snap:JSONObject):String {
+    fun restoreSnapshot(nav:SpatialNavigator,snap:JSONObject,onApplied:()->Unit):String {
         if(switching || !app.restored)return "请等待窗口恢复"
         if(enabled!=snap.optBoolean("group"))return if(enabled)"请切回独立模式" else "请先进入分组模式"
         val all=app.cards().associateBy { it.key }
@@ -404,35 +440,12 @@ internal class Groups(private val app:IsletsApp,storage:String="groups") {
                     }
                 } finally {switching=false}
             }
+            onApplied()
             return "正在切换工作区"
         }
-        val used=mutableSetOf<String>()
-        val parts=Rail.entries.map { r->
-            val o=snap.getJSONObject(r.name)
-            val dim=BoardSize.valueOf(o.getString("size"))
-            val p=o.getJSONObject("plan")
-            val grid=Grid(p.getInt("rows"),p.getInt("cols"))
-            val a=p.getJSONArray("slots")
-            val order=Plan(grid,List(a.length()){a.getString(it)})
-            if(order.keys.size>LIMIT || grid !in templates(order.keys.size) || grid.capacity!=a.length())return "布局不兼容"
-            if(order.keys.any {it !in all || !used.add(it)})return "有组件未绑定或重复"
-            val tiles=o.getJSONArray("tiles")
-            val positions=List(tiles.length()){
-                val t=tiles.getJSONObject(it)
-                val k=t.getString("key")
-                Tile(k,t.getDouble("x").toFloat(),t.getDouble("y").toFloat(),t.getDouble("w").toFloat()).fit(dim,all.getValue(k))
-            }
-            if(positions.map{it.key}.sorted()!=order.keys.sorted())return "布局数据不完整"
-            Triple(order,dim,positions)
-        }
-        for(r in Rail.entries) {
-            val (order,dim,tiles)=parts[r.ordinal]
-            install(r,order,dim,tiles)
-            val show=tiles.isNotEmpty() && snap.getJSONObject(r.name).getBoolean("show")
+        return restoreGroupLayout(snap,onApplied) { r,show->
             if(show)open(nav,r) else if(visible(r))close(nav,r)
         }
-        revision++
-        return "已恢复组内布局"
     }
     fun switch(nav:SpatialNavigator) {
         if(switching || !app.restored)return

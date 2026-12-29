@@ -56,6 +56,8 @@ internal class Workshop(val app:IsletsApp,val sandbox:Boolean=false) {
     private val records=mutableMapOf<Int,Record>()
     fun record(id:Int)=records.getOrPut(id){ Record(prefs,"w$id") }
     val memory=Record(prefs,"library")
+    // A workspace can move its own switcher into another window. Keep undo across that move.
+    val previousSpaces=mutableMapOf<Boolean,JSONObject>()
     val pc by lazy { PcLink(this) }
     var opened by mutableStateOf(memory.strings("open").mapNotNull(widgetsByKey::get).filter { it.legacy==null }.map{it.key}.toSet())
         private set

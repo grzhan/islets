@@ -201,8 +201,8 @@ private fun Face.spaces() {
         fun apply() {
             val nav=pad.navigator?:return
             val previous=gs.snapshot("切换前")
-            val msg=runCatching{gs.restoreSnapshot(nav,r)}.getOrElse{"工作区已失效"}
-            v.set("previous" to previous)
+            val msg=runCatching{gs.restoreSnapshot(nav,r){pad.store.previousSpaces[grouped]=previous}}
+                .getOrElse{"工作区已失效"}
             pad.toast(msg)
         }
         row(y,name,"$count 个组件","切换"){apply()}
@@ -220,8 +220,12 @@ private fun Face.spaces() {
     pager(list.size,width=161)
     btn("撤销",191,293,100){
         val nav=pad.navigator
-        val prev=v.s("previous")
-        if(nav!=null && prev.isNotEmpty()) {pad.toast(gs.restoreSnapshot(nav,org.json.JSONObject(prev)));v.set("previous" to null)}
+        val prev=pad.store.previousSpaces[grouped]
+        if(nav!=null && prev!=null) {
+            val msg=runCatching {gs.restoreSnapshot(nav,prev){pad.store.previousSpaces.remove(grouped)}}
+                .getOrElse{"工作区已失效"}
+            pad.toast(msg)
+        }
         else pad.toast("暂无可撤销的切换")
     }
     btn("保存当前",302,293,158,kind=1) {

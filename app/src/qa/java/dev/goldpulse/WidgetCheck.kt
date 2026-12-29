@@ -65,6 +65,23 @@ class WidgetCheck:android.app.Instrumentation() {
                         check(s.request("fetch",headers=h).decodeToString()=="from-pc")
                         s.request("ack",headers=h)
                         s.request("put","from-pico".toByteArray(),mapOf("X-Kind" to "text","X-Filename" to "note.txt"))
+                        if(args.getString("binary")=="true"){
+                            var packet:org.json.JSONObject?=null
+                            for (i in 0..40) {
+                                delay(350)
+                                val current=org.json.JSONObject(s.request("state").decodeToString())
+                                if(!current.isNull("in") && current.isNull("out")){
+                                    packet=current.getJSONObject("in")
+                                    break
+                                }
+                            }
+                            val item=checkNotNull(packet)
+                            val sel=mapOf("X-Item" to item.getString("id"))
+                            val bytes=s.request("fetch",headers=sel)
+                            check(bytes.size==1048576 && bytes.indices.all { bytes[it]==(it%251).toByte() })
+                            s.request("ack",headers=sel)
+                            s.request("put",bytes.reversedArray(),mapOf("X-Filename" to "loop.bin"))
+                        }
                     }
                     "audio"->withContext(Dispatchers.Default){
                         for(plan in listOf(SoundPlan(ocean=88),SoundPlan(rain=68),SoundPlan(wind=85),SoundPlan(crackle=60),SoundPlan(bpm=120),SoundPlan(notes=listOf(0 to 1,420 to 4),length=950))){

@@ -28,6 +28,7 @@ internal suspend fun checkGroupPreview(app:IsletsApp) {
         check(state.colors==Palette.Dark && AppearanceState(prefs,day).colors==Palette.Dark)
         state.select(Appearance.System)
         check(state.colors==Palette.Light && AppearanceState(prefs,night).colors==Palette.Dark)
+        checkWorkspaces(app)
         val theme=app.colors
         val r=Rail.Left
         val group=groupArt(app,ready=true)
@@ -102,4 +103,49 @@ internal suspend fun checkGroupPreview(app:IsletsApp) {
         }
         Log.i("Islets","Group check passed: empty slot, resize, drag, reload, templates")
     } finally { app.deleteSharedPreferences(test) }
+}
+
+private fun checkWorkspaces(app:IsletsApp) {
+    val test="workspaces-preview-test"
+    app.deleteSharedPreferences(test)
+    try {
+        val prefs=app.getSharedPreferences(test,0)
+        check(prefs.edit().putBoolean("mode",true).putBoolean("initialized",true)
+            .putBoolean("showLeft",true).putBoolean("showTop",true).commit())
+        val groups=Groups(app,test)
+        val all=app.cards().associateBy {it.key}
+        val ids=listOf(25,1,2,11,81,82,74,75,80,12,13,15,83,85,87,91,92,100)
+        val keys=ids.map{spec(it).key}
+        val grids=listOf(Grid(2,3),Grid(3,2),Grid(1,6))
+        for(r in Rail.entries){
+            val part=keys.drop(r.ordinal*6).take(6)
+            val plan=planFor(grids[r.ordinal],part)
+            groups.save(r,pack(plan,all))
+            check(groups.applyPlan(r,plan,true))
+            val ts=groups.tiles(r)
+            groups.save(r,ts.drop(1)+ts.first().copy(width=212f,x=44f,y=67f))
+        }
+        val saved=groups.snapshot("全部十八个")
+        check(saved.getBoolean("group"))
+        val expected=Rail.entries.associateWith{groups.tiles(it)}
+        val swapped=org.json.JSONObject(saved.toString())
+        swapped.put("Left",saved.getJSONObject("Top"))
+        swapped.put("Top",saved.getJSONObject("Left"))
+        val shown=mutableMapOf<Rail,Boolean>()
+        var applied=0
+        groups.restoreGroupLayout(swapped,{applied++}) { rail,show->shown[rail]=show }
+        check(groups.owner("w25")==Rail.Top && applied==1)
+        check(shown[Rail.Right]==false && shown[Rail.Top]==true && shown[Rail.Left]==true)
+        val before=groups.snapshot("before").toString()
+        val broken=org.json.JSONObject(saved.toString()).apply {put("Right",saved.getJSONObject("Left"))}
+        groups.restoreGroupLayout(broken,{error("bad snapshot applied")}) { _,_->error("should validate all before opening") }
+        check(before==groups.snapshot("before").toString())
+        groups.restoreGroupLayout(saved,{applied++}) { r,show->shown[r]=show }
+        check(applied==2 && groups.owner("w25")==Rail.Left)
+        val reloaded=Groups(app,test)
+        for(r in Rail.entries){
+            check(reloaded.plan(r).grid==grids[r.ordinal])
+            check(reloaded.tiles(r)==expected.getValue(r)){"Lost positions on $r"}
+        }
+    } finally {app.deleteSharedPreferences(test)}
 }
