@@ -168,9 +168,59 @@ function studio(T,id,volume,initial={}) {
     o.position.set(x,y,z);o.rotation.y=phase;o.scale.set(a,b,d);return o
   }
 
+  // Smooth union of ellipsoids around a common core. All lobes overlap
+  // the core, so a radial bisection gives one continuous, weldable shell.
+  // Use for cumulus, vapor and soft little puffs without internal surfaces.
+  function cluster(parent,lobes,tint,mat=0xffffff,n=48,h=24,soft=.26){
+    const prepared=lobes.map(([x,y,z,w,b,d])=>[x,y,z,1/(w*w),1/(b*b),1/(d*d)]);
+    const bound=max(...lobes.map(([x,y,z,w,b,d])=>Math.hypot(x,y,z)+max(w,b,d)))+soft;
+    function field(x,y,z){
+      let best=8;
+      for(let i=0;i<prepared.length;i++){
+        const a=prepared[i],dx=x-a[0],dy=y-a[1],dz=z-a[2];
+        const f=dx*dx*a[3]+dy*dy*a[4]+dz*dz*a[5]-1;
+        const blend=max(0,soft-abs(best-f));
+        best=min(best,f)-blend*blend/(4*soft)
+      }
+      return best
+    }
+    const body=patch(parent,n,h,(u,v)=>{
+      const a=u*tau,b=v*PI,l=sin(a)*sin(b),m=-cos(b),r=cos(a)*sin(b);
+      let lo=0,hi=bound;
+      for(let j=0;j<13;j++){
+        const d=(lo+hi)*.5;
+        if(field(l*d,m*d,r*d)>0)hi=d;else lo=d
+      }
+      const x=l*lo,y=m*lo,z=r*lo;
+      return [x,y,z,...tint(x,y,z)]
+    },mat);
+    return smoothJoin(body,n,h,true,true)
+  }
+
+  // A softly fading emissive halo viewed from any angle. Concentric
+  // layers share one transparent mesh and one draw call. Adjacent bands
+  // meet at a pole, so the thin links between shells have zero area.
+  function aura(parent,x,y,z,r,c,intensity,inner=0,layers=7,segments=12){
+    const mat=new T.MeshBasicMaterial({side:T.DoubleSide,transparent:true,
+      depthWrite:false,color:0xffffff,opacity:.966});
+    mat.userData.finish=2;
+    const n=segments,h=max(4,Math.round(segments*.52)),width=(h+1)*layers-1;
+    const hue=color(c);
+    const m=patch(parent,n,width,(u,v,i,j)=>{
+      const layer=Math.floor(j/(h+1)),t=(layer+.288)/layers;
+      const a=tau*u,b=PI*(j%(h+1))/h,rad=r*(inner+(1-inner)*t);
+      const alpha=(1-t)**1.16*intensity/layers;
+      return [rad*sin(b)*sin(a),rad*(layer%2===0?1:-1)*cos(b),rad*sin(b)*cos(a),hue,alpha]
+    },mat,2);
+    smoothJoin(m,n,width);
+    m.position.set(x,y,z);m.renderOrder=10;
+    return m
+  }
+
   function dir(col,intensity,x,y,z){
     const l=new T.DirectionalLight(col,intensity);l.position.set(x,y,z);scene.add(l);return l
   }
+
   function lights(power=1,sky=0xfff9ef,ground=0xad91a4) {
     const fill=new T.HemisphereLight(sky,ground,1.54*power);
     scene.add(fill);
@@ -263,7 +313,7 @@ function studio(T,id,volume,initial={}) {
     }
     for(const child of node.children.slice())if(child.isGroup && !child.name && !child.children.length)node.remove(child)
   }
-  const kit={T,scene,root,camera,volume,state,view,id,rnd,PI,tau,sin,cos,abs,pow,sqrt,max,min,clamp,vec,color,rgb,group,material,mesh,oval,box,cyl,ring,stick,arc,patch,rock,turn,smoothJoin,sweep,dir,lights,shader,plain,backdrop,shade,orbit};
+  const kit={T,scene,root,camera,volume,state,view,id,rnd,PI,tau,sin,cos,abs,pow,sqrt,max,min,clamp,vec,color,rgb,group,material,mesh,oval,box,cyl,ring,stick,arc,patch,rock,turn,smoothJoin,sweep,cluster,aura,dir,lights,shader,plain,backdrop,shade,orbit};
   const controller=scenes[id](kit)||{};
   scene.updateMatrixWorld(true);
   batch(root);

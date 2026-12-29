@@ -266,17 +266,43 @@ internal class MiniMotion(private val root:Entity) {
     }
     private fun island(toy:MiniatureSession,t:Float){
         val night=toy.d.b("night")
+        // Night switches atlases over the same positions and indices.
         show("Lanterns",night);show("SunFlag",!night)
-        rotate("Mill",z=(-t*49f)%360f)
-        rotate("Gulls",y=t*16f%360f)
-        rotate("Mist",y=t*3.26f%360f)
-        for(i in 0 until 13){
-            val u=(t*(.51f+i%3*.14f)+i*.371f)%1f
-            at("Fall$i",.33f+.104f*sin(2.381f*i),.064f-1.68f*u,1.183f+.214f*u)
-            size("Fall$i",.043f+sin(3.14159f*u)*.917f)
+        show("Sunlit",!night);show("Moonlit",night)
+        show("TreeTop",!night);show("TreeNight",night)
+        show("Mill",!night);show("NightMill",night)
+        rotate(if(night)"NightMill" else "Mill",z=(-t*49.046f)%360f)
+        rotate(if(night)"TreeNight" else "TreeTop",z=2.406f*sin(2.43f*t))
+        if(!night)rotate("SunFlag",y=16.215f*sin(4.736f*t),z=4.412f*cos(4.26f*t))
+        rotate("Mist",y=t*3.209f%360f)
+        rotate("Gulls",y=t*15.985f%360f)
+        for(i in 0 until 3){
+            val a=-.331f+i*.354f
+            val q=7.638f*t+i*2.236f
+            val h=1.619f+.141f*sin(i*3.891f)+.061f*sin(t*1.768f+i)+.016f*cos(q)
+            at("Gull$i",1.761f*sin(a),h,1.761f*cos(a))
+            rotate("Gull$i",x=4.526f*sin(q*.473f),y=90f+a*DEG,z=7.047f*sin(t*2.11f+i))
+            rotate("Port$i",z=-19.825f*sin(q))
+            rotate("Starboard$i",z=19.825f*sin(q))
         }
-        rotate("TreeTop",z=3.69f*sin(2.43f*t))
+        if(night)for(i in 0 until 12){
+            val a=i*2.399f+t*.136f
+            at("Firefly$i",1.338f*sin(a)+.122f*sin(i+t),.534f+.183f*sin(i*2.222f+t*1.64f),1.037f*cos(a))
+            val flicker=.5f+.5f*cos(2.493f*t+3.187f*i)
+            size("Firefly$i",.132f+.896f*flicker*flicker)
+        }
+        for(i in 0 until 6){
+            val u=(t*.426f+i/6f)%1f
+            at("Puff$i",1.1859f+.357f*u*u,1.442f+.519f*u,-.0586f+.088f*u+.032f*u*sin(t*3.1f+i))
+            size("Puff$i",.013f+sin(u*PI.toFloat()).coerceAtLeast(0f).pow(.67f)*(.429f+1.273f*u))
+        }
+        for(i in 0 until 13){
+            val u=(t*(.638f+i%3*.101f)+i*.371f)%1f
+            at("Fall$i",.097f+.168f*sin(2.381f*i),.145f-1.591f*u*u,1.353f+.173f*u+.017f*sin(3f*i))
+            size("Fall$i",.02f+sin(PI.toFloat()*u).coerceAtLeast(0f).pow(.67f)*(.654f+.141f*(i%4)))
+        }
     }
+
     private companion object {
         val ORBIT_SPEED=floatArrayOf(39.48f,26.53f,20.37f,16.47f,10.27f,7.34f,4.74f,3.23f)
     }

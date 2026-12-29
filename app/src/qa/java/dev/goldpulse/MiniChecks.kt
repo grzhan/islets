@@ -102,7 +102,21 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
                     check((0..7).count{visible("Mark$it")}==if(n==0)0 else 1)
                 }
                 117->{check(visible("Snack"));animate(1.4f);check(!visible("Snack"))}
-                118->check(visible("Lanterns")&&!visible("SunFlag"))
+                118->{
+                    fun checkLight(night:Boolean){
+                        for(name in listOf("Lanterns","Moonlit","TreeNight","NightMill"))check(visible(name)==night){"$name at night=$night"}
+                        for(name in listOf("SunFlag","Sunlit","TreeTop","Mill"))check(visible(name)!=night){"$name at night=$night"}
+                    }
+                    checkLight(true)
+                    val main=toy.rig
+                    for(j in 1..4){
+                        toy.mainAction()
+                        animate(.53f+j*1.37f)
+                        checkLight(j%2==0)
+                        check(toy.rig===main)
+                    }
+                    part("Port1");part("Firefly8");part("Puff4")
+                }
             }
             toy.clock=old+4f
             if(i==117 || i==113) {

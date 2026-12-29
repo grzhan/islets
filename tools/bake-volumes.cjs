@@ -74,15 +74,19 @@ function bake(id,variant){
    const p=[],uv=[],n=[],idx=[],map=new Map();
    const size=geo.index?.count||src.position.count;
    const pos=new T.Vector3(),normal=new T.Vector3(),point=new T.Vector3();
-   const ao=contact.get(m);
+   const ao=contact.get(m),relight=m.parent?.userData.relight;
    const colors=Array.from({length:src.position.count},(_,i)=>{
      const c=src.color?new T.Color().fromBufferAttribute(src.color,i).multiply(base):base;
-     if(ao){
-       const d=1-Math.pow(1-ao[i],1.94);
-       return palette.convert([c.r*(1-.841*d),c.g*(1-.91*d),c.b*(1-.863*d)])
-     }
-     const pixel=palette.convert(c.toArray());
+     const d=ao?1-Math.pow(1-ao[i],1.94):0;
+     const pixel=palette.convert([c.r*(1-.841*d),c.g*(1-.91*d),c.b*(1-.863*d)]);
      if(src.color?.itemSize===4)pixel.push(Math.round(255*src.color.getW(i)));
+     if(relight){
+       assert(!tag&&pixel.length===3,'Alternative lighting needs a solid atlas material');
+       pos.fromBufferAttribute(src.position,i).applyMatrix4(m.matrixWorld);
+       normal.fromBufferAttribute(src.normal,i).transformDirection(m.matrixWorld);
+       const shade=relight(pos,normal,c,m.material.userData.finish||0);
+       pixel.push(255,...palette.convert(shade.toArray().map(v=>v*(1-.71*d))))
+     }
      return pixel
    });
    const getCell=palette.grid(geo.userData.charts||(geo.userData.grid?[[0,...geo.userData.grid]]:[]),colors);
@@ -154,6 +158,31 @@ function bake(id,variant){
    return index
  }
  visit(s.root);
+ // The two light states share their geometry. Toggling a named node in
+ // Shared Space never needs to reload the asset or replace the window.
+ const relit=[];
+ s.root.traverse(o=>{if(o.userData.relight)relit.push(o)});
+ if(relit.length){
+   const second=image(palette.build(png,true).bytes),alternate=new Map();
+   for(const o of relit){
+     const day=g.nodes.find(n=>n.name===o.name),name=o.userData.night;
+     assert(day&&!day.children&&name&&!names.has(name)&&day.mesh!=null);
+     const source=g.meshes[day.mesh],primitives=source.primitives.map(p=>{
+       if(!alternate.has(p.material)){
+         const mat=JSON.parse(JSON.stringify(g.materials[p.material]));
+         mat.name+='_night';
+         mat.pbrMetallicRoughness.baseColorTexture.index=mat.emissiveTexture.index=second;
+         alternate.set(p.material,g.materials.push(mat)-1)
+       }
+       return {...p,material:alternate.get(p.material)}
+     });
+     const mesh=g.meshes.push({name:name+'_mesh',primitives})-1;
+     const owner=g.nodes.find(parent=>parent.children?.includes(g.nodes.indexOf(day)));
+     assert(owner,'Named alternate parent');
+     owner.children.push(g.nodes.push({...day,name,mesh})-1);
+     names.add(name)
+   }
+ }
  g.buffers[0].byteLength=total;
  const metadata=Buffer.from(JSON.stringify(g));
  const text=Buffer.concat([metadata,Buffer.alloc((4-metadata.length%4)%4,32)]);

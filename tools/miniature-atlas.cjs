@@ -22,7 +22,7 @@ function atlas(){
    for(const [index,w,h] of info){
      assert(Number.isInteger(w)&&Number.isInteger(h)&&w>1&&h>1&&index>=0&&index+w*h<=colors.length);
      const data=colors.slice(index,index+w*h);
-     if(data.every(c=>c[0]===data[0][0]&&c[1]===data[0][1]&&c[2]===data[0][2]&&c[3]===data[0][3]))continue;
+     if(data.every(c=>c.every((v,i)=>v===data[0][i])))continue;
      const chart=tile(w,h,data);
      for(let i=0;i<w*h;i++){
        assert.equal(cells[index+i],-1);
@@ -53,7 +53,7 @@ function atlas(){
    swatches.set(key,ref);
    return ref
  }
- function build(png){
+ function build(png,alternate=false){
    const power2=x=>2**Math.ceil(Math.log2(Math.max(1,x)));
    const sorted=charts.slice().sort((a,b)=>b.h-a.h||b.w-a.w);
    const area=charts.reduce((a,b)=>a+(b.w+2*border)*(b.h+2*border),0);
@@ -69,10 +69,12 @@ function atlas(){
    assert(h<=4096&&w<=4096,'Atlas overflow '+w+'x'+h);
    const pixels=Buffer.alloc(w*h*channels);
    for(const t of sorted){
+     if(alternate&&t.pixels[0].length<7)continue;
+     const side=alternate?4:0;
      for(let v=-border;v<t.h+border;v++)for(let u=-border;u<t.w+border;u++){
        const j=Math.min(t.h-1,Math.max(0,v))*t.w+Math.min(t.w-1,Math.max(0,u));
        const rgb=t.pixels[j],off=((t.y+v)*w+t.x+u)*channels;
-       pixels[off]=rgb[0];pixels[off+1]=rgb[1];pixels[off+2]=rgb[2];
+       pixels[off]=rgb[side];pixels[off+1]=rgb[side+1];pixels[off+2]=rgb[side+2];
        if(channels===4)pixels[off+3]=rgb[3]??255
      }
    }
