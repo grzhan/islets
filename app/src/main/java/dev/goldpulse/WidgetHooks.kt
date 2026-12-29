@@ -3,6 +3,7 @@ package dev.goldpulse
 import androidx.compose.runtime.Composable
 
 internal fun Pad.onVisible() {
+    android.util.Log.i("Islets","Widget $id visible, host="+context.findHost<WidgetHostActivity>()?.javaClass?.simpleName)
     if(id==24 || id==27)listApps()
     if(id==71)showPhoto()
     if(id==77)album(d.s("track"))
@@ -25,17 +26,17 @@ internal fun Pad.advance(ms:Long):Long {
     if(id==26)sessions()
     if(id in onlineIds)refreshData()
     if(id==71 && !d.b("locked") && d.strings("files").size>1 && ms-v.l("last")>=d.n("every",20)*1000L)showPhoto(d.n("photo")+1)
-    if(id==73 && app.daily.city==0)app.daily.refresh()
+    if(id==73 && !store.sandbox && (d.n("mode")==0 || d.n("sky")==0))app.daily.refresh(i=0)
     if(id==77)music.tick()
     if(id==80 && imageJob?.isActive!=true)startGallery()
     if(id==79 && v.b("recording") && ms-v.l("recordAt")>=16000L)finishLoop(ms)
     if(id==44 || id==45 || id==49)lifestyleTick(ms)
     if(id in 28..30)store.pc.refresh()
     return when(id) {
-        40->if(d.l("start")>0)60 else 250
+        40->if(d.l("start")>0)60 else 30000
         44,45,49->if(d.l("start")>0L)500 else 1000
         71->1000
-        72,76,77,78,79->if(v.b("playing") || v.b("recording"))75 else 180
+        72,76,77,78,79->if(v.b("playing") || v.b("recording"))75 else 1000
         73->5000
         74,75->if(d.b("frozen"))800 else 83
         81->if(ms-v.l("toss")<520)48 else 30000
@@ -51,7 +52,7 @@ internal fun Pad.advance(ms:Long):Long {
         22->5000
         23,26,28,29,30->1000
         27->3000
-        13->if(v.l("start")>0)50 else 250
+        13->if(v.l("start")>0)50 else 30000
         59->if(d.s("instant").isEmpty())1000 else 30000
         1,6,9,14,16,64->1000
         else->30000
@@ -59,7 +60,8 @@ internal fun Pad.advance(ms:Long):Long {
 }
 @Composable
 internal fun InteractiveLayer(pad:Pad,art:Face) {
+    if(pad.id==4)TaskDrag(pad,art)
     if(pad.id==12)DrawLayer(pad)
-    if(pad.id==57 || pad.id==80 && pad.v.b("zoom") || pad.id==77 && pad.v.n("len")>0)MediaDrag(pad,art)
+    if(pad.id==57 || pad.id==80 && pad.v.b("zoom") || pad.id==77 && pad.v.n("len")>0)MediaDrag(pad)
     if(pad.id==33 || pad.id==37)TimeDrag(pad,pad.id==37)
 }

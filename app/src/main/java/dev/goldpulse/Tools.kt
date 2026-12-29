@@ -300,10 +300,12 @@ private fun Face.qrCode() {
 private fun hexColor(c:Int)=String.format(java.util.Locale.US,"#%06X",c and 0xffffff)
 private fun rgbColor(c:Int)="rgb(${Color.red(c)}, ${Color.green(c)}, ${Color.blue(c)})"
 private fun Face.palette() {
-    val hue=d.n("hue",205);val sat=d.n("sat",69);val light=d.n("light",85)
+    fun component(k:String,def:Double)=v.f(k,d.f(k,def))
+    val hue=component("hue",205.0);val sat=component("sat",69.0);val light=component("light",85.0)
     val mode=d.n("mode")
     val shifts=listOf(listOf(0,-18,18,-36,36),listOf(0,180,155,205,25),listOf(0,120,240,100,260))[mode]
-    val list=shifts.map{Color.HSVToColor(floatArrayOf(Math.floorMod(hue+it,360).toFloat(),sat/100f,light/100f))}
+    fun shifted(by:Int)=(hue+by+360.0)%360.0
+    val list=shifts.map{Color.HSVToColor(floatArrayOf(shifted(it).toFloat(),sat.toFloat()/100f,light.toFloat()/100f))}
     list.forEachIndexed{i,c->
         val x=20+i*89
         box(x,63,84,85,c,15)
@@ -311,11 +313,11 @@ private fun Face.palette() {
         middle(hexColor(c),131,14,if(bright)Color.BLACK else Color.WHITE,80,x+42)
         action("复制色值",x,63,84,85){
             pad.choose(hexColor(c),listOf("复制 HEX","复制 RGB","设为主色")){j->
-                if(j==2)d.set("hue" to Math.floorMod(hue+shifts[i],360))else pad.copyText(if(j==0)hexColor(c)else rgbColor(c))
+                if(j==2)d.set("hue" to shifted(shifts[i]))else pad.copyText(if(j==0)hexColor(c)else rgbColor(c))
             }
         }
     }
-    listOf("色相" to hue,"饱和" to sat,"明度" to light).forEachIndexed{i,(name,n)->
+    listOf("色相" to hue.roundToInt()%360,"饱和" to sat.roundToInt(),"明度" to light.roundToInt()).forEachIndexed{i,(name,n)->
         val y=156+i*45
         val key=listOf("hue","sat","light")[i];val max=if(i==0)359 else 100
         label(name,26,y+26,61,16)
@@ -332,7 +334,7 @@ private fun Face.palette() {
             if(!clean.matches(Regex("[a-fA-F0-9]{6}")))"请输入六位十六进制色值"
             else {
                 val out=FloatArray(3);Color.colorToHSV(col(clean),out)
-                d.set("hue" to out[0].roundToInt()%360,"sat" to (100*out[1]).roundToInt(),"light" to (100*out[2]).roundToInt());null
+                d.set("hue" to out[0].toDouble(),"sat" to 100.0*out[1],"light" to 100.0*out[2]);null
             }
         }
     },"复制主色" to {pad.copyText(hexColor(list[0]))})

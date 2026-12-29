@@ -225,3 +225,35 @@ internal fun WidgetWindow(app:IsletsApp,item:WidgetSpec,m:Modifier,single:Boolea
         pad.edit?.let { draft->InputBox(draft,app.colors){if(pad.edit===draft)pad.edit=null;pad.wake.trySend(Unit)} }
     }
 }
+
+@Composable
+internal fun TaskDrag(pad:Pad,face:Face) {
+    val latest by rememberUpdatedState(face)
+    Box(Modifier.offset(20.dp,64.dp).size(440.dp,219.dp).pointerInput(pad){
+        awaitEachGesture {
+            val down=awaitFirstDown(requireUnconsumed=false)
+            val sx=440f/size.width;val sy=219f/size.height
+            val x0=down.position.x*sx;val y0=down.position.y*sy
+            val from=quadrantAt(x0,y0)?:return@awaitEachGesture
+            val localY=y0-(from/2)*113
+            val row=when{localY<31->-1;localY<66->0;else->1}
+            val item=pad.store.record(2).rows().filter{!it.optBoolean("done") && it.optInt("q",1)==from}.getOrNull(row)
+            down.consume()
+            var moved=false
+            try {
+                do {
+                    val p=awaitPointerEvent().changes.firstOrNull{it.id==down.id}?:break
+                    val x=p.position.x*sx;val y=p.position.y*sy
+                    if(hypot(x-x0,y-y0)>9f)moved=true
+                    if(p.pressed && moved && item!=null)pad.v.set("drag" to item.optString("text"),"px" to (20+x).roundToInt(),"py" to (64+y).roundToInt())
+                    if(!p.pressed){
+                        val to=quadrantAt(x,y)
+                        if(!moved)latest.tap("tap$from")
+                        else if(to!=null && from!=to && item!=null)pad.movePriority(item.optString("id"),to)
+                    }
+                    p.consume()
+                }while(p.pressed)
+            }finally {if(moved)pad.v.set("drag" to null)}
+        }
+    })
+}

@@ -104,6 +104,7 @@ internal class Workshop(val app:IsletsApp,val sandbox:Boolean=false) {
         pending.remove(id)?.cancel()
         live[id]=WeakReference(a)
         running[id]=true
+        Log.i("Islets","Widget started $id")
         rememberOpen(spec(id).key,true)
     }
     fun stopped(a:WorkshopActivity) {

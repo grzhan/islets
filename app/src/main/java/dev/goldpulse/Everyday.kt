@@ -69,7 +69,7 @@ private fun downloadWeather(i:Int):String {
         .openConnection() as HttpsURLConnection
     return try {
         c.connectTimeout=5500;c.readTimeout=8500
-        c.setRequestProperty("User-Agent","Islets/3.0")
+        c.setRequestProperty("User-Agent","Islets/4.0")
         check(c.responseCode==200)
         c.inputStream.bufferedReader().use { it.readText() }
     } finally { c.disconnect() }
@@ -93,34 +93,37 @@ internal class Daily(val app:IsletsApp) {
     var city by mutableIntStateOf(p.getInt("city",0).coerceIn(cities.indices))
     var zone by mutableIntStateOf(p.getInt("zone",0).coerceIn(zones.indices))
     var focus by mutableStateOf(Focus(p.getInt("minutes",25),p.getLong("remain",1500000),p.getLong("until",0)))
-    var weather by mutableStateOf<Weather?>(null)
-    var failed by mutableStateOf(false)
-    private var fetch:Job?=null
-    private var next=0L
+    private val forecasts=mutableStateMapOf<Int,Weather>()
+    val weather get()=forecasts[city]
+    val shanghaiWeather get()=forecasts[0]
+    private val failures=mutableStateMapOf<Int,Boolean>()
+    val failed get()=failures[city]==true
+    private val fetch=mutableMapOf<Int,Job>()
+    private val next=LongArray(cities.size)
     private val scope=CoroutineScope(Dispatchers.Main.immediate+SupervisorJob())
-    fun refresh(force:Boolean=false) {
-        val i=city
-        if(!force && (System.currentTimeMillis()<next || fetch?.isActive==true)) return
-        fetch?.cancel()
-        fetch=scope.launch {
-            failed=false
+    // The Shanghai window and weather card share cached observations even if the user changes city.
+    fun refresh(force:Boolean=false,i:Int=city) {
+        if(!force && (System.currentTimeMillis()<next[i] || fetch[i]?.isActive==true)) return
+        fetch[i]?.cancel()
+        fetch[i]=scope.launch {
+            failures[i]=false
             val file=File(app.cacheDir,"sky-$i.json")
-            if(weather?.city!=i) weather=withContext(Dispatchers.IO) {
+            if(i !in forecasts) withContext(Dispatchers.IO) {
                 runCatching { weatherData(i,file.readText()) }.getOrNull()
-            }
+            }?.let { forecasts[i]=it }
             try {
                 val raw=withContext(Dispatchers.IO){ downloadWeather(i) }
                 val current=weatherData(i,raw)
-                weather=current
-                next=System.currentTimeMillis()+900000
+                forecasts[i]=current
+                next[i]=System.currentTimeMillis()+900000
                 Log.i("Islets","Weather ${cities[i].name} t=${current.at} forecast=${current.days.size}")
                 withContext(Dispatchers.IO) { runCatching { file.writeText(raw) } }
             } catch(e:CancellationException){throw e}
-            catch(e:Exception) { failed=true; next=System.currentTimeMillis()+60000;Log.w("Islets","Weather: ${e.message}") }
+            catch(e:Exception) { failures[i]=true; next[i]=System.currentTimeMillis()+60000;Log.w("Islets","Weather: ${e.message}") }
         }
     }
     fun switchCity(i:Int) {
-        city=i;weather=null
+        city=i
         p.edit().putInt("city",i).apply()
         refresh(true)
     }

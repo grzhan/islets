@@ -168,7 +168,7 @@ private fun Face.dock() {
         val x=20+i%4*111;val y=63+i/4*111
         box(x,y,106,104)
         if(t.icon!=null)g.drawBitmap(t.icon,null,Rect(x+24,y+8,x+82,y+66),Paint(Paint.FILTER_BITMAP_FLAG))
-        else glyph(24,x+53f,y+39f,36f,accent)
+        else glyph(if(pad.store.sandbox)listOf(23,30,103,77,71,11)[i] else 24,x+53f,y+39f,36f,accent)
         middle(if(edit)"移除" else t.title,y+90,16,if(edit)colors.alertInk else ink,96,x+53)
         action(t.title,x,y,106,104){
             if(edit)d.set("pins" to keys-t.pkg)
@@ -268,9 +268,9 @@ private fun Face.access() {
     buttons("重新检测" to {pad.sessions()}, "打开系统设置" to {pad.launch(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))})
 }
 private fun Face.messages() {
-    if(!pad.enabled()){access();return}
+    if(!pad.enabled() && !v.b("mock")){access();return}
     val sources=d.strings("sources")
-    val list=TrayListener.items.filter {it.app in sources}
+    val list=if(v.b("mock"))sources.mapIndexed{i,k->TrayItem(k,k,k,"","",now-i*730000)}else TrayListener.items.filter {it.app in sources}
     val body=d.b("content")
     if(list.isEmpty())empty(if(sources.isEmpty())"选择消息来源" else "暂无新消息","仅显示已选应用的当前通知")
     list.drop(page(list.size)*3).take(3).forEachIndexed {j,m->
@@ -311,13 +311,13 @@ internal fun Pad.sessions() {
     resource=result.getOrNull()
 }
 private fun Face.remote() {
-    if(!pad.enabled()){access();return}
+    if(!pad.enabled() && !v.b("mock")){access();return}
     val player=(pad.resource as? Playing)?.player
-    if(player==null) {
+    if(player==null && !v.b("mock")) {
         empty("没有活跃的播放会话","请先在支持媒体控制的应用中播放音频")
         btn("重新检测",20,293,440,kind=1){pad.sessions()};return
     }
-    val tc=player.transportControls
+    val tc=player?.transportControls
     dot(113f,154f,79f,colors.tone("34383C","101115"))
     for(i in 1..6)dot(113f,154f,32f+i*6,0x26ffffff,1f)
     dot(113f,154f,26f,colors.sunFill)
@@ -326,7 +326,25 @@ private fun Face.remote() {
     label(v.s("artist"),216,183,232,17,muted)
     val length=v.l("dur")
     progressBar(25,251,428,v.l("pos").toDouble()/max(1L,length))
-    action("调整进度",25,232,428,45){if(length>0)pad.number("跳转到第几秒？",min=0.0,max=length/1000.0){tc.seekTo((it*1000).toLong())}}
-    buttons("上一首" to {tc.skipToPrevious()}, "下一首" to {tc.skipToNext()},
-        (if(v.b("playing"))"暂停" else "播放") to {if(v.b("playing"))tc.pause() else tc.play()})
+    action("调整进度",25,232,428,45){if(length>0)pad.number("跳转到第几秒？",min=0.0,max=length/1000.0){tc?.seekTo((it*1000).toLong())}}
+    buttons("上一首" to {tc?.skipToPrevious()}, "下一首" to {tc?.skipToNext()},
+        (if(v.b("playing"))"暂停" else "播放") to {if(v.b("playing"))tc?.pause() else tc?.play()})
+}
+
+internal fun Pad.desktopExample(now:Long) {
+    check(store.sandbox)
+    when(id){
+        24->{
+            val labels=listOf("浏览器","文件","日历","音乐","相册","笔记")
+            resource=Launcher().apply { apps=labels.map{AppEntry(it,it,null)};loaded=true }
+            d.set("pins" to labels)
+        }
+        25->d.save(listOf("办公","观影","休闲").mapIndexed{i,name->
+            val sample=obj("name" to name,"group" to app.groups.enabled,"keys" to org.json.JSONArray(List(5-i){"sample"}))
+            for(rail in Rail.entries)sample.put(rail.name,obj("tiles" to org.json.JSONArray(List(3-i){"sample"})))
+            sample
+        })
+        26->v.set("mock" to true,"track" to "岛上的夏天","artist" to "示例音轨","dur" to 252000,"pos" to 98500,"playing" to true)
+        27->{v.set("mock" to true);d.set("sources" to listOf("日历","消息","邮件"))}
+    }
 }

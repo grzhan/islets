@@ -174,6 +174,11 @@ private fun Face.quadrants() {
             }
         }
     }
+    if(v.s("drag").isNotEmpty()) {
+        val px=v.n("px").coerceIn(121,360);val py=v.n("py").coerceIn(78,269)
+        box(px-101,py-21,202,42,colors.selectedFill,16)
+        middle(v.s("drag"),py+6,16,colors.onAccent,180,px)
+    }
     btn("整理待办",20,296,211,43){pad.choose("选择任务",left.map{it.value.optString("text")}){pad.taskMenu(left[it].index)}}
     btn("＋ 添加",240,296,220,43,1){pad.newTask()}
 }
@@ -418,4 +423,14 @@ private fun Face.reviewFocus() {
     }
     label(if(peak>0)"高峰时段  ${hours.indexOf(peak)} 时   /   按开始时间" else "在番茄钟完成一轮后，这里会有记录",29,149,414,16,muted)
     strip(listOf("今天","近 7 天","近 30 天"),294,v.n("period",1)){v.set("period" to it)}
+}
+
+internal fun quadrantAt(x:Float,y:Float):Int? {
+    if(x !in 0f..440f || y !in 0f..219f)return null
+    return (if(x>=220f)1 else 0)+(if(y>=110f)2 else 0)
+}
+internal fun Pad.movePriority(taskId:String,priority:Int) {
+    if(priority !in 0..3 || taskId.isEmpty())return
+    val all=store.record(2)
+    all.save(all.rows().map {if(it.optString("id")==taskId)it.changed("q" to priority) else it})
 }

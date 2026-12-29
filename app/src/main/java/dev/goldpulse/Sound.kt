@@ -162,7 +162,7 @@ internal class StreamPlayer(private val pad:Pad) {
         if(local){pad.d.set("position" to n);v.set("pos" to n)}
     }
     fun tick() {
-        if(ready && local && v.b("playing"))runCatching{
+        if(ready && local && v.b("playing") && !v.b("seeking"))runCatching{
             media?.let{v.set("pos" to it.currentPosition)}
         }
     }

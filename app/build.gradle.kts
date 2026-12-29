@@ -25,6 +25,7 @@ android {
     if (project.hasProperty("isletsQa")) {
         sourceSets.getByName("debug").apply {
             java.srcDir("src/qa/java")
+            res.srcDir("src/qa/res")
             manifest.srcFile("src/qa/AndroidManifest.xml")
         }
     }

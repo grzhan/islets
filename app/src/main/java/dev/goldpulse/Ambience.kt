@@ -63,7 +63,7 @@ private fun Face.whiteNoise() {
 }
 private fun Face.skyWindow() {
     val clock=Instant.ofEpochMilli(now).atZone(shanghai)
-    val weather=pad.app.daily.weather?.takeIf{it.city==0 && !it.stale(now/1000)}
+    val weather=if(pad.store.sandbox)null else pad.app.daily.shanghaiWeather?.takeUnless{it.stale(now/1000)}
     val time=d.n("mode")
     val forced=d.n("sky")
     val daylight=when(time){0->weather?.day?:(clock.hour in 6..17);1->true;else->false}
@@ -237,7 +237,7 @@ private fun Face.vinyl() {
     val progress=v.n("pos");val len=max(1,v.n("len"))
     val p=progress.toDouble()/len
     val disc=col("1A1B23")
-    g.save();g.rotate(if(playing)progress%4000/4000f*360 else 0f,130f,172f)
+    g.save();g.rotate(progress%4000/4000f*360,130f,172f)
     dot(130f,172f,103f,disc)
     for(n in 4..13)dot(130f,172f,12f+n*6.6f,col("4F757678"),1.1f)
     for(i in 1..2)for(j in 1..5)arc(130f,172f,49+j*9f,i*180f+15f,38f,col("248CAABF"),8f)
@@ -251,16 +251,17 @@ private fun Face.vinyl() {
     }
     dot(130f,172f,5f,disc)
     g.restore()
+    g.save();g.translate(9f,-1f)
     dot(219f,88f,15f,col("969AAB"))
-    g.save();g.rotate(17f*p.toFloat()+if(playing)12f else -12f,219f,88f)
+    g.save();g.rotate(if(len>1)armAngle(p.toFloat()) else -12f,219f,88f)
     line(219f,88f,220f,163f,col("D8DFEB"),7f);line(220f,163f,203f,189f,col("D8DFEB"),7f)
-    line(205f,185f,199f,196f,col("D07055"),11f);g.restore()
+    line(205f,185f,199f,196f,col("D07055"),11f);g.restore();g.restore()
     label(v.s("title").ifEmpty{d.s("name","未选择音乐")},252,111,197,21,ink,630)
     label(v.s("artist").ifEmpty{"本地音频"},252,144,198,16,muted)
     progressBar(252,185,192,p)
     dot((252+p.coerceIn(0.0,1.0)*192).toFloat(),189f,7f,accent)
     label(duration(progress.toLong())+" / "+duration(len.toLong()),252,222,201,16,ink)
-    label(if(preparing)"正在打开" else "拖动进度条定位",252,251,190,15,muted)
+    label(when{preparing->"正在打开";uri.isBlank() && len<=1->"选取本地音频";else->"拨唱臂或拖动进度条"},252,251,190,15,muted)
     fun chooseTrack(){
         if(!pad.store.sandbox)pad.selectFile("audio/*"){u->
             pad.music.stop(false)

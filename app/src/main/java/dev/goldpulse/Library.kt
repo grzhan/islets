@@ -14,21 +14,46 @@ private fun Art.libraryButton(key:String,title:String,x:Int,y:Int,width:Int,sele
         if(selected)colors.onAccent else colors.primaryText,620,center)
     hit(key,title,x,y,width,h)
 }
-private fun Art.libraryTile(shop:Workshop,w:WidgetSpec,x:Int,y:Int) {
+private fun Art.demo(shop:Workshop,w:WidgetSpec,x:Int,y:Int,width:Int) {
+    val sample=Pad(Workshop(shop.app,true),w)
+    sample.example()
+    val preview=Face(sample,System.currentTimeMillis(),colors).render()
+    g.save()
+    g.translate(x.toFloat(),y.toFloat())
+    g.scale(width/WW.toFloat(),width/WW.toFloat())
+    g.drawPicture(checkNotNull(preview.picture))
+    g.restore()
+    sample.close()
+}
+private fun Art.libraryTile(shop:Workshop,w:WidgetSpec,x:Int,y:Int,showPreview:Boolean,legacy:()->Bitmap) {
     val inUse=shop.inUse(w)
     val owner=if(shop.app.groups.enabled)shop.app.groups.owner(w.key) else null
     val accent=colors.accent(w.category)
     g.save();g.translate(x.toFloat(),y.toFloat())
     tint(0f,0f,278f,145f,23f,colors.tone("F4F5F6","3A3C42"),colors.tone("E8EAED","292C31"))
     rect(1f,1f,276f,143f,22f,if(inUse)fade(accent,195) else colors.rim,if(inUse)1.8f else 1f)
-    rect(14f,13f,42f,42f,14f,fade(accent,29))
-    glyph(w.id,35f,34f,24f,accent)
-    fitText(w.title,66f,41f,157f,20f,colors.primaryText,670)
+    if(showPreview) {
+        if(w.legacy!=null){
+            val i=w.id-101
+            val left=26+i%3*288;val top=96+i/3*231
+            clip(10f,18f,150f,109f,12f)
+            g.drawBitmap(legacy(),Rect(left*2,top*2,(left+272)*2,(top+214)*2),RectF(10f,18f,160f,127f),Paint(Paint.FILTER_BITMAP_FLAG))
+            g.restore()
+        }else demo(shop,w,10,16,150)
+        fitText(w.requirement,171f,37f,60f,14f,accent,610)
+        val name=wrapLines(w.title,100,17)
+        name.take(2).forEachIndexed { i,s->fitText(s,170f,if(name.size==1)76f else 64f+i*21,102f,17.5f,colors.primaryText,660) }
+    }else {
+        rect(14f,13f,42f,42f,14f,fade(accent,29))
+        glyph(w.id,35f,34f,24f,accent)
+        fitText(w.title,66f,41f,157f,20f,colors.primaryText,670)
+        val lines=wrapLines(w.description.trimEnd('。'),242,15)
+        for((j,s)in lines.take(2).withIndex())fitText(s,17f,77f+j*20,246f,15f,colors.secondaryText,510)
+        val kind=if(w.requirement=="离线")shelves[w.category] else w.requirement
+        fitText(w.id.toString().padStart(2,'0')+"   /   "+kind,17f,127f,147f,14f,accent,610)
+    }
     val saved=w.key in shop.favorites
     star(249f,32f,11.5f,saved)
-    val lines=wrapLines(w.description,242,15)
-    for((j,s)in lines.take(2).withIndex())fitText(s,17f,77f+j*20,246f,15f,colors.secondaryText,510)
-    text(if(w.requirement=="离线")shelves[w.category] else w.requirement,17f,127f,14f,accent,610)
     val title=when{
         !shop.app.groups.enabled->if(inUse)"已打开" else "＋ 打开"
         owner!=null->owner.title
@@ -54,6 +79,7 @@ internal fun libraryArt(shop:Workshop,theme:Palette=shop.app.colors):Art=Art(900
         val w=spec(detail)
         val accent=colors.accent(w.category)
         text(shelves[w.category],154f,49f,21f,colors.primaryText,650)
+        text("№ "+w.id.toString().padStart(2,'0'),261f,49f,18f,colors.secondaryText,580)
         libraryButton("fav/$detail",if(w.key in shop.favorites)"已收藏" else "收藏",630,18,114,w.key in shop.favorites,48)
         libraryButton("hide","收起",755,18,122,false,48)
         tint(20f,86f,536f,448f,27f,colors.tone("ACFFFFFF","39000000"),colors.tone("66FFFFFF","17000000"))
@@ -64,11 +90,7 @@ internal fun libraryArt(shop:Workshop,theme:Palette=shop.app.colors):Art=Art(900
             val x=26+i%3*288;val y=96+i/3*231
             g.drawBitmap(main.bmp,Rect(x*2,y*2,(x+272)*2,(y+154)*2),RectF(54f,161f,522f,426f),Paint(Paint.FILTER_BITMAP_FLAG))
         } else {
-            val sample=Pad(Workshop(app,true),w)
-            sample.example()
-            val preview=Face(sample,System.currentTimeMillis(),theme).render()
-            g.save();g.translate(48f,111f);g.drawPicture(preview.picture!!);g.restore()
-            sample.close()
+            demo(shop,w,48,111,WW)
         }
         text(if(old==null)"示例预览" else "缩略预览",288f,509f,16f,colors.secondaryText,550,center)
         rect(588f,100f,67f,67f,22f,fade(accent,32))
@@ -113,16 +135,19 @@ internal fun libraryArt(shop:Workshop,theme:Palette=shop.app.colors):Art=Art(900
         }
         val pages=max(1,(list.size+5)/6)
         val page=shop.page.coerceIn(0,pages-1)
-        for((i,w) in list.drop(page*6).take(6).withIndex())libraryTile(shop,w,20+i%3*291,183+i/3*155)
+        val preview=shop.memory.b("showPreview",shop.shelf==-1 && query.isBlank())
+        val old by lazy { hubArt(app,System.currentTimeMillis(),true,theme).bmp }
+        for((i,w) in list.drop(page*6).take(6).withIndex())libraryTile(shop,w,20+i%3*291,183+i/3*155,preview){old}
         if(list.isEmpty()){
             text(when {query.isNotEmpty()->"没找到匹配的组件";shop.shelf==-2->"点卡片右上角的星标收藏";else->"当前模式还没有使用组件"},
                 450f,302f,24f,colors.primaryText,640,center)
             libraryButton("filter/-4","浏览全部",372,336,156,true)
         }
         val waiting=shop.record(90).unsealed(System.currentTimeMillis())
-        if(waiting>0 && msg.isBlank())libraryButton("view/90","时间胶囊 · $waiting 封信可以拆开",21,499,393,true,48)
-        else fitText(msg.ifEmpty { "$mode    /    ${list.size} 个组件     点卡片看详情" },25f,535f,446f,16.5f,
+        if(waiting>0 && msg.isBlank())libraryButton("view/90","时间胶囊 · $waiting 封信可以拆开",21,499,340,true,48)
+        else fitText(msg.ifEmpty { "$mode   ·   ${list.size} 个组件   ·   "+if(preview)"示例预览" else "点卡片看详情" },25f,532f,348f,16.5f,
             if(msg.isEmpty())colors.secondaryText else colors.alertInk,560)
+        libraryButton("preview",if(preview)"看介绍" else "看预览",381,499,130,false,48)
         if(pages>1) {
             libraryButton("prev","上一页",540,499,114,false,48)
             text("${page+1} / $pages",707f,530f,18f,colors.primaryText,650,center)
@@ -148,6 +173,7 @@ internal fun Library(app:IsletsApp,m:Modifier,restoring:Boolean) {
                 "back"->if(shop.detail==0)shop.browsing=false else shop.detail=0
                 "hide"->host?.finish()
                 "search"->shop.search=true
+                "preview"->shop.memory.set("showPreview" to !shop.memory.b("showPreview",shop.shelf==-1 && shop.query.isBlank()))
                 "reset"->shop.filter(-4)
                 "view"->shop.detail=n
                 "fav"->shop.favorite(spec(n))
@@ -185,15 +211,26 @@ internal fun Pad.example() {
         9->d.set("active" to 1,"start" to now-3300000)
         10->store.record(1).set("log" to (0..14).map{obj("end" to now-it*2800000L,"mins" to 25)})
         11->d.save(listOf(obj("text" to "关于周末的小事\n\n去江边吹吹风。\n回来的路上带一束花。","color" to 0,"pin" to true)))
+        12->d.save(listOf(
+            obj("points" to "59,226,147,132,179,170,240,100,355,231","c" to 3),
+            obj("points" to "58,238,124,238,181,230,261,230,352,237,414,236","c" to 1),
+            obj("points" to "127,154,147,132,162,150,155,154,143,149,137,157,127,154","c" to 1),
+            obj("points" to "206,142,240,100,269,135,254,138,244,131,233,145,224,139,206,142","c" to 1),
+            obj("points" to (0..30).joinToString(","){i->"${337+(28*kotlin.math.cos(i*Math.PI/15)).toInt()},${131+(28*kotlin.math.sin(i*Math.PI/15)).toInt()}"},"c" to 4)))
+        14->d.save(listOf("想法 · 日落电台","明天的安排","会议小结").mapIndexed{i,t->obj("title" to t,"file" to "sample$i","length" to 35000+i*18000)})
         13->d.set("body" to "欢迎来到浮岛。\n在你身边的空间里，放上几张最常用的卡片。\n留一点位置给你的想象。")
         15->d.save(listOf(obj("text" to "收到，我来看一下。"),obj("text" to "会议结束后我会发出纪要。")))
         16->d.save(listOf(obj("q" to "「Serendipity」是什么意思？","answer" to "意外发现美好事物的幸运。")))
         17->d.save(listOf(obj("name" to "山海经","pos" to 62,"total" to 212,"quote" to "探索古人眼中神奇的山川与万物。")))
         18->d.set("root" to "旅行计划","rows" to listOf("路线","交通","住宿","美食","行李","预算").mapIndexed {i,name->obj("id" to i.toString(),"title" to name)})
         20->d.set("entry$today" to "走出地铁时，正好碰见今天最后一抹夕阳。","dates" to listOf(today.toString()))
-        21->v.set("pct" to 78,"plugged" to false)
+        21->{v.set("pct" to 78,"plugged" to false);d.save(List(23){obj("at" to now-(22-it)*240000L,"pct" to 100-it)})}
         22->v.set("mem" to 16000000000L,"free" to 9548394433L,"size" to 256000000000L,"usable" to 193000000000L,"up" to 29400000)
         23->v.set("kind" to "Wi-Fi","down" to 13902082,"up" to 452720,"valid" to true,"rows" to List(40){obj("down" to 15+10*kotlin.math.sin(it*.45)+it%6)})
+        24,25,26,27->desktopExample(now)
+        28,29,30->store.pc.info=obj("metrics" to obj("cpu" to 34,"gpu" to 68,"ram" to 21474836480L,"ramTotal" to 34359738368L,
+            "vram" to 6144,"vramTotal" to 12288,"temperature" to 59,"fan" to 43),"keys" to false,
+            "in" to obj("name" to "island-notes.pdf","size" to 2038146))
         31->d.save(listOf(obj("title" to "第一次到上海","date" to today.minusDays(735).toString())))
         32->d.save(listOf("项目交付","环岛旅行","摄影展").mapIndexed{i,t->obj("title" to t,"date" to today.plusDays(3L+i*7).toString())})
         40->d.set("total" to 93160,"rows" to listOf(obj("span" to 30940,"total" to 93160),obj("span" to 30510,"total" to 62220),obj("span" to 31710,"total" to 31710)))
@@ -219,8 +256,8 @@ internal fun Pad.example() {
         70->d.set("feed" to feedRows(listOf("Once Upon a Tide","Winter Garden","Float").mapIndexed{i,t->obj("name" to t,"key" to t,"at" to now+(i+1)*86400000L,"episode" to "S1 E${i+2}")}))
         71->v.set("sample" to true)
         80->photo=runCatching{artBitmap(curated(),640)}.getOrNull()
-        76->d.save(listOf(obj("name" to "深夜漫游 · 示例")))
-        77->{d.set("name" to "海边散步");v.set("artist" to "本地音乐","len" to 218000,"pos" to 92000)}
+        76->{d.save(listOf(obj("name" to "深夜漫游 · 示例")));v.set("playing" to true)}
+        77->{d.set("name" to "海边散步");v.set("artist" to "本地音乐","len" to 218000,"pos" to 92000,"playing" to true)}
         79->d.set("len" to 3200,"rows" to listOf(0,2,4,7,5,4,2,0).mapIndexed{i,t->obj("note" to t,"at" to i*400)})
         81->d.set("signs" to listOf("7","6","8","8","9","7"))
         82->d.set("name" to "团团","birth" to now-86400000L*6,"at" to now,"hat" to 2,"earned" to 5)

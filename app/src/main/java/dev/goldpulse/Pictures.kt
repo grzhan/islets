@@ -201,32 +201,64 @@ internal fun Face.gallery() {
         if(zoom)v.set("zoom" to false)else pad.read(art.optString("name"),listOf(art.optString("artist"),art.optString("when"),art.optString("medium"),art.optString("note"),"The Metropolitan Museum of Art · CC0").filter{it.isNotEmpty()}.joinToString("\n"))
     },"馆藏页" to {pad.browse(art.optString("url"))},"下一幅" to {turn(v.n("offset")+1)})
 }
+
+// Pivot at (228,87), with the needle 20 units left and 108 below it before rotation.
+internal fun armAngle(progress:Float)=-7f+26f*progress.coerceIn(0f,1f)
+internal fun armProgress(x:Float,y:Float):Float {
+    val a=atan2(228.0-x,max(1.0,y-87.0))-atan2(20.0,108.0)
+    return ((Math.toDegrees(a)+7)/26).coerceIn(0.0,1.0).toFloat()
+}
 @Composable
-internal fun MediaDrag(pad:Pad,art:Face) {
+internal fun MediaDrag(pad:Pad) {
     val zoom=pad.id==80
     val hue=pad.id==57
     val arm=pad.id==77
-    val x=when{zoom->20;hue->183;arm->244;else->20}
-    val y=when{zoom->62;hue->156;arm->164;else->62}
-    val width=when{hue->207;arm->210;else->440}
-    val height=when{hue->134;arm->111;else->218}
+    val x=if(hue)183 else 20
+    val y=if(hue)156 else 62
+    val width=if(hue)207 else 440
+    val height=if(hue)134 else 218
     Box(Modifier.offset(x.dp,y.dp).size(width.dp,height.dp).pointerInput(pad){
         awaitEachGesture {
             val first=awaitFirstDown(requireUnconsumed=false)
             val row=(first.position.y/size.height*3).toInt().coerceIn(0,2)
+            val key=listOf("hue","sat","light")[row]
+            val firstX=x+first.position.x*width/size.width
+            val firstY=y+first.position.y*height/size.height
+            val needle=arm && firstX<244f
+            if(arm && (if(needle) firstX<105f || firstY !in 94f..241f else firstY !in 157f..271f))return@awaitEachGesture
+            val old=pad.v.n("pos")
+            var applied=false
             fun update(px:Float,py:Float,end:Boolean=false) {
-                val a=(px/size.width).coerceIn(0f,1f);val b=(py/size.height).coerceIn(0f,1f)
+                val a=(px/size.width).coerceIn(0f,1f)
+                val b=(py/size.height).coerceIn(0f,1f)
                 when{
                     zoom->pad.v.set("dx" to a.toDouble(),"dy" to b.toDouble())
-                    hue->pad.d.set(listOf("hue","sat","light")[row] to (a*(if(row==0)359 else 100)).roundToInt())
-                    arm->{if(end)pad.music.seek(a)else pad.v.set("pos" to (a*pad.v.n("len")).roundToInt())}
+                    hue->{
+                        val value=(a*(if(row==0)359 else 100)).roundToInt()
+                        if(end)pad.d.set(key to value) else pad.v.set(key to value)
+                    }
+                    arm->{
+                        val f=if(needle)armProgress(x+a*width,y+b*height) else ((x+a*width-252)/192f).coerceIn(0f,1f)
+                        if(end)pad.music.seek(f) else pad.v.set("pos" to (f*pad.v.n("len")).roundToInt())
+                    }
                 }
             }
-            update(first.position.x,first.position.y);first.consume()
-            do {
-                val p=awaitPointerEvent().changes.firstOrNull{it.id==first.id}?:break
-                update(p.position.x,p.position.y,!p.pressed);p.consume()
-            }while(p.pressed)
+            try {
+                if(arm)pad.v.set("seeking" to true)
+                update(first.position.x,first.position.y);first.consume()
+                do {
+                    val p=awaitPointerEvent().changes.firstOrNull{it.id==first.id}?:break
+                    update(p.position.x,p.position.y,!p.pressed)
+                    applied=!p.pressed
+                    p.consume()
+                }while(p.pressed)
+            }finally {
+                if(hue)pad.v.set(key to null)
+                if(arm){
+                    pad.v.set("seeking" to false)
+                    if(!applied)pad.v.set("pos" to old)
+                }
+            }
         }
     })
 }
