@@ -384,21 +384,75 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
    }
  }
  function driftwood(x,z,length,direction){
-   const p=group(aquarium,'',x,floor(x,z)+.167,z);
-   const profile=[[0,0,0],[.217,.034,-.168],[.547,.344,-.218],[.783,.476,-.34],[1,.44,-.53]];
-   const wood=profile.map(([x,y,z])=>[direction*x*length,y*length,z]);
+   const p=group(aquarium,'',x,floor(x,z)+.107,z);
+   const dark=dragon?0x160f14:0x231117,light=dragon?0x9f6952:0xb28551;
    function bark(u,v){
-     const vein=.5+.5*cos(v*11+sin(u*12)+sin(v*5+.36));
-     return rgb(dragon?0x100f15:0x231515,dragon?0x664731:0xa37a44,.236+.293*vein+.144*u)
+     const flow=v+.287*u+.081*sin(u*7.56+2*v)+.134*sin(3*v+4*u);
+     const vein=.5+.5*cos(flow*13+.431*sin(19*flow+u*3.244));
+     const grain=.5+.5*sin(27*flow+u*2);
+     const c=rgb(dark,light,.159+.346*vein+.171*grain+.136*u);
+     return c.lerp(color(0xe8b870),.104*vein**4*grain**3)
    }
-   sweep(p,wood,(u,v)=>.231*pow(1-u,.758)*(.914+.092*sin(v*5+u*3)),bark,0,32,17);
-   for(let i=0;i<6;i++){
-     const base=wood[i%3],a=i*1.947,side=cos(a)*.35;
-     const tip=[base[0]+direction*(.1+sin(a)*.75),base[1]+(i%2?.4:-.377),base[2]+cos(a)*.56];
-     sweep(p,[base,[base[0]+side,base[1]+(i%2?.33:-.048),base[2]+.211],tip],
-       u=>.074*pow(1-u,.714),bark,0,19,9)
+   const trunk=[[0,0,0],[.156,.092,-.114],[.364,.259,-.181],[.552,.364,-.19],
+     [.674,.419,-.282],[.824,.523,-.424],[1,.538,-.55]]
+     .map(([x,y,z])=>[direction*x*length,y*length,z]);
+   const radius=(u,v)=>(.244-.179*u+.033*cos(3.5*u))*(.87+.127*sin(5*v+3*u)+.051*sin(8*v-u));
+   sweep(p,trunk,radius,bark,0,52,32);
+   const dir=vec(...trunk.at(-1)).sub(vec(...trunk.at(-2))).normalize();
+   const knot=group(p,'',...trunk.at(-1));
+   knot.quaternion.setFromUnitVectors(vec(0,1,0),dir);
+   const end=patch(knot,35,11,(u,v)=>{
+     const a=tau*u,w=v*.037*(1+.118*cos(5*a));
+     const tint=.61+.21*cos(v*27.+sin(3*a)+.41*cos(7*a));
+     return [w*sin(a),.005*sin(a*6)*v,w*cos(a),rgb(0x392620,0xb58358,tint)]
+   },0xffffff);
+   smoothJoin(end,35,11,true,true);
+   function offshoot(points,size,quality=13){
+     sweep(p,points,(u,v)=>size*pow(1.002-u,.773)*(.962+.079*sin(4*v+6*u)),bark,0,quality,size>.051?14:8)
+   }
+   for(let i=0;i<7;i++){
+     const n=i%4,base=trunk[n],a=i*2.484;
+     const [sx,sy,sz]=base;
+     const arm=sin(a)*.564,side=cos(a)*.598;
+     const elbow=[sx+.36*arm,sy+.071+.103*sin(a*2.14),sz+side*.374];
+     const knee=[sx+arm*.79,sy-.141,sz+side*.798];
+     const tip=[sx+arm,sy-.503,sz+side];
+     offshoot([base,elbow,knee,tip],.133-.014*(i%4),24);
+     if(i%2===1)offshoot([elbow,[elbow[0]+.17,knee[1],knee[2]], [knee[0]+.214,-.123,tip[2]-.165]],.046)
+   }
+   // Irregular forks and water-smoothed breaks on the two old trunks.
+   for(let i=0;i<3;i++){
+     const n=i+2,base=trunk[n],[x,y,z]=base;
+     const d=(i===0?-1:1)*direction,j=i===0?.577:i===1?.38:.291;
+     const a=[x+.206*d,y+.061,z+.13];
+     const b=[x+.381*d,y+.22,z+.136];
+     const c=[x+.536*d,y+j,z+.029];
+     offshoot([base,a,b,c],i===0?.114:.075,26);
+     const r=[b[0]+d*.006,b[1]+j*.378,b[2]-.098];
+     offshoot([b,r,[r[0]-.156*d,r[1]+.173,r[2]-.03]],.041,13);
+     offshoot([a,[x+.279*d,y+.189,z+.33],[x+.481*d,y+.241,z+.43]],.024)
+   }
+   for(let j=0;j<13;j++){
+     const l=.313+j*.397,s=.2+.32*sin(2.716*j);
+     const [x,y,z]=trunk[j%5];
+     const a=[x,y+.103,z];
+     const b=[x+.153*cos(l),y+.139,z+.143*sin(l)];
+     const c=[x+.26*cos(l)+.068,y+.196+.21*abs(s),z+.209*sin(l)];
+     sweep(p,[a,b,c],u=>.011*(1-.873*u),0x527453,0,6,5);
+     for(let k=1;k<5;k++)for(const side of [-1,1]){
+       const t=k*.219;
+       const b0=new T.CatmullRomCurve3([vec(...a),vec(...b),vec(...c)]).getPoint(t),d=l+.176*k;
+       patch(p,6,2,(u,v)=>{
+         const width=(v-.5)*sin(u*PI)**.582*.067;
+         const ray=u*side*(.137-.049*t);
+         const X=ray*sin(d)-width*cos(d);
+         return [b0.x+X,b0.y+.039*u+.017*sin(u*PI)+.01*v,b0.z+ray*cos(d)+width*sin(d),
+            rgb(dragon?0x0b333f:0x174332,dragon?0x76b982:0xa6bf54,.074+.422*t+.29*u+.17*abs(v-.5))]
+       },0xffffff,5)
+     }
    }
  }
+
  if(dragon||mode===2){
    driftwood(-3.98,-.312,1.93,1);
    driftwood(3.512,-.942,1.625,-1);
@@ -755,6 +809,50 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
    lettuce(volume?3.767:3.548,volume?-1.068:-1.308,volume?-.479:.118,volume?.864:.842,1,
      purple?0x4444bf:0x094e64,purple?0x6eb9ff:0x18bd97,purple?0xbbf2ff:0xdeffb5)
  }
+ // Leaf litter and runners follow the bed elevation, including the
+ // rolled margins, petiole and herringbone veins of the fallen leaves.
+ function almond(x,z,length,yaw,hue,roll){
+   const u=sin(yaw),v=cos(yaw);
+   function blade(t,s){
+     const d=length*t,w=length*.242*s*max(0,sin(PI*t**1.356))**.636;
+     const f=1+.034*sin(t*49+2.13*s);
+     const X=x+d*u-w*v*f,Z=z+d*v+w*u*f;
+     const h=floor(X,Z)+.028+length*(.16*t**4+.092*w*w*17+.035*sin(t*PI)*abs(s)+w*roll);
+     return [X,h,Z]
+   }
+   patch(aquarium,29,12,(t,s)=>{
+     const v=2*s-1;
+     const c=rgb(0x451c18,hue,.412+.248*cos(11.64*t+v)+.222*sin(17.34*v+.783*t));
+     c.lerp(color(0xeeb562),.132*abs(v)**5);
+     return [...blade(t,v),c]
+   },0xffffff,0);
+   const bone=rgb(hue,0xd88c45,.568);
+   sweep(aquarium,Array.from({length:16},(_,i)=>blade(i/15,0)),u=>.0081*(1-.87*u),bone,0,17,5);
+   for(let j=0;j<6;j++)for(const s of [-1,1]){
+     const t=.133+.126*j;
+     const pt=Array.from({length:6},(_,i)=>blade(t+.132*(i/5)**1.27,s*.153*i));
+     sweep(aquarium,pt,k=>.004*(1-.89*k),bone,0,7,4)
+   }
+ }
+ if(dragon||mode===2){
+   almond(-1.967,.697,.711,1.904,0xc6702c,-.07);
+   almond(1.61,.884,.584,-1.966,0x9b6936,.071);
+   almond(1.96,.77,.817,2.373,0xba552a,-.153);
+   almond(-.411,-.11,.54,1.33,0xa95528,.093);
+   for(const s of [-1,1])for(let j=0;j<5;j++){
+     const x=s*(1.781+1.898*rnd()),z=-2.876+3.814*rnd();
+     const p=group(aquarium,'',x,floor(x,z)-.026,z);
+     for(let k=0;k<16;k++){
+       const a=k*2.436+j*1.793,L=.129+rnd()*.421,r=.083+rnd()*.231;
+       const c=rgb(0x77c997,0xb4da69,rnd());
+       patch(p,10,2,(t,f)=>{
+         const h=t*L*(1.163-.363*t*t);
+         const w=.071*(f-.5)*pow(1-t,.463);
+         return [r*t*sin(a)+w*cos(a),h,r*t*cos(a)-w*sin(a),rgb(0x112e31,c,.055+.714*t*t)]
+       },0xffffff,5)
+     }
+   }
+ }
  const fish=[],species=[0,1,2,3,4,1,0,3,2];
 
  // A C1 spline through the measured stations of a drawn side profile.
@@ -779,7 +877,7 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
  const silver=stations([
    [0,.012,-.019,.012],[.057,.027,-.032,.022],[.184,.049,-.053,.034],[.37,.073,-.078,.052],
    [.543,.091,-.094,.068],[.674,.103,-.098,.078],[.761,.105,-.089,.081],[.849,.098,-.064,.074],
-   [.904,.088,-.036,.058],[.963,.08,.016,.039],[.988,.079,.051,.022],[1,.075,.073,.001]
+   [.904,.088,-.036,.059],[.963,.08,.016,.043],[.989,.079,.049,.031],[.996,.078,.063,.021],[1,.075,.071,.005]
  ]);
  function swimmer(n){
    const g=group(root,'Swimmer'+n),hands=[];
@@ -910,6 +1008,51 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
        return [tint-7*light,tint,tint+3*light]
      })
    }
+   // Use one curve for the upper lip and the hinged jaw. Cutting the
+   // underside of the head at this curve leaves a real opening at feeding
+   // time. The tongue and the darker roof of the mouth are separate skins.
+   const gills=[],barbels=[];
+   let jaw,lower;
+   function seam(u){
+     const [c,r,d]=slice(u);
+     const line=.006+.003*pow(sin((u-.898)*31),2)+.068*clamp((u-.902)/.098)**1.58;
+     const h=c-r+(line-c+r)*ramp(.853,.899,u);
+     const t=clamp((h-c)/r,-1,1);
+     return [c+r*t,d*sqrt(max(0,1-t*t)),Math.acos(-t)]
+   }
+   function headSkin(u,a){
+     const p=hull(u,a);
+     if(u>.853)p[1]=max(p[1],seam(u)[0]+.00042);
+     return p
+   }
+   if(dragon){
+     jaw=group(g,'Mandible',.376,-.002,0);
+     lower=group(jaw,'',-.376,.002,0);
+     patch(lower,42,31,(t,v)=>{
+       const u=.853+.147*t,[c,r,d]=slice(u),half=seam(u)[2];
+       const a=(v*2-1)*half;
+       const dx=.008*ramp(.67,1,t),thickness=.0028*sin(PI*t);
+       const base=rgb(0x4e778e,0xb9b5ab,.21+.68*t);
+       base.lerp(color(0xffedd9),.271+.23*cos(a*4.27)+.213*cos(a));
+       return [u-.5+dx,c-r*cos(a)-.0021*ramp(0,.3,t),(d+thickness)*sin(a),base]
+     },0xffffff,6);
+     // A gently arched throat stays below the hinge throughout a bite.
+     patch(g,26,23,(t,v)=>{
+       const u=.833+.076*t,a=(v-.5)*2.159,[c,r,d]=slice(u);
+       const lift=.009*ramp(.63,1,t);
+       const tone=bands(u,-cos(a),sin(a)).lerp(color(0xf1cead),.24*ramp(.23,.821,t));
+       return [u-.5,c-(r+.0024*sin(PI*t))*cos(a)+lift,d*sin(a),tone]
+     },0xffffff,6);
+     for(const up of [true,false]){
+       patch(up?g:lower,35,12,(t,v)=>{
+         const u=.882+.118*t,[h,w]=seam(u),a=2*v-1;
+         const tint=rgb(0x30122b,0xcc716b,(1-.723*abs(a))*(up?.402:.842)*ramp(.13,.86,t));
+         const tongue=.0031*(1-a*a)*sin(PI*t);
+         const offset=(up?.0023:.0031)*ramp(0,.073,t);
+         return [u-.5+(up?0:.008*ramp(.61,1,t)),h-offset+(up?-.31:1)*tongue,w*a,tint]
+       },0xffffff,up?2:0,!up)
+     }
+   }
    function meshBody(){
      let body;
      if(neon||tang){
@@ -946,7 +1089,7 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
          const [l,q]=samples[i],stops=angular[j];
          const [u0,c]=stops[l],[u1,d]=stops[l+1],u=u0+(u1-u0)*q;
          const angle=tau*v,side=cos(angle),y=sin(angle);
-         return [...hull(u,angle),bands(u,y,side,rgb(c,d,q))]
+         return [...(dragon?headSkin(u,angle):hull(u,angle)),bands(u,y,side,rgb(c,d,q))]
        },0xffffff,dragon?6:11);
        smoothJoin(body,I,J,false)
      }
@@ -973,13 +1116,13 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
      const wide=dragon?.092:neon?.124:angel?.229:clown?.148:.16;
      const slope=wide*(dragon?1:.926+.071*cos(h*5.34));
      const tip=sin(PI*v*2)*(dragon?.003:.013);
-     return [(.015*(1-u)-u*bx),h*(H*.188*(1-u)+pow(u,.779)*slope)+tip*u,
+     return [(dragon?tailJoint:0)+(.015*(1-u)-u*bx),h*(H*.188*(1-u)+pow(u,.779)*slope)+tip*u,
        (.009*sin(PI*v*1.73)+.0031*cos(v*tau*(dragon?22:12)))*u]
    }
    const edges=dragon?88:44;
-   patch(caudal,dragon?16:15,edges,(u,v)=>[...fan(u,v),rayTint(u,v,dragon?22:10)],0xffffff,5);
+   patch(dragon?g:caudal,dragon?21:15,edges,(u,v)=>[...fan(u,v),rayTint(u,v,dragon?22:10)],0xffffff,5);
    for(const side of [-1,1]){
-     const start=dragon?.006:neon?(side>0?.463:.212):tang?(side>0?.171:.267):.124;
+     const start=dragon?.036:neon?(side>0?.463:.212):tang?(side>0?.171:.267):.124;
      const end=dragon?(side>0?.523:.654):neon?(side>0?.711:.54):angel?.754:tang?.816:.735;
      const finSize=dragon?(side>0?.054:.071):angel?.239:clown?(side>0?.089:.066):
        neon?(side>0?.097:.049):tang?(side>0?.101:.078):.109;
@@ -1002,13 +1145,19 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
        const height=dragon?.52*pow(max(0,1-u*u),.51)+.55*pow(max(0,sin(PI*u*.93)),.48):shape;
        const base=clown&&side>0?1-.366*max(0,cos((u-.471)*9)):
          tang?.637+.451*u:neon?.56+.71*u:1;
-       const reach=dragon?.097*(1-u)**1.51:clown?.069:neon?.115:tang?.095:.134;
+       const reach=dragon?.091*(1-u)**1.51:clown?.069:neon?.115:tang?.095:.134;
        const fade=dragon?ramp(1,.952,u):1;
-       return [p[0]-v*reach*(dragon?1:height),
-         p[1]+side*((finSize*height*base+frill)*v*fade-.009),membrane]
+       const rib=[p[0]-v*reach*(dragon?1:height),
+         p[1]+side*((finSize*height*base+frill)*v*fade-.009),membrane];
+       if(dragon&&u<.251){
+         const joint=fan(v,side>0?1:0),blend=ramp(0,.251,u);
+         for(let j=0;j<3;j++)rib[j]=joint[j]+(rib[j]-joint[j])*blend;
+       }
+       return rib
      }
      patch(g,stripes*3,dragon?12:11,(u,v)=>{
        let tint=rayTint(v,u,stripes);
+       if(dragon&&u<.181)tint.lerp(rayTint(v,side>0?1:0,22),.674*ramp(.181,0,u));
        const line=pow(.5+.5*cos(u*tau*stripes),3);
        if(!dragon){
          if(angel){
@@ -1126,13 +1275,28 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
          side*(u*.082+.043*(.4-v)*sin(PI*u)),rayTint(u,v,6)],0xffffff,5)
      }
      if(dragon){
-       sweep(g,[[.494,.069,side*.011],[.53,.086,side*.018],[.575,.089,side*.039],[.603,.092,side*.063]],
-          u=>.0035*pow(max(.0004,1-u),.512),u=>rgb(0xe8bb89,0xffffe2,u),6,22,9);
-       const lip=[.997,.983,.961,.931,.906,.893].map((t,i)=>lateral(t,[.074,.06,.032,.013,.009,.012][i],side,.0015));
-       sweep(g,lip,u=>.00225*(1-.759*u),0x482837,0,24,8);
-       const jaw=[.99,.972,.953,.922,.887,.851,.824].map((u,i)=>lateral(u,[.057,.04,.014,-.008,-.025,-.035,-.04][i],side,.0026));
-       sweep(g,jaw,u=>.0039*(1-.861*u),u=>rgb(0xf9d5a0,0xccac8d,u),6,29,9);
-       oval(g,...lateral(.947,.066,side,.00061),.00419,.00219,.00192,0x50342b,0,11);
+       const feeler=group(lower,'Barbel'+(side>0?'L':'R'),.498,.062,side*.011);
+       barbels.push([side,feeler]);
+       sweep(feeler,[[0,0,0],[.013,.012,.002*side],[.048,.019,.017*side],[.083,.011,.039*side],[.11,.014,.049*side]],
+          u=>.00322*pow(max(.0004,1-u),.562),u=>rgb(0xda9364,0xfff7db,sqrt(u)),6,28,9);
+       oval(feeler,.001,-.001,.001*side,.0061,.0042,.0042,0xebbb7f,6,13).rotation.z=.419;
+       for(const up of [true,false]){
+         const points=Array.from({length:21},(_,j)=>{
+           const t=j/20,u=.882+.118*t,[h,w]=seam(u);
+           return [u-.5+(up?0:.008*ramp(.67,1,t)),h+(up?.00063:-.0034),side*(w+.0017)]
+         });
+         sweep(up?g:lower,points,u=>.0011+(up?.00144:.00247)*sin(u*PI*.83),
+           u=>up?rgb(0x302138,0x6b3841,u):rgb(0x9e7464,0xffdea2,sqrt(u)),up?0:6,38,9)
+       }
+       const chin=[.989,.972,.953,.922,.887,.851,.824].map((u,i)=>lateral(u,[.057,.04,.014,-.008,-.025,-.035,-.04][i],side,.0026));
+       sweep(lower,chin.slice(0,5),u=>.0029*(1-.861*u),u=>rgb(0xffe5ad,0xa89a91,u),6,31,8);
+       const tip=lateral(.946,.066,side,.00061);
+       oval(g,...tip,.0052,.0032,.0029,0xd6cab0,6,14);
+       oval(g,tip[0],tip[1]+.00033,tip[2]+.0016*side,.0037,.0021,.0023,0x39272c,0,12);
+       const operculum=group(g,'Breath'+(side>0?'L':'R'),.355,.009,.055*side);
+       const cover=group(operculum,'',-.355,-.009,-.055*side);
+       gills.push([side,operculum]);
+
        // Layered operculum, two arcing ridges and the cheek below the eye.
        function gill(u,v){
          const t=1.147-2.255*v;
@@ -1140,7 +1304,7 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
          const at=start+(.859+.016*sin(PI*v)-start)*u;
          return hull(at,t,.0012+.0037*(1-u)*sin(v*PI),side)
        }
-       patch(g,17,32,(u,v)=>{
+       patch(cover,21,39,(u,v)=>{
          const rose=rgb(0x385a70,0xe9c9a2,ramp(.036,.946,v));
          const sheen=ramp(.19,.014,u)*(.726+.123*cos(v*27))+.238*(1-v);
          const [x,y,z]=gill(u,v);
@@ -1149,7 +1313,7 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
        },0xffffff,6,side>0);
        for(const u of [.012,.116]){
          const points=Array.from({length:11},(_,i)=>gill(u,.024+.094*i));
-         sweep(g,points,t=>(u<.1?.0027:.0014)*(.12+.88*sin(PI*t)),u<.1?0xffefd9:0x829293,6,24,6)
+         sweep(cover,points,t=>(u<.1?.0027:.0014)*(.12+.88*sin(PI*t)),u<.1?0xffefd9:0x829293,6,24,6)
        }
        // Interleaved, convex scales. The outer lamella has a darker groove
        // behind a bright edge, with a faint rose/gold shift near the belly.
@@ -1161,22 +1325,22 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
            const tone=rnd(),cell=rgb(0xa1b4c6,0xf2d7c4,.12+.32*tone);
            const flank=rgb(cell,0x2b617b,.812*ramp(.09,1.33,phi));
            flank.lerp(color(0xffe6cb),.627*ramp(-.23,-1.24,phi));
-           patch(g,10,10,(u,v)=>{
+           patch(g,11,12,(u,v)=>{
              const lat=2*v-1,w=sqrt(max(0,1-lat*lat));
-             const x=center+pitch*((u-.5)*1.151-.304*w*(1-u)+.137*lat*lat);
+             const x=center+pitch*((u-.5)*1.103-.361*w*(1-u)+.107*lat*lat+.096*(tone-.5)*sin(PI*v));
              const at=min(.759+.018*phi*phi,x);
              const off=(.00093+.0045*(1-u)*(.27+.73*w)+.00079*sin(u*PI)*w)*(.61+.39*ramp(.018,.316,center));
-             const [px,py,pz]=hull(at,phi+lat*.178+.031*(at-.46),off*(1-.983*ramp(.71,.768,at)),side);
+             const [px,py,pz]=hull(at,phi+lat*.181+.038*(at-.46)+.021*sin(4.97*at+phi),off*(1-.983*ramp(.71,.768,at)),side);
              const tint=rgb(flank,0x2b425b,.437*(1-w)+.459*pow(u,2.57));
              tint.lerp(color(row>1?0x80f6ff:0xf6e8d9),.279*pow(1-u,1.8)+.168*w);
              if(u<.035)tint.lerp(color(0xf6f7e4),.69);
              else if(u<.147)tint.multiplyScalar(.672);
              tint.multiplyScalar(.876+.116*w+.107*tone);
              return [px,py,pz,tint]
-           },0xffffff,6,side<0)
+           },0xffffff,12,side<0)
          }
          if(row===0)for(let j=0;j<13;j++){
-           const p=hull(.163+.041*j,.084,.006,side);
+           const p=hull(.163+.041*j,.061+.023*sin(.27*j),.006,side);
            oval(g,...p,.0023,.0013,.0012,0x5e7182,0,8)
          }
        }
@@ -1220,8 +1384,8 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
      }
    }
    const tip=hull(1,0);
-   const snout=dragon?0xd4ad81:tang?0x2644ab:neon?0x467caf:rgb(a,0xed8853,.411);
-   oval(g,tip[0]-.006,tip[1]+.002,0,dragon?.012:.017,dragon?.006:.01,dragon?.016:.021,snout,1,13);
+   const snout=dragon?0xc3a58e:tang?0x2644ab:neon?0x467caf:rgb(a,0xed8853,.411);
+   oval(g,tip[0]-(dragon?.002:.006),tip[1]+(dragon?0:.002),0,dragon?.0047:.017,dragon?.0028:.01,dragon?.011:.021,snout,1,dragon?16:13);
    if(!dragon){
      const c=clown?a:butterfly?edge:tang?0xffca15:neon?0x2590d8:0xffeead;
      const root=patch(g,28,9,(u,v)=>{
@@ -1234,9 +1398,24 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
      smoothJoin(close,20,5)
    }
 
+   if(dragon){
+     const stem=patch(g,38,13,(u,v)=>{
+       const a=tau*u,p=hull(.041*v,a);
+       const m=1-pow(1-v,2.3);
+       const y=p[1]*(.683+.317*m);
+       const tint=rgb(0x30465a,0x78a1b2,m*(.718+.2*cos(11*a)));
+       return [p[0]-.033*(1-m),y,p[2]*m,tint]
+     },0xffffff,6,true);
+     smoothJoin(stem,38,13);
+     for(const sign of [-1,1])for(let j=-2;j<=2;j++){
+       const p=[[-.521,.003*j,.001*sign],[-.493,.0041*j,.013*sign],[-.453,.005*j,.023*sign]];
+       sweep(g,p,u=>.0011*sin(u*PI),rgb(0x5c6f85,0xadd1ed,.26+.23*cos(j*3.28)),6,12,5)
+     }
+   }
    const size=dragon?4.89:[1.21,.947,.937,.828,1.162,.779,.954,.772,.812][n];
    g.scale.setScalar(size);
-   return {g,caudal,size,hands,tailJoint,motion:new T.Vector4(),type}
+   const spine=dragon?new Float32Array(20):null;
+   return {g,caudal,size,hands,tailJoint,motion:new T.Vector4(),type,spine,jaw,gills,barbels,skin:(u,z)=>alongSpine(spine,u,z)}
  }
  const count=dragon?1:volume?5:9;
  for(let i=0;i<count;i++)fish.push(swimmer(i));
@@ -1298,6 +1477,35 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
    for(const f of fish){
      for(const m of f.g.children){
        if(!m.isMesh||!m.userData.baked)continue;
+       if(dragon){
+         m.userData.gpuTag=14;
+         m.material.customProgramCacheKey=()=>'dragon-skin';
+         m.material.onBeforeCompile=gl=>{
+           gl.uniforms.Spine={value:f.spine};
+           gl.vertexShader=` uniform vec4 Spine[5];
+ vec4 spine(float x){
+   if(x>=.216)return vec4(x,0.,1.,0.);
+   float u=clamp((.216-x)/.176,0.,5.);
+   int i=min(4,int(u));
+   float v=u-float(i),w=1.-v;
+   vec4 a=i==0?vec4(.216,0.,1.,0.):Spine[max(0,i-1)];
+   vec4 b=Spine[i];
+   vec2 p=a.xy*w*w*(1.+2.*v)+b.xy*v*v*(1.+2.*w)-.176*v*w*(w*a.zw-v*b.zw);
+   vec2 d=normalize((a.xy-b.xy)*(6.*v*w/.176)+w*(1.-3.*v)*a.zw+v*(1.-3.*w)*b.zw);
+   return vec4(p,d);
+ }\n`+gl.vertexShader
+             .replace('void main() {',`
+               void main() {
+               vec4 centre=spine(position.x);
+               mat2 turn=mat2(centre.zw,vec2(-centre.w,centre.z));
+               `)
+             .replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n objectNormal.xz=turn*objectNormal.xz;')
+             .replace('#include <begin_vertex>',`
+               vec3 transformed=vec3(position);
+               transformed.xz=centre.xy+turn*vec2(0.,position.z);`)
+         };
+         continue
+       }
        m.userData.gpuTag=4;
        m.userData.motion=f.motion;
        if(m.material.userData.finish===11)m.material.customProgramCacheKey=()=>'silver-flank';
@@ -1335,6 +1543,46 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
      }
    }
  }
+ // The silver body's undulation is composed from five short arcs. Integrate
+ // the tangent along the centreline first, then interpolate each rigid
+ // cross-section on the GPU. Its tail no longer stretches on a tight turn.
+ const lead=.216,spacing=.176;
+ function backbone(f,phase,bend,hunt){
+   const bones=f.spine;
+   const heading=u=>{
+     const wave=phase-.776-u*6.72;
+     const torque=clamp(bend/.167,-1,1);
+     return (.796+.173*hunt)*pow(u,1.192)*cos(wave)+.612*torque*u+.106*u*sin(2.1*wave+.38)
+   };
+   let x=lead,z=0;
+   for(let i=0;i<5;i++){
+     const k=4*i;
+     for(let j=0;j<8;j++){
+       const a=heading((i*8+j+.5)/40);
+       x-=spacing/8*cos(a);z-=spacing/8*sin(a)
+     }
+     const a=heading((i+1)/5);
+     bones[k]=x;bones[k+1]=z;bones[k+2]=cos(a);bones[k+3]=sin(a)
+   }
+   const [tx,tz,dx,dz]=f.skin(f.tailJoint);
+   f.caudal.position.set(tx,0,tz);f.caudal.rotation.y=-Math.atan2(dz,dx)
+ }
+ function alongSpine(a,x,z=0){
+   if(x>=lead)return [x,z,1,0];
+   const u=clamp((lead-x)/spacing,0,5),i=min(4,Math.floor(u)),k=i*4;
+   const v=u-i,w=1-v;
+   const point=[0,0,0,0];
+   for(let j=0;j<2;j++){
+     const p=i?a[k-4+j]:j?0:lead,q=a[k+j];
+     const m=i?a[k-2+j]:j?0:1,n=a[k+2+j];
+     point[j]=p*w*w*(1+2*v)+q*v*v*(1+2*w)-spacing*v*w*(w*m-v*n);
+     point[j+2]=(p-q)*6*v*w/spacing+w*(1-3*v)*m+v*(1-3*w)*n
+   }
+   const scale=1/Math.hypot(point[2],point[3]);
+   point[2]*=scale;point[3]*=scale;
+   point[0]-=z*point[3];point[1]+=z*point[2];
+   return point
+ }
  function swish(f,phase,bend,hunt){
    const {g,caudal,hands,tailJoint:x,motion}=f;
    const amplitude=dragon?.066+.024*hunt:.043+.012*hunt;
@@ -1342,8 +1590,24 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
    const u=clamp((.19-x)/.69),k=phase+x*wave,turn=amplitude*sin(k)-bend;
    const z=u*u*turn,dz=u*u*amplitude*wave*cos(k)-2*u*turn/.69;
    motion.set(phase,amplitude,bend,wave);
-   caudal.position.z=z;
-   caudal.rotation.y=-Math.atan(dz)+.184*sin(k-.577);
+   if(dragon){
+     backbone(f,phase,bend,hunt);
+     const elapsed=view.time-feeding;
+     const gulp=ramp(1.178,1.887,elapsed)*ramp(4.714,3.792,elapsed);
+     const bite=gulp*pow(.5+.5*cos((elapsed-2.157)*9.73),1.886);
+     const breath=.5+.5*sin(flow*4.17-.83);
+     f.jaw.rotation.z=-.006-.043*breath-.291*bite;
+     for(const [side,joint] of f.gills){
+       joint.rotation.y=side*(.014+.099*pow(1-breath,1.4)+bite*.07)
+     }
+     for(const [side,barb] of f.barbels){
+       barb.rotation.z=.039+.078*sin(3.151*flow+.935*side)+.13*bite;
+       barb.rotation.y=side*.123*sin(2.06*flow+side*.66)
+     }
+   }else{
+     caudal.position.z=z;
+     caudal.rotation.y=-Math.atan(dz)+.184*sin(k-.577)
+   }
    for(const {hand,side} of hands){
      hand.rotation.y=side*((dragon?.099:.164)+.226*sin(.731*phase+.442*side));
      hand.rotation.z=(dragon?.073:.128)*cos(phase*.74)
@@ -1505,6 +1769,29 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
    orbit([0,0,0],max(11.96,16.6/view.aspect),view.yaw+.388,.215+view.pitch,38)
  }
 
+ // Three mouth openings, with three grains entrained by each short
+ // inflow. Compute the target from the live jaw, not a screen position.
+ const muzzle=vec(),anchor=vec();
+ function swallow(f,age){
+   const centre=2.157,period=tau/9.73;
+   anchor.set(.497,.065,0).sub(f.jaw.position).applyQuaternion(f.jaw.quaternion).add(f.jaw.position);
+   muzzle.set(.496,.07,0).lerp(anchor,.5);
+   muzzle.multiplyScalar(f.size).applyQuaternion(f.g.quaternion).add(f.g.position);
+   for(let i=0;i<crumbs.length;i++){
+     const grain=crumbs[i],pulse=i%3,eta=centre+period*Math.floor(i/3)+(pulse-1)*.046;
+     const remain=eta-age;
+     grain.visible=age>=0&&remain>-.047;
+     if(!grain.visible)continue;
+     const a=tau*i*.38197;
+     const current=.083*sin(age*2.91+a);
+     const x=feedX+(.105+.037*i)*cos(a)+current;
+     const y=1.9-(.404+.036*cos(a))*age+.108*sin(a);
+     const z=.418+.156*sin(2.414*i)+.078*cos(a+age);
+     const inflow=ramp(.674+.058*pulse,0,remain);
+     grain.position.set(x,y,z).lerp(muzzle,inflow);
+     grain.scale.setScalar(max(.001,(.611+.086*pulse)*ramp(-.047,.021,remain)))
+   }
+ }
  function animate(t,dt){
    if(!started){flow=t;rig()}
    flow+=dt*(s.slow?.43:1);started=true;
@@ -1513,7 +1800,7 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
    if(volume)return tankMotion(t,el);
    tide(flow,el);
    const hunt=ramp(0,.269,el)*ramp(6.71,4.068,el);
-   for(let i=0;i<crumbs.length;i++){
+   if(!dragon)for(let i=0;i<crumbs.length;i++){
      const p=crumbs[i];p.visible=el>=0&&el<3.29+i*.143;
      if(!p.visible)continue;
      p.position.set(feedX+.097*cos(i*1.77+el*.86)*sqrt(i),1.96-el*(.421+.017*i)+.049*i,.36+.174*sin(i*1.98));
@@ -1525,7 +1812,8 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
      if(!f.g.visible)continue;
      f.dt=dt;path(i,f,hunt,el)
    }
-   if(!dragon)separate(n,hunt,dt);
+   if(dragon)swallow(fish[0],el);
+   else separate(n,hunt,dt);
 
    for(let j=0;j<weeds.length;j++)weeds[j].rotation.z=.075*sin(flow*1.01+j*.383);
    for(let i=0;i<bubbles.length;i++){
@@ -1555,18 +1843,19 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
        const front=Y*sin(b)+d*cos(b);
        distance=max(distance,front+max(abs(right)/(.93*view.aspect),abs(up)/.87)*focal)
      }
-     const tip=f.caudal.rotation.y,z0=f.caudal.position.z;
      for(const j of [-1,1]){
-       include(.606,.092,.066*j);
+       include(.623,.116,.088*j);
        include(.291,.106*j,.076*j);
-       include(f.tailJoint-.169*cos(tip),.099*j,z0+.169*sin(tip));
-       include(-.384,.107*j,z0*.78)
+       for(const x of [-.646,-.594,-.472,-.336,-.12,.143]){
+         const [p,q]=f.skin(x);
+         include(p,.116*j,q)
+       }
      }
      orbit([tx,ty,0],distance,a,b,34)
    }else orbit([0,.024,0],max(7.87,14.18/view.aspect),view.yaw,.108+view.pitch,34)
  }
  return {
-   fps:26,draw:animate,water:{uniforms,fish,bubbles,rig,weeds},
+   fps:26,draw:animate,water:{uniforms,fish,bubbles,rig,weeds,crumbs,muzzle},
    release(){for(const t of tiles)t.dispose()},
    softShadow:{target:[0,-.58,0],span:5.86},
    drag(x,y){

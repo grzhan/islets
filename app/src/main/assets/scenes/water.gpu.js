@@ -28,9 +28,22 @@ gpuPipelines[74]=gpuPipelines[110]=s=>{
    update(a) {
      const {uT,bed,tint,sky}=water.uniforms;
      a.set([uT.value,dragon?1:0,s.view.yaw,s.view.pitch]);
-     for(const [i,c] of [sky,bed,tint].entries())a.set(c.value.toArray(),4+i*4)
+     for(const [i,c] of [sky,bed,tint].entries())a.set(c.value.toArray(),4+i*4);
+     if(dragon)a.set(water.fish[0].spine,16)
    },
    geometry:`
+     fn spine(x:f32)->vec4f{
+       if(x>=.216){return vec4f(x,0.,1.,0.);}
+       let u=clamp((.216-x)/.176,0.,5.);
+       let i=min(4u,u32(u));
+       let v=u-f32(i);
+       let w=1.-v;
+       let a=select(f.extra[3u+i],vec4f(.216,0.,1.,0.),i==0u);
+       let b=f.extra[4u+i];
+       let p=a.xy*w*w*(1.+2.*v)+b.xy*v*v*(1.+2.*w)-.176*v*w*(w*a.zw-v*b.zw);
+       let d=normalize((a.xy-b.xy)*(6.*v*w/.176)+w*(1.-3.*v)*a.zw+v*(1.-3.*w)*b.zw);
+       return vec4f(p,d);
+     }
      fn flex(x:f32,m:vec4f)->vec2f{
        let u=sat((.19-x)/.69);
        let k=m.x+x*m.w;
@@ -41,6 +54,10 @@ gpuPipelines[74]=gpuPipelines[110]=s=>{
    deformNormal:`
      if(ob.params.y==4.){
        objectNormal.x-=flex(v.pos.x,ob.motion).y*objectNormal.z;
+     }else if(ob.params.y==14.){
+       let c=spine(v.pos.x);
+       let n=c.zw*objectNormal.x+vec2f(-c.w,c.z)*objectNormal.z;
+       objectNormal=vec3f(n.x,objectNormal.y,n.y);
      }
    `,
    deform:`
@@ -56,6 +73,9 @@ gpuPipelines[74]=gpuPipelines[110]=s=>{
        p.z+=cos(p.y*2.14-t*1.21+ob.model[3].x*.72)*p.y*.051;
      }else if(ob.params.y==4.){
        p.z+=flex(p.x,ob.motion).x;
+     }else if(ob.params.y==14.){
+       let c=spine(p.x);
+       p=vec3f(c.x-c.w*p.z,p.y,c.y+c.z*p.z);
      }
    `,
    bindings:`
@@ -119,7 +139,8 @@ gpuPipelines[74]=gpuPipelines[110]=s=>{
      let r=reflect(-V,N);
      // Keep the edge of each scale stable when the fish is smaller than a
      // pixel per scale. The glint rolls across it with the view direction.
-     let detail=sat(1.-24.*length(fwidth(v.uv)));
+     let texel=length(fwidth(v.uv));
+     let detail=sat(1.-24.*texel);
      if(gloss==11.){
        let x=v.uv.x;
        let q=v.uv.y*35.4+1.075*sin(4.1*x)+.21*cos(12.*x+4.*v.uv.y);
@@ -134,7 +155,7 @@ gpuPipelines[74]=gpuPipelines[110]=s=>{
        c*=1.-(.084*ridge+exp(-17.*lip)*.138)*pool;
        c+=pool*(high+.013*pow(lip,6.))*mix(tint,vec3f(1.,.872,.521),reflectance)*lit;
        c+=edge+pow(h,72.)*.137*light+albedo*vec3f(.047,.08,.097)*rim;
-     }else if(gloss==6.){
+     }else if(gloss==6.||gloss==12.){
        // Layered silver: dark reflected bottom, cool broad ceiling panel and
        // a narrow warm reflection that travels over each convex lamella.
        let ceiling=smoothstep(.047,.95,r.y);
@@ -148,6 +169,25 @@ gpuPipelines[74]=gpuPipelines[110]=s=>{
        c+=albedo*(sky+.415*warm+.137*iridescence*flank)*lit;
        c+=vec3f(1.,.973,.885)*pow(h,119.)*.784*light;
        c+=.156*rim*tint+edge*.44;
+       if(gloss==12.){
+         // The rings are evaluated in each plate's local coordinates so
+         // they travel with it. Suppress sub-pixel grooves at card size.
+         let cell=v.uv;
+         let size=sat(1.-2.82*texel);
+         let x=cell.x;
+         let y=cell.y*2.-1.;
+         let curve=x+.217*sq(y)+.028*sin(y*5.061);
+         let rimLight=sq(1.-smoothstep(.006,.15,x));
+         let crescent=smoothstep(.088,.56,x)*(1.-smoothstep(.358,.879,x));
+         let highlight=pow(sat(1.-abs(curve-.41+.247*r.x-.217*r.y)),8.);
+         let growth=.5+.5*cos((curve+.004*cos(10.*y))*52.);
+         let fibre=.5+.5*cos(77.*y+13.*curve+sin(11.*curve));
+         let wash=vec3f(.773,.834,.907)+vec3f(.216,.19,.122)*cos(5.926*curve+3.522*r.z+vec3f(1.3,2.91,4.73));
+         c*=mix(vec3f(1.),wash,.21+.36*crescent);
+         c+=vec3f(.416,.687,.709)*albedo*(.126*highlight+.142*rimLight)*lit;
+         c+=size*(growth*.057+fibre*.021-.039)*lit*(.42+.42*albedo);
+         c+=vec3f(.813,.923,.994)*pow(sat(dot(H,N)+.021*(growth-.5)),104.)*.271*light*size;
+       }
      }else if(gloss==5.){
        let behind=sat(dot(-N,L));
        c+=albedo*(.42*behind+.172*light)+.078*tint*rim;

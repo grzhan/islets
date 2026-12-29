@@ -233,6 +233,32 @@ internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Pale
                         delay(380)
                         check(page.inspect().getInt("frames")==frames)
                         tap(id,"继续")
+                        if(id==110){
+                            tap(id,"近看")
+                            tap(id,"慢游")
+                            delay(641)
+                            suspend fun probe()=content.pages().single().inspect("""JSON.stringify({
+                                close:currentScene.state.close,slow:currentScene.state.slow,
+                                tint:currentScene.state.decor,count:currentScene.water.fish[0].spine.length,
+                                time:currentScene.view.time,flow:currentScene.water.uniforms.uT.value
+                            })""")
+                            val before=probe()
+                            check(before.getBoolean("close") && before.getBoolean("slow") && before.getInt("count")==20)
+                            delay(630)
+                            val after=probe()
+                            val ratio=(after.getDouble("flow")-before.getDouble("flow"))/
+                                (after.getDouble("time")-before.getDouble("time"))
+                            check(ratio in 0.409..0.451)
+                            log("Arowana close view, slow rate=" +ratio)
+                            for((n,name) in listOf("深海光","琥珀光","月光").withIndex()){
+                                tap(id,name)
+                                delay(383)
+                                check(probe().getInt("tint")== (n+1)%3)
+                                snap("light$n")
+                            }
+                            tap(id,"常速");tap(id,"全景");delay(333)
+                            check(!probe().getBoolean("close") && !probe().getBoolean("slow"))
+                        }
                     }
                     109->{check(pad.d.n("growth")==1);delay(470);snap("watering")}
                     75->check(pad.d.n("heat")==2)

@@ -21,7 +21,7 @@ function studio(T,id,volume,initial={}) {
     const key=typeof c=='number'||typeof c=='string'?c+'_'+k:null;
     if(key && sourceMaterials.has(key))return sourceMaterials.get(key);
     const m=k===2?new T.MeshBasicMaterial({color:c,side:T.DoubleSide}):
-      new T.MeshPhongMaterial({color:c,shininess:[9,48,0,72,24,17,64,6,11,19,15,58][k],specular:[0x101010,0x3b3b3b,0,0x999592,0x627887,0x352e27,0x646c80,0x080808,0x141414,0x211b15,0x16151a,0x485363][k],side:T.DoubleSide,flatShading:k===4});
+      new T.MeshPhongMaterial({color:c,shininess:[9,48,0,72,24,17,64,6,11,19,15,58,74][k],specular:[0x101010,0x3b3b3b,0,0x999592,0x627887,0x352e27,0x646c80,0x080808,0x141414,0x211b15,0x16151a,0x485363,0x6f8391][k],side:T.DoubleSide,flatShading:k===4});
     m.userData.finish=k;
     if(key)sourceMaterials.set(key,m);
     return m
@@ -312,7 +312,7 @@ function studio(T,id,volume,initial={}) {
         if(!m.isMesh||m.material.userData.live||m.material.map||m.material.transparent||m.material.userData.finish==null||m.geometry.attributes.color?.itemSize===4)continue;
         const k=m.material.userData.finish;
         let b=sets.get(k);
-        if(!b){b={p:[],n:[],c:[],i:[],charts:[],uv:k===7||k===10||k===11?[]:null};sets.set(k,b)}
+        if(!b){b={p:[],n:[],c:[],i:[],charts:[],uv:k===7||k===10||k===11||k===12?[]:null};sets.set(k,b)}
         const base=b.p.length/3,geo=m.geometry,{position,normal,color:colors}=geo.attributes,
           mat=new T.Matrix4().copy(node.matrixWorld).invert().multiply(m.matrixWorld),
           norm=new T.Matrix3().getNormalMatrix(mat),vec3=vec(),col=m.material.color;

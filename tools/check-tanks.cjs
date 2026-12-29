@@ -14,6 +14,38 @@ function project(x,y,z){
   if(Math.abs(p.x)>horiz){horiz=Math.abs(p.x);problem=[frames,x,y,z,p.x,p.y].join(' ')}
   vert=Math.max(vert,Math.abs(p.y));
 }
+// Evaluate the deformed mesh, including the wide caudal fan, instead of
+// extrapolating from an undeformed rigid tail. Track the integrated length
+// as well as the silhouette so a turn cannot visibly stretch the scales.
+let lengthError=0,meshes=0;
+function contour(i){
+  const right=.216,left=-.645;
+  let prev=f.skin(right),arc=0;
+  for(let j=1;j<=32;j++){
+    const x=right+(left-right)*j/32;
+    const [px,z]=f.skin(x);
+    arc+=Math.hypot(px-prev[0],z-prev[1]);
+    prev=[px,z];
+    for(const side of [-1,1])project(px,side*(x<-.588?.089:.104),z)
+  }
+  lengthError=Math.max(lengthError,Math.abs(arc/(right-left)-1));
+  if(i%89)return;
+  const world=new T.Matrix4().copy(g.matrixWorld).invert();
+  const m=new T.Matrix4(),point=new T.Vector3();
+  g.traverseVisible(o=>{
+    if(!o.isMesh)return;
+    const pos=o.geometry.attributes.position;
+    m.multiplyMatrices(world,o.matrixWorld);
+    for(let j=0;j<pos.count;j++){
+      point.fromBufferAttribute(pos,j).applyMatrix4(m);
+      if(o.userData.gpuTag===14){
+        const [x,z]=f.skin(point.x,point.z);
+        project(x,point.y,z)
+      }else project(point.x,point.y,point.z)
+    }
+    meshes++
+  })
+}
 for(const aspect of [2,452/286])for(const close of [true,false])for(const angle of [-.61,0,.61]){
   s.view.aspect=s.camera.aspect=aspect;
   s.state.close=close;s.view.yaw=angle;s.view.pitch=angle*.3;
@@ -30,9 +62,8 @@ for(const aspect of [2,452/286])for(const close of [true,false])for(const angle 
       project(.603,.092,j*.063);project(.49,.069,j*.013);
       project(.124,.103*j,.078);project(-.236,.12*j,.051);
       project(.298,y,.081*j);
-      const r=f.caudal.rotation.y;
-      project(f.tailJoint-.168*Math.cos(r),y,f.caudal.position.z+.168*Math.sin(r))
     }
+    contour(i);
     if(last){
       delta=Math.max(delta,g.position.distanceTo(last));
       jerk=Math.max(jerk,g.quaternion.angleTo(q))
@@ -41,9 +72,40 @@ for(const aspect of [2,452/286])for(const close of [true,false])for(const angle 
     frames++
   }
 }
-console.log({frames,horiz,vert,maxJump:delta,maxTurn:jerk,worst:problem});
+console.log({frames,horiz,vert,maxJump:delta,maxTurn:jerk,lengthError,meshes,worst:problem});
 assert(horiz<.961&&vert<.955,'Framing');
 assert(delta<.206&&jerk<.37,'Continuity');
+assert(lengthError<.006&&meshes>=1500,'Spine stability');
+
+// A moving mouth must actually reach every grain, even at the two
+// edges of a tilted panel. A stationary camera test would miss this.
+let grains=0,miss=0;
+for(const xpos of [.04,.5,.96]){
+  const runner=studio(T,110,false,{close:true,slow:xpos===.5});
+  runner.view.aspect=runner.camera.aspect=1.77;
+  runner.view.yaw=(xpos-.5)*.93;
+  runner.view.time=9;runner.draw(9,0,9);runner.tap(xpos,.21);
+  const f=runner.water.fish[0],head=f.g;
+  for(let i=0;i<9;i++){
+    const t=9+2.157+2*Math.PI/9.73*Math.floor(i/3)+(i%3-1)*.046;
+    while(runner.view.time<t-.04){
+      const a=runner.view.time+=.04;runner.draw(a,.04,a)
+    }
+    const dt=t-runner.view.time;runner.view.time=t;runner.draw(t,dt,t);
+    runner.root.updateMatrixWorld();
+    const pellet=runner.water.crumbs[i];
+    const centre=pellet.position.clone().applyMatrix4(head.matrixWorld.clone().invert());
+    const upper=new T.Vector3(.496,.07,0);
+    const lower=new T.Vector3(.497,.065,0).sub(f.jaw.position).applyQuaternion(f.jaw.quaternion).add(f.jaw.position);
+    assert(pellet.visible&&centre.y<upper.y&&centre.y>lower.y&&f.jaw.rotation.z<-.211);
+    const err=centre.distanceTo(upper.lerp(lower,.5));
+    assert(err<.004);
+    miss=Math.max(miss,err);grains++
+  }
+  runner.view.time=14;runner.draw(14,.04,14);
+  assert(runner.water.crumbs.every(o=>!o.visible));
+}
+console.log('Swallowed',grains,'worst offset',miss);
 
 const tank=studio(T,74,false,{count:9});
 tank.camera.aspect=tank.view.aspect=2;
