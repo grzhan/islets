@@ -66,6 +66,32 @@ class WidgetCheck:android.app.Instrumentation() {
                         s.request("ack",headers=h)
                         s.request("put","from-pico".toByteArray(),mapOf("X-Kind" to "text","X-Filename" to "note.txt"))
                     }
+                    "audio"->withContext(Dispatchers.Default){
+                        for(plan in listOf(SoundPlan(ocean=88),SoundPlan(rain=68),SoundPlan(wind=85),SoundPlan(crackle=60),SoundPlan(bpm=120),SoundPlan(notes=listOf(0 to 1,420 to 4),length=950))){
+                            val gen=Generator()
+                            val sound=ShortArray(48000)
+                            gen.produce(plan,sound)
+                            check(sound.count{it.toInt()!=0}>600)
+                            check(sound.max()<30000 && sound.min()>(-30000))
+                            if(plan.bpm>0) {
+                                for(j in 0..3){
+                                    check(sound[j*12000+50].toInt()!=0)
+                                    check(sound[j*12000+6220].toInt()==0)
+                                }
+                            }
+                        }
+                    }
+                    "gallery"->{
+                        val pad=Pad(s,spec(80))
+                        for(i in 0..29) {
+                            last="art $i";pad.v.set("offset" to i)
+                            val art=pad.curated()
+                            val b=withContext(Dispatchers.IO){pad.artBitmap(art)}
+                            check(b.width>64 && b.height>64)
+                            b.recycle()
+                        }
+                        pad.close()
+                    }
                     "hosts"->{
                         val checkList=listOf("www.ecb.europa.eu","www.nyse.com","www.sse.com.cn","www.federalreserve.gov","www.bea.gov","api.frankfurter.dev","api.github.com","www.ithome.com","api.openligadb.de","raw.githubusercontent.com","cdn.jsdelivr.net","api.tvmaze.com","push2.eastmoney.com","www.stats.gov.cn","www.artic.edu","api.artic.edu","images.metmuseum.org","collectionapi.metmuseum.org")
                         val results=withContext(Dispatchers.IO){

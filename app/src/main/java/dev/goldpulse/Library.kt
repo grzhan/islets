@@ -215,5 +215,10 @@ internal fun Pad.example() {
         68->{for(i in 0..5)d.set("limit$i" to 1000);d.save(List(6){obj("day" to today.toString(),"cat" to it,"cost" to (it+1)*147)})}
         69->d.set("feed" to feedRows(listOf(-1,1).map{i->obj("a" to "North FC","b" to if(i>0)"Island FC" else "City FC","ms" to now+i*86400000L,"score" to if(i>0)"" else "3 : 1","exact" to true)}))
         70->d.set("feed" to feedRows(listOf("Once Upon a Tide","Winter Garden","Float").mapIndexed{i,t->obj("name" to t,"key" to t,"at" to now+(i+1)*86400000L,"episode" to "S1 E${i+2}")}))
+        71->v.set("sample" to true)
+        80->photo=runCatching{artBitmap(curated(),640)}.getOrNull()
+        76->d.save(listOf(obj("name" to "深夜漫游 · 示例")))
+        77->{d.set("name" to "海边散步");v.set("artist" to "本地音乐","len" to 218000,"pos" to 92000)}
+        79->d.set("len" to 3200,"rows" to listOf(0,2,4,7,5,4,2,0).mapIndexed{i,t->obj("note" to t,"at" to i*400)})
     }
 }

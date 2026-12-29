@@ -4,6 +4,17 @@ import androidx.compose.runtime.Composable
 
 internal fun Pad.onVisible() {
     if(id==24 || id==27)listApps()
+    if(id==71)showPhoto()
+    if(id==77)album(d.s("track"))
+    if(id==80)startGallery()
+    if(id==76 || id==77) {
+        pause={music.pause()}
+        release={music.stop()}
+    }
+    if(id in listOf(72,75,78,79,85,100)) {
+        pause={synth.stop();v.set("playing" to false,"recording" to false)}
+        release={synth.stop()}
+    }
 }
 internal fun Pad.advance(ms:Long):Long {
     if(id in listOf(1,10,82,83))syncTomato(ms)
@@ -13,11 +24,20 @@ internal fun Pad.advance(ms:Long):Long {
     if(id in 21..23)runCatching {deviceSample(ms)}.onFailure {v.set("possible" to false)}
     if(id==26)sessions()
     if(id in onlineIds)refreshData()
+    if(id==71 && !d.b("locked") && d.strings("files").size>1 && ms-v.l("last")>=d.n("every",20)*1000L)showPhoto(d.n("photo")+1)
+    if(id==73 && app.daily.city==0)app.daily.refresh()
+    if(id==77)music.tick()
+    if(id==80 && imageJob?.isActive!=true)startGallery()
+    if(id==79 && v.b("recording") && ms-v.l("recordAt")>=16000L)finishLoop(ms)
     if(id==44 || id==45 || id==49)lifestyleTick(ms)
     if(id in 28..30)store.pc.refresh()
     return when(id) {
         40->if(d.l("start")>0)60 else 250
         44,45,49->if(d.l("start")>0L)500 else 1000
+        71->1000
+        72,76,77,78,79->if(v.b("playing") || v.b("recording"))75 else 180
+        73->5000
+        74,75->if(d.b("frozen"))800 else 83
         21->15000
         22->5000
         23,26,28,29,30->1000
@@ -31,5 +51,6 @@ internal fun Pad.advance(ms:Long):Long {
 @Composable
 internal fun InteractiveLayer(pad:Pad,art:Face) {
     if(pad.id==12)DrawLayer(pad)
+    if(pad.id==57 || pad.id==80 && pad.v.b("zoom") || pad.id==77 && pad.v.n("len")>0)MediaDrag(pad,art)
     if(pad.id==33 || pad.id==37)TimeDrag(pad,pad.id==37)
 }

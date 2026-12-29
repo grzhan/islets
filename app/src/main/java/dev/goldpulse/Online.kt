@@ -49,7 +49,7 @@ internal fun Pad.request():Request?=when(id) {
     70->television(d.follows())
     else->null
 }
-internal val onlineIds=setOf(41,42,53,61,62,63,64,65,69,70,80)
+internal val onlineIds=setOf(41,42,53,61,62,63,64,65,69,70)
 internal fun Pad.refreshData(force:Boolean=false) {
     if(store.sandbox)return
     val req=request()

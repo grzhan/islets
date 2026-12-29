@@ -102,6 +102,9 @@ internal class Pad(val store:Workshop,val item:WidgetSpec,val context:Context=st
     var pick by mutableStateOf<Pick?>(null)
     var pickPage by mutableIntStateOf(0)
     var notice by mutableStateOf("")
+    val synth by lazy { SynthPlayer(this) }
+    val music by lazy { StreamPlayer(this) }
+    var imageJob:Job?=null
     var netJob:Job?=null
     var resource by mutableStateOf<Any?>(null)
     var photo by mutableStateOf<Bitmap?>(null)
