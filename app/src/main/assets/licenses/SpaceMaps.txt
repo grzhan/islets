@@ -8,6 +8,7 @@ https://svs.gsfc.nasa.gov/4720/
 
 The 3D globes use lroc_color_2k.jpg. The interactive lunar phase display
 uses derivatives of lroc_color_16bit_srgb_4k.tif and ldem_16_uint.tif.
+The small Moon beside the Earth also uses the shared LOLA relief grid.
 Both are re-encoded for offline use. The LOLA heights drive a displacement
 mesh, a separate per-pixel slope field and a horizon shadow approximation.
 https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004700/a004720/lroc_color_16bit_srgb_4k.tif
@@ -24,6 +25,18 @@ https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-base
 The July 2004 base map is downsampled for the device. The translucent clouds are
 generated separately by Islets. The orbits and proportions are illustrative.
 NASA does not sponsor or endorse this application.
+
+Globe relief
+
+Elevation grid sampled from SRTM15+ V2.7, Scripps Institution of Oceanography.
+Tozer et al. (2019), Global Bathymetry and Topography at 15 Arc Sec:
+SRTM15+. Earth and Space Science 6, 1847-1864.
+https://doi.org/10.1029/2019EA000658
+The 15 arc minute pixel grid was prepared by the Generic Mapping Tools project.
+https://www.generic-mapping-tools.org/remote-datasets/earth-relief.html
+Islets resamples the heights to a half-degree vertex grid, clips negative
+depths, quantizes elevations, and exaggerates the relief for visibility.
+The sea reflections, glowing curtains, dial and orbits are illustrative.
 
 Illuminated Earth and orrery
 

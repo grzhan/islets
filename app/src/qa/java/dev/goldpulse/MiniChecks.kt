@@ -111,16 +111,25 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
                 113->{check(visible("Rain"));animate(5f);check(!visible("Rain"))}
                 114->{
                     check(visible("LunarOrbit") && visible("MoonPath") && visible("Clouds"))
+                    fun angle(name:String)=checkNotNull(part(name).components[TransformComponent::class.java]).eulerAngles
+                    val start=angle("MoonHand")
+                    val phase=angle("LunaYaw")
+                    val solar=angle("SunHand")
+                    animate(1.078f)
+                    check(angle("LunaYaw")!=phase && angle("SunHand")!=solar && angle("MoonHand")!=start)
+                    check(angle("LunarOrbit")==angle("MoonPath"))
+                    part("LunaRise");part("Luna")
                     for(light in 0..2){
                         toy.d.set("light" to light)
                         animate(1.7f)
+                        check(visible("Aurora")==(light!=1) && visible("AuroraEast")==(light==2))
                         for((p,pair) in listOf("Terra" to "CloudLayer","FullDay" to "DayVapor","NightLights" to "NightVapor").withIndex()){
                             check(visible(pair.first)==(p==light) && visible(pair.second)==(p==light))
                         }
                     }
                     toy.d.set("clouds" to false,"moon" to false)
                     animate(4f)
-                    check(!visible("LunarOrbit") && !visible("MoonPath") && !visible("Clouds"))
+                    check(!visible("LunarOrbit") && !visible("MoonPath") && !visible("Clouds") && !visible("MoonHand"))
                 }
                 115->{
                     for(n in 1..5)for(night in listOf(false,true)){

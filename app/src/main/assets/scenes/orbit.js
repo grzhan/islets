@@ -34,6 +34,88 @@ scenes[114]=scenes[116]=function(k){
    if(!scales.has(key))scales.set(key,new T.SphereGeometry(r,n,n/2));
    return surface(p,scales.get(key),name,file,optics,tint,alpha)
  }
+ // Positive land heights are stored in 25 m increments. The miniature
+ // exaggerates their vertical scale so the relief survives across a desk.
+ // All three lighting options reference one set of displaced vertices.
+ function earthMesh(r,cols){
+   const relief=s.earthHeight||Uint8Array.from(atob(window.CONFIG.earthGrid),ch=>ch.charCodeAt(0));
+   if(relief.length!==720*361||720%cols)throw Error('Invalid Earth relief grid');
+   const rows=cols/2,geo=new T.SphereGeometry(r,cols,rows),p=geo.attributes.position;
+   const elev=(x,y)=>max(0,relief[clamp(y,0,360)*720+(x+720)%720]-1);
+   const step=720/cols;
+   for(let y=0;y<=rows;y++)for(let x=0;x<=cols;x++){
+     const i=y*(cols+1)+x,X=x*step,Y=y*step;
+     const height=elev(X,Y);
+     const near=elev(X-1,Y)+elev(X+1,Y)+elev(X,Y-1)+elev(X,Y+1);
+     const m=y===0||y===rows?height:.739*height+.06525*near;
+     const w=1+.0000318*m;
+     p.setXYZ(i,p.getX(i)*w,p.getY(i)*w,p.getZ(i)*w)
+   }
+   geo.computeVertexNormals();
+   smoothJoin({geometry:geo},rows,cols,false,true);
+   function gloss(twilight){
+     const polish=k.mapTile(720,360,(u,v)=>{
+       const x=Math.floor(u*720),y=Math.floor(v*360);
+       const h=elev(x,y)+elev(x+1,y)+elev(x,y+1)+elev(x+1,y+1);
+       const lat=(.5-v)*PI;
+       const mu=cos(lat)*cos(.192)*cos((u-.5)*tau-.305)+sin(lat)*sin(.192);
+       const lit=twilight?clamp(mu*4.677+.137):1;
+       const water=lit*(1-clamp(h*.347+clamp((abs(v-.5)-.376)*39.)));
+       const ripples=.026*sin(x*.357+cos(y*.41))*cos(y*.693);
+       const roughness=.927-water*(.456+ripples);
+       // WebGL specular mask in R, glTF roughness in G.
+       return [23+202*water,255*roughness,0]
+     });
+     polish.flipY=true;polish.colorSpace=T.NoColorSpace;
+     return polish
+   }
+
+   return (g,name,map,optics,sea=true)=>{
+     const m=surface(g,geo,name,'orbit/'+map+'.jpg',optics);
+     if(sea){
+       const polish=gloss(map==='twilight');
+       m.userData.polish=polish;
+       m.material.specularMap=polish;m.material.specular.setHex(0x536c86);
+       m.material.shininess=38
+     }
+     return m
+   }
+ }
+ // The miniature uses the same LOLA grid as the larger Moon card.
+ // Longitude zero (the middle of the LROC map) faces the primary even
+ // as the orbit turns. Never displace another body sharing sphere().
+ function luna(anchor,r,name){
+   const grid=s.lunarHeight||Uint8Array.from(atob(window.CONFIG.terrain),ch=>ch.charCodeAt(0));
+   if(grid.length!==320*161)throw Error('Invalid lunar mesh');
+   const cols=160,rows=80;
+   const geo=new T.SphereGeometry(r,cols,rows),p=geo.attributes.position;
+   for(let y=0;y<=rows;y++)for(let x=0;x<=cols;x++){
+     const i=y*(cols+1)+x;
+     const km=(grid[2*y*320+2*x%320]/255-.5)*22.4;
+     const w=1+km/1737.4;
+     p.setXYZ(i,p.getX(i)*w,p.getY(i)*w,p.getZ(i)*w)
+   }
+   geo.computeVertexNormals();
+   const m=surface(anchor,geo,name,'lroc_color_2k.jpg',[.632,.312,true],0xeee8e0);
+   smoothJoin(m,rows,cols,false,true);
+   m.rotation.y=PI;
+   return m
+ }
+ function terminator(anchor,r,name){
+   const yaw=group(anchor,name+'Yaw'),rise=group(yaw,name+'Rise');
+   const shadow=luminous(0xffffff,.986);
+   shadow.side=T.FrontSide;
+   const field=patch(rise,80,40,(u,v)=>{
+     const a=tau*u,b=PI*v,x=sin(a)*sin(b),y=-cos(b),z=cos(a)*sin(b);
+     const lit=clamp((x+.112)/.237);
+     const hue=rgb(0x0b1021,0x536687,.168*pow(max(0.,1.+min(x,0)),6));
+     return [x*r,y*r,z*r,hue,.917*(1-lit*lit*(3.-2.*lit))]
+   },shadow,2);
+   smoothJoin(field,80,40,true,true);
+   field.userData.optics=[.06,.91,true];
+   field.renderOrder=5;
+   return {yaw,rise}
+ }
  function release(){for(const t of maps.values())t.dispose();maps.clear()}
  function luminous(c,alpha){
    const m=new T.MeshBasicMaterial({color:c,side:T.DoubleSide,transparent:true,depthWrite:false,opacity:alpha});
@@ -51,30 +133,99 @@ scenes[114]=scenes[116]=function(k){
    }
  }
  if(id===114){
-   // A dark suspended astrolabe with a fine graduated bronze dial.
-   const compass=group(root,'Dial',0,-1.579,0);
-   turn(compass,0,0,0,[[.461,-.053],[.723,-.053],[.771,-.043],[.802,-.025],[.814,-.004],[.805,.019],
-     [.775,.036],[.751,.044],[.461,.044],[.434,.033],[.418,.011],[.423,-.017],[.442,-.042],[.461,-.053]],
-     ink,1,107);
-   for(const [r,y,w,c] of [[.801,-.023,.012,gold],[.813,.006,.008,champagne],[.763,.039,.012,gold],
-     [.645,.045,.005,champagne],[.552,.044,.009,gold],[.456,.043,.009,champagne]]){
+   // A pocket astrolabe suspended below the globe. The two hands are
+   // physical indicators of the light and lunar bearings projected onto
+   // the dial. The star is cut from sixteen pairs of bevelled facets.
+   const compass=group(root,'Dial',0,-1.568,0);
+   const recess=0x0c1726,copper=0x915025,jade=0x326d7a,bone=0xffecbc;
+   turn(compass,0,0,0,[[0,-.111],[.639,-.111],[.705,-.109],[.76,-.091],[.771,-.074],
+     [.809,-.067],[.853,-.054],[.881,-.036],[.888,-.021],[.887,-.005],[.863,.012],[.855,.026],
+     [.838,.039],[.82,.046],[.783,.046],[.743,.038],[.603,.038],[.559,.026],[.534,.015],[0,.015]],
+     ink,1,128);
+   for(const [r,y,w,c] of [[.729,-.094,.009,copper],[.792,-.067,.011,gold],[.864,-.05,.009,gold],
+     [.884,-.025,.007,champagne],[.887,-.011,.005,copper],[.864,.016,.011,gold],[.819,.045,.007,champagne],
+     [.773,.041,.006,gold],[.662,.04,.005,champagne],[.563,.027,.006,gold],[.532,.019,.004,champagne],
+     [.18,.021,.007,copper],[.129,.026,.006,gold]]){
      bearing(compass,r,y,c,w)
    }
-   for(const [r,y,w] of [[.439,.027,.006],[.781,.033,.004],[.813,-.01,.004]])
-     ring(compass,0,y,0,r,w,glow,2,126,6);
-   ticks(compass,.046,.741,120,.081,10);
+   for(const [r,y,w] of [[.787,.049,.0036],[.852,.021,.005],[.837,-.057,.005],[.581,.033,.0041]])
+     ring(compass,0,y,0,r,w,glow,2,128,6);
+   // A milled band above the seam catches a travelling highlight.
+   const flutes=patch(compass,480,6,(u,v)=>{
+     const a=tau*u,notch=pow(.5+.5*cos(120*a+2*v),1.38);
+     const edge=sin(v*PI),r=.878+.014*notch*edge;
+     const c=rgb(copper,champagne,.164+.731*notch*edge);
+     return [...around(a,r,-.043+.061*v),c]
+   },0xffffff,3);
+   smoothJoin(flutes,480,6);
+   ticks(compass,.044,.755,144,.071,12);
    for(let i=0;i<12;i++){
      const a=i*tau/12;
-     const m=box(compass,...around(a,.599,.048),.044,.006,.044,i%3===0?glow:gold,2,0);
-     m.rotation.y=a+.7854
+     const marker=group(compass,'',...around(a,.611,.04));
+     marker.rotation.y=a;
+     const major=i%3===0,w=major?.028:.017;
+     box(marker,0,0,0,w*2.074,.008,w*2.074,gold,3,0).rotation.y=PI*.25;
+     box(marker,0,.006,0,w*1.316,.007,w*1.316,major?glow:jade,major?2:1,0).rotation.y=PI*.25;
+     if(major){
+       const p=group(compass,'',...around(a,.829,.03));p.rotation.y=a;
+       box(p,0,0,0,.122,.043,.102,copper,3,.015);
+       box(p,0,.021,0,.095,.019,.082,gold,3,.007);
+       cyl(p,0,.037,0,.027,.034,.02,ink,1,16,.003);
+       oval(p,0,.05,0,.021,.009,.021,i===0?0xf47a47:glow,2,10)
+     }
    }
+   for(let i=0;i<16;i++){
+     const a=tau*i/16,major=!(i%4),secondary=!(i%2);
+     const length=major?.504:secondary?.368:.27;
+     for(const d of [-1,1]){
+       const peak=vec(...around(a,length,.027)),heel=vec(...around(a+d*PI/16,.147,.023));
+       const center=vec(...around(a,.066,.024));
+       patch(compass,8,4,(u,v)=>{
+         const edge=center.clone().lerp(heel,v).lerp(peak,u);
+         edge.y+=.026*(1-v)*sin((.211+u*.789)*PI);
+         const dark=secondary?0xa3532b:slate,light=secondary?0xffd991:jade;
+         return [edge.x,edge.y,edge.z,rgb(dark,light,(d<0?.237:.817)+.171*u)]
+       },0xffffff,3,d<0);
+       const outline=around(a+d*PI/16,.139,.026);
+       stick(compass,outline,peak.toArray(),.0027,.0018,major?champagne:0x8d7446,1,5)
+     }
+   }
+   // The crystal over the pivot is supported by a shallow turned boss.
+   turn(compass,0,0,0,[[0,.017],[.135,.018],[.148,.03],[.142,.049],[.122,.064],
+     [.073,.07],[.047,.098],[.049,.153],[0,.158]],recess,1,54);
+   bearing(compass,.121,.061,gold,.009);
+   const hand=group(compass,'SunHand',0,.101,0);
+   for(const sign of [-1,1])for(const side of [-1,1]){
+     const reach=sign===1?.739:.462;
+     patch(hand,14,4,(u,v)=>{
+       const w=(.029+.026*sin(PI*u)+.014*pow(.5+.5*cos(u*17.63),4))*(1-u**7);
+       const tint=sign===1?rgb(gold,bone,side<0?.23:.89):rgb(jade,glow,side<0?.21:.66);
+       return [side*w*v,.024*(1-v)*(1-u),sign*reach*u,tint]
+     },0xffffff,3,sign*side<0);
+   }
+   cyl(hand,0,.018,0,.098,.099,.022,gold,3,40,.008);
+   bearing(hand,.086,.036,champagne,.008);
+   oval(hand,0,.038,0,.078,.054,.078,0x317588,1,24);
+   bearing(hand,.056,.077,gold,.0046);
+   oval(hand,0,.082,0,.043,.021,.043,glow,2,18);
+   const rider=group(compass,'MoonHand',0,.085,0);
+   const slot=group(rider,'',0,0,.801);
+   cyl(slot,0,0,0,.054,.058,.019,slate,1,21,.004);
+   bearing(slot,.053,.008,gold,.006);
+   oval(slot,0,.036,0,.035,.035,.035,0xcfe4ef,1,20);
+   for(const d of [-1,1]){
+     const path=Array.from({length:24},(_,i)=>around(d*(.062+i*.028),.801,.012));
+     sweep(rider,path,u=>.0087*(1-.84*u),u=>rgb(glow,slate,u),2,24,6)
+   }
+
    const axis=group(root,'Axis');
    axis.rotation.z=-.4091;
    const globe=group(axis,'Globe'),clouds=group(axis,'Clouds');
+   const globeLayer=earthMesh(1.25,360);
    const terrains=[
-     sphere(globe,1.25,'Terra','orbit/twilight.jpg',144,[.682,.385,true]),
-     sphere(globe,1.25,'FullDay','orbit/day.jpg',144,[.817,.266,true]),
-     sphere(globe,1.25,'NightLights','orbit/night.jpg',144,[.314,.812,true])
+     globeLayer(globe,'Terra','twilight',[.682,.385,true]),
+     globeLayer(globe,'FullDay','day',[.817,.266,true]),
+     globeLayer(globe,'NightLights','night',[.203,.868,true],false)
    ];
    const cirrus=[
      sphere(clouds,1.263,'CloudLayer','orbit/veil.png',124,[.683,.26,true],0xffffff,.843),
@@ -84,35 +235,121 @@ scenes[114]=scenes[116]=function(k){
    for(const layer of cirrus)layer.renderOrder=3;
    // A thin blue limb around the lit planet. The clouds are free to move
    // above the surface. In the twilight view the light mask stays aligned.
-   k.aura(axis,0,0,0,1.319,0x3e91fa,.146,.951,9,64);
-   k.aura(axis,0,0,0,1.395,0x2168d9,.052,.931,7,44);
+   k.aura(axis,0,0,0,1.319,0x367dee,.077,.952,5,54);
+   k.aura(axis,0,0,0,1.395,0x2168d9,.049,.931,6,44);
+   const limb=k.aura(axis,0,0,0,1.277,0x6dbaff,.103,.982,4,72);
+   limb.userData.optics=[.054,.931,false];
+   // The polar curtains are not flat decals. The base traces the
+   // magnetic oval just above the clouds. Individual rays open upwards
+   // in two winding sheets that drift past one another.
+   const aurora=group(globe,'Aurora'),extra=group(globe,'AuroraEast');
+   const ramp=(a,b,x)=>{const u=clamp((x-a)/(b-a));return u*u*(3-2*u)};
+   function curtain(parent,sign,j,start,arc){
+     const seed=sign*2.46+3.93*j;
+     const mat=luminous(0xffffff,j?.726:.932);
+     mat.map=k.mapTile(392,64,(u,v,noise)=>{
+       const x=u*arc;
+       const broad=sin(x*6.173+seed+cos(x*11.123-v))*.41+.32*sin(x*18.872+.32*v+seed);
+       const narrow=.468*sin(x*162+sin(x*61)*2.331+v*.45+seed)+.357*cos(281*x+sin(x*91.2));
+       const lines=clamp(.536+.228*broad+.536*narrow+.141*(noise()-.5));
+       const base=ramp(.007,.248,v)*(1-ramp(.251,.668,v));
+       const rays=(1-ramp(.103,.868+.086*broad,v))*ramp(.016,.19+.092*broad,v);
+       const feather=ramp(0,.127,u)*(1-ramp(.87,1,u));
+       const veil=clamp(.59+.286*broad+.242*lines+.29*cos(x*5.2-.8));
+       const curtain=ramp(-.563,.284,sin(3.87*x+seed)+.417*cos(9.2*x+seed+v));
+       const a=feather*veil*(.291+.709*curtain)*(base*.187+rays*(.177+lines*.431));
+       const cold=ramp(.13,.616,v-.121*lines),hue=.5+.5*sin(x*3.41+seed);
+       return [43+105*cold+18*lines+51*base,247-132*cold+21*hue,128+106*cold+59*hue,a]
+     });
+     const g=patch(parent,160,10,(u,v)=>{
+       const a=start+arc*u,wave=sin(9.271*a+seed)+.276*sin(26.285*a+seed);
+       const lat=1.182+.069*j+.067*cos(a+1.83)+(.023+.007*j)*wave+.013*sin(19.41*a+.86*wave)+.045*v;
+       const span=.096+.037*cos(8.327*a+seed)+.012*sin(14.7*a+.592*seed);
+       const r=1.271+v*span;
+       return [r*cos(a)*cos(lat),sign*r*sin(lat),-r*sin(a)*cos(lat)]
+     },mat);
+     g.userData.optics=[.043,.99,false];
+     g.renderOrder=7+j
+   }
+   for(const sign of [-1,1]){
+     for(let j=0;j<2;j++){
+       curtain(aurora,sign,j,sign<0?1.476:2.147,sign<0?3.987:2.611);
+       curtain(extra,sign,j,-1.826,4.192)
+     }
+   }
    // Incline the lunar orbital plane a little to keep the near-side arc
    // out of the centre of the continents in the initial pose.
    const incline=group(root,'Tilt');
    incline.rotation.x=.241;incline.rotation.z=-.063;
    const lunar=group(incline,'LunarOrbit'),moon=group(lunar,'MoonBall',1.746,0,0);
-   sphere(moon,.211,'Luna','lroc_color_2k.jpg',74,[.874,.164,true]);
+   luna(moon,.211,'Luna');
+   const umbra=terminator(moon,.2126,'Luna');
    const path=group(incline,'MoonPath');
-   const track=luminous(0x9cbbcc,.302);
-   ring(path,0,0,0,1.746,.0033,track,0,168,5);
-   for(let i=0;i<36;i++){
-     const a=tau*i/36;
-     const r=i%9===0?.017:.009;
-     oval(path,...around(a,1.746,0),r,r,r,i%9===0?champagne:0x7091b8,i%9===0?3:1,8)
+   // Fade the track near the Moon. A narrow geometric gap still projects
+   // over the disk when viewed almost along the tangent of the orbit.
+   const track=luminous(0xffffff,.987),gap=.327;
+   track.side=T.FrontSide;
+   const wire=patch(path,244,8,(u,v)=>{
+     const d=u*(tau-2*gap),a=PI/2+gap+d;
+     const r=clamp(min(u,1-u)*(tau-2*gap)/.463);
+     const w=r*r*(3-2*r),b=tau*v,h=.00347*(.45+.55*w);
+     return [...around(a,1.746+h*cos(b),h*sin(b)),0xa1c6e8,.296*w]
+   },track);
+   smoothJoin(wire,244,8,false);
+   wire.userData.optics=[.14,.84,true];
+   for(let i=8;i<=64;i++){
+     const a=PI/2+tau*i/72;
+     const r=i%9===0?.0126:i%3===0?.0071:.0047;
+     oval(path,...around(a,1.746,0),r,r,r,i%9===0?champagne:0x71a3c6,i%9===0?2:1,8)
+   }
+
+   // Exact damped motion in degrees. Carry velocity across the 360°
+   // seam, including another tap before the current turn has settled.
+   let aim=s.angle||0,error=0,velocity=0,last=-1;
+   function longitude(t){
+     const requested=s.angle||0;
+     if(last<0||t<last||s.frozen){
+       error=velocity=0
+     }else{
+       const dt=t-last,damping=11.4;
+       error-=(requested-aim+360)%360;
+       const rate=velocity+damping*error;
+       const falloff=Math.exp(-damping*dt);
+       error=(error+rate*dt)*falloff;
+       velocity=(velocity-rate*damping*dt)*falloff
+     }
+     aim=requested;last=t;
+     return 150+aim+error+3.163*t
    }
    return {
      fps:24,release,
      tap(){s.angle=((s.angle||0)+45)%360},
      draw(t){
        const mode=clamp(s.light|0,0,2);
-       const angle=150+(s.angle||0)+3.163*t;
+       const angle=longitude(t);
        globe.rotation.y=angle*PI/180;
        clouds.rotation.y=(angle+(mode===0?.654*sin(.183*t):1.062*t))*PI/180;
        terrains.forEach((p,i)=>p.visible=i===mode);
        cirrus.forEach((p,i)=>p.visible=i===mode);
        clouds.visible=s.clouds!==false;
-       lunar.rotation.y=t*.177;
+       aurora.visible=mode!==1;
+       extra.visible=mode===2;
+       aurora.rotation.set(.018*sin(1.363*t),.092*sin(.718*t),.021*cos(.95*t));
+       extra.rotation.set(.011*cos(.887*t),-.157*cos(.569*t),.026*sin(1.67*t));
+       path.rotation.y=lunar.rotation.y=t*.177;
        path.visible=lunar.visible=s.moon!==false;
+       // Same light vector as the baked twilight map. Transform it first
+       // into the inclined orbital plane, then into the Moon's frame.
+       const a=angle*rad+.305;
+       const ray=vec(cos(a)*cos(.192),sin(.192),-sin(a)*cos(.192));
+       ray.applyQuaternion(axis.quaternion);
+       hand.rotation.y=Math.atan2(ray.x,ray.z);
+       const delta=vec(cos(lunar.rotation.y),0,-sin(lunar.rotation.y)).applyQuaternion(incline.quaternion);
+       rider.rotation.y=Math.atan2(delta.x,delta.z);
+       rider.visible=lunar.visible;
+       ray.applyQuaternion(incline.quaternion.clone().invert());
+       umbra.yaw.rotation.y=Math.atan2(-ray.z,ray.x)-lunar.rotation.y;
+       umbra.rise.rotation.z=Math.asin(clamp(ray.y,-1,1));
        orbit([0,-.074,0],max(5.92,6.631/view.aspect),view.yaw,.213+view.pitch,36)
      }
    }

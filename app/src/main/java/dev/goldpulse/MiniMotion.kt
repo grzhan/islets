@@ -300,12 +300,58 @@ internal class MiniMotion(private val root:Entity) {
         }
     }
 
+    private var lastTurn=-1f
+    private var bearing=0
+    private var turnError=0f
+    private var turnRate=0f
+    private fun longitude(toy:MiniatureSession,t:Float):Float {
+        val aim=toy.d.n("angle")
+        if(lastTurn<0f || t<lastTurn || !toy.playing){
+            turnError=0f
+            turnRate=0f
+        }else{
+            val dt=t-lastTurn
+            val damping=11.4f
+            turnError-=(aim-bearing+360)%360
+            val rate=turnRate+damping*turnError
+            val falloff=exp(-damping*dt)
+            turnError=(turnError+rate*dt)*falloff
+            turnRate=(turnRate-rate*damping*dt)*falloff
+        }
+        bearing=aim
+        lastTurn=t
+        return (150f+aim+turnError+t*3.163f)%360f
+    }
     private fun planet(toy:MiniatureSession,t:Float) {
         val phase=toy.d.n("light").coerceIn(0,2)
-        val angle=(150f+t*3.163f+toy.d.n("angle"))%360f
+        val angle=longitude(toy,t)
         rotate("Globe",y=angle)
         rotate("Clouds",y=(angle+(if(phase==0).654f*sin(.183f*t) else 1.062f*t))%360f)
-        rotate("LunarOrbit",y=t*.177f*DEG%360f)
+        val orbit=t*.177f*DEG%360f
+        rotate("LunarOrbit",y=orbit)
+        rotate("MoonPath",y=orbit)
+        // Undo the inclination, then the accumulated orbit. The same
+        // axis tilt and sunlight drive the model and its offline preview.
+        val a=angle/DEG+.305f
+        val cx=cos(a)*cos(.192f)
+        val sx=cos(.4091f)*cx+sin(.4091f)*sin(.192f)
+        val sy=cos(.4091f)*sin(.192f)-sin(.4091f)*cx
+        val sz=-sin(a)*cos(.192f)
+        rotate("SunHand",y=atan2(sx,sz)*DEG)
+        val phaseMoon=orbit/DEG
+        val mx=cos(.063f)*cos(phaseMoon)
+        val mz=-sin(.241f)*sin(.063f)*cos(phaseMoon)-cos(.241f)*sin(phaseMoon)
+        rotate("MoonHand",y=atan2(mx,mz)*DEG)
+        val py=cos(.241f)*sy+sin(.241f)*sz
+        val pz=-sin(.241f)*sy+cos(.241f)*sz
+        val x=cos(.063f)*sx-sin(.063f)*py
+        val y=sin(.063f)*sx+cos(.063f)*py
+        rotate("LunaYaw",y=atan2(-pz,x)*DEG-orbit)
+        rotate("LunaRise",z=asin(y.coerceIn(-1f,1f))*DEG)
+        show("Aurora",phase!=1)
+        show("AuroraEast",phase==2)
+        rotate("Aurora",1.0313f*sin(1.363f*t),5.2712f*sin(.718f*t),1.2032f*cos(.95f*t))
+        rotate("AuroraEast",.6303f*cos(.887f*t),-8.9954f*cos(.569f*t),1.4897f*sin(1.67f*t))
         show("Terra",phase==0)
         show("FullDay",phase==1)
         show("NightLights",phase==2)
@@ -314,6 +360,7 @@ internal class MiniMotion(private val root:Entity) {
         show("NightVapor",phase==2)
         show("Clouds",toy.d.b("clouds",true))
         val satellite=toy.d.b("moon",true)
+        show("MoonHand",satellite)
         show("MoonPath",satellite)
         show("LunarOrbit",satellite)
     }

@@ -34,7 +34,9 @@ const swatches=require('./miniature-atlas.cjs');
 const bakeContact=require('./bake-contact.cjs');
 function bake(id,variant){
  const make=new Function(read('kit')+'\n'+read(scenes[id])+'\nreturn studio;')();
- const s=make(T,id,true,{season:variant,species:variant});
+ const lunarHeight=id===114||id===116?fs.readFileSync(path.join(assets,'scenes/luna.bin')):null;
+ const earthHeight=lunarHeight?fs.readFileSync(path.join(__dirname,'planet-maps/height.bin')):null;
+ const s=make(T,id,true,{season:variant,species:variant,lunarHeight,earthHeight});
  const g={asset:{version:'2.0',generator:'Islets miniature studio'},scene:0,scenes:[{nodes:[0]}],
    nodes:[],meshes:[],accessors:[],bufferViews:[],buffers:[{}],images:[],textures:[],
    samplers:[{magFilter:9729,minFilter:9729,wrapS:33071,wrapT:33071}],materials:[]};
@@ -167,6 +169,15 @@ function bake(id,variant){
        brdf.metallicFactor=0;brdf.roughnessFactor=.901;
        mat.emissiveFactor=tint.map(c=>c*emission);
        mat.doubleSided=!oneSide
+     }
+     // Preserve view-dependent highlights only in sunlit ocean areas.
+     const mask=m.userData.polish;
+     if(mask){
+       const {data,width,height}=mask.image;
+       if(!textures.has(mask))textures.set(mask,image(png(width,height,Buffer.from(data),4)));
+       const brdf=mat.pbrMetallicRoughness;
+       brdf.metallicRoughnessTexture={index:textures.get(mask)};
+       brdf.metallicFactor=0;brdf.roughnessFactor=1
      }
      materials.set(key,g.materials.length);g.materials.push(mat)
    }

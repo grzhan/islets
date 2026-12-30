@@ -27,7 +27,9 @@ function radius(o,pivot=origin){
  });
  return max
 }
-const s=create(T,116,true,{}),e=create(T,114,true,{});
+const lunarHeight=fs.readFileSync(path.join(dir,'assets/scenes/luna.bin'));
+const earthHeight=fs.readFileSync(path.join(__dirname,'planet-maps/height.bin'));
+const s=create(T,116,true,{lunarHeight,earthHeight}),e=create(T,114,true,{lunarHeight,earthHeight});
 const get=(s,id)=>{const n=s.root.getObjectByName(id);assert(n,id);return n};
 const find=id=>get(s,id);
 const pose=(s,t,options)=>{Object.assign(s.state,options);s.draw(t);s.root.updateMatrixWorld(true)};
@@ -81,3 +83,60 @@ for(const light of [0,1,2])for(const moon of [true,false])for(const clouds of [t
  tests++
 }
 console.log(tests+' poses, minimum orbital clearance '+minimum.toFixed(4)+', largest focused body system radius '+maxFocus.toFixed(4));
+// The two indicators, terminator and near side use different frames.
+// Exercise the 360-degree seam, burst taps and the frozen pose too.
+const ePart=name=>get(e,name),unit=(x,y,z)=>new T.Vector3(x,y,z);
+const direction=(part,v)=>v.transformDirection(ePart(part).matrixWorld);
+const groundVec=v=>v.setY(0).normalize();
+let clearance=Infinity,drift=0,lastAngle=0;
+const phaseTap=new Set([17,72,73,76,79,92,95,111,120,130,133,414]);
+for(let i=0;i<1200;i++){
+ const t=i*.03391;
+ if(phaseTap.has(i))e.tap();
+ pose(e,t,{light:i%3,clouds:true,moon:true});
+ const moon=ePart('MoonBall').getWorldPosition(unit(0,0,0));
+ const sunlight=direction('Globe',unit(Math.cos(.305)*Math.cos(.192),Math.sin(.192),-Math.sin(.305)*Math.cos(.192)));
+ const shadow=direction('LunaRise',unit(1,0,0));
+ // Verify matching sunlight and that longitude zero faces the Earth.
+ assert(shadow.distanceTo(sunlight)<1e-6);
+ assert(direction('Luna',unit(1,0,0)).dot(moon.clone().normalize())<-.99999);
+ assert(direction('SunHand',unit(0,0,1)).distanceTo(groundVec(sunlight))<1e-6);
+ assert(direction('MoonHand',unit(0,0,1)).distanceTo(groundVec(moon.clone()))<1e-6);
+ if(i%29===0)ePart('MoonPath').traverse(o=>{
+   if(!o.isMesh)return;
+   const pts=o.geometry.attributes.position;
+   for(let j=0;j<pts.count;j++){
+     coord.fromBufferAttribute(pts,j).applyMatrix4(o.matrixWorld);
+     clearance=Math.min(clearance,coord.distanceTo(moon)-.2126)
+   }
+ });
+ const angle=ePart('Globe').rotation.y;
+ if(i){
+   const move=Math.atan2(Math.sin(angle-lastAngle),Math.cos(angle-lastAngle));
+   assert(move>=0 && move<.46,'Discontinuous globe bearing at '+i);
+   drift=Math.max(drift,move)
+ }
+ lastAngle=angle;
+}
+assert(clearance>.33);
+pose(e,54,{frozen:true,angle:315});
+e.tap();pose(e,54,{moon:false});
+assert(!ePart('MoonHand').visible);
+assert(Math.abs(ePart('Globe').rotation.y-(150+54*3.163)*Math.PI/180)<1e-6);
+const heights=ePart('FullDay').geometry.attributes.position;
+let peak=0;
+for(let j=0;j<heights.count;j++)peak=Math.max(peak,coord.fromBufferAttribute(heights,j).length());
+assert(peak>1.257 && peak<1.262,'Relief must fit under the cloud shell');
+const materials=new Set();
+e.root.traverse(o=>{
+ if(!o.isMesh)return;
+ for(const tile of [o.material.specularMap,o.material.map]){
+   if(!tile||materials.has(tile))continue;
+   materials.add(tile);
+   tile.addEventListener('dispose',()=>materials.delete(tile))
+ }
+});
+assert(materials.size>=10);
+e.release();
+assert.equal(materials.size,0);
+console.log('1200 Earth poses, minimum lunar gap',clearance.toFixed(4),'largest turn',drift.toFixed(4),'highest land radius',peak.toFixed(4));

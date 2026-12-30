@@ -391,7 +391,7 @@ function loadFrame(){
  dispose();
  const n=++iteration,{id,scene,thumb,title}=active;
  const volume=id>110;
- const canvasData=id===36?moon:id===37?sky:id===114||id===116?orbits:{};
+ const canvasData=id===36?moon:id===37?sky:id===114||id===116?{...orbits,terrain:moon.terrain}:{};
  window.model={id,volume,initial:{...s},start:id===115&&s.thunder?5.55:1.74,demo:true,gpu:!volume&&!software,...canvasData};
  const source=['three.min','kit',scene,...(volume?['backdrop']:['gpu',scene+'.gpu']),'viewer'].map(n=>code[n]).join('\n;\n');
  $('#poster').src=thumb;$('#poster').hidden=false;
