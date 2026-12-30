@@ -15,6 +15,9 @@ The constellation lines and compact star catalog are adapted from d3-celestial
 by Olaf Frohn. Hipparcos positions are rounded in the compact file. Apparent
 magnitudes and B-V colour indices are quantized for an illustrative display.
 https://github.com/ofrohn/d3-celestial
+Vernacular names and Bayer designations use a subset of starnames.json
+with short Chinese aliases for several common bright stars.
+https://github.com/ofrohn/d3-celestial/blob/master/data/starnames.json
 https://github.com/ofrohn/d3-celestial/blob/master/data/stars.6.json
 https://github.com/ofrohn/d3-celestial/blob/master/data/constellations.lines.json
 

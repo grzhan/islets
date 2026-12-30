@@ -34,7 +34,7 @@ const nameSource=utf('app/src/main/java/dev/goldpulse/TimeSky.kt').split('val st
 const names=Object.fromEntries([...nameSource.matchAll(/"(\w+)" to "([^"]+)"/g)].map(([,n,x])=>[n,x+'座']));
 assert.equal(Object.keys(names).length,88);
 const moon={replay:JSON.parse(utf('tools/showcase/eclipse.json')),map:[uri(scenes+'lroc.jpg'),uri(scenes+'lola.png')],terrain:raw(scenes+'luna.bin')};
-const sky={stars,names,catalog:raw(scenes+'hip.bin'),galaxy:uri(scenes+'milkyway.jpg')};
+const sky={stars,names,labels:JSON.parse(utf(scenes+'labels.json')),catalog:raw(scenes+'hip.bin'),galaxy:uri(scenes+'milkyway.jpg'),hills:uri(scenes+'ridge.webp')};
 const files=['clouds.png','earth.jpg','lroc_color_2k.jpg',...fs.readdirSync(path.join(__dirname,'planet-maps','orbit')).filter(n=>n!=='sun.jpg'&&/\.(png|jpg)$/.test(n)).sort().map(n=>'orbit/'+n)];
 const planetDEM=Object.fromEntries(['mercury','mars','ring'].map(n=>[n,raw(maps+n+'.bin')]));
 const orbits={earthGrid:raw(maps+'height.bin'),planetDEM,textures:Object.fromEntries(files.map(k=>[k,uri(maps+k)]))};

@@ -108,6 +108,7 @@ private object SceneFiles {
         return source.get(name)?:context.assets.open("scenes/$name").use {
             val mime=when(name.substringAfterLast('.')){
                 "png"->"data:image/png;base64,"
+                "webp"->"data:image/webp;base64,"
                 "bin"->""
                 else->"data:image/jpeg;base64,"
             }
@@ -127,14 +128,17 @@ private object SceneFiles {
         // Only numeric/boolean state is used in the page. The fixed placeholder
         // origin provides a secure context without WebView file or network access.
         val config=obj("id" to card.id,"initial" to card.props,"gpu" to !glOnly)
-        if(card.id==37)config.put("catalog",data(context,"hip.bin")).put("galaxy",data(context,"milkyway.jpg"))
+        if(card.id==37)config.put("catalog",data(context,"hip.bin")).put("galaxy",data(context,"milkyway.jpg")).put("hills",data(context,"ridge.webp"))
         if(card.id==36){
             config.put("map",org.json.JSONArray(listOf(data(context,"lroc.jpg"),data(context,"lola.png"))))
             config.put("terrain",data(context,"luna.bin"))
         }
         val raw=buildString {
             append("window.CONFIG=");append(config);append(";\n")
-            if(card.id==37)append("window.CONFIG.stars="+text(context,"stars.json")+";\n")
+            if(card.id==37){
+                append("window.CONFIG.stars="+text(context,"stars.json")+";\n")
+                append("window.CONFIG.labels="+text(context,"scenes/labels.json")+";\n")
+            }
             for(n in listOf("three.min","kit",file,"gpu","$file.gpu","viewer")){
                 append(text(context,"scenes/$n.js"));append("\n;\n")
             }

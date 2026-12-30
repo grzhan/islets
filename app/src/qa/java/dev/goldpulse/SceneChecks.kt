@@ -295,11 +295,27 @@ internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Pale
                     check(kotlin.math.abs(inspect.getDouble("latitude")-inspect.getDouble("aim"))<.0001)
                 }
                 checkDome(0)
+                tap(id,"星名");checkDome(0);snap("namedSky")
+                suspend fun firstName()=content.pages().single().inspect("""JSON.stringify((()=>{
+                    const a=currentScene.atlas,t=a.texts[0];
+                    return {count:a.targets.length,pin:a.pin,bodies:currentScene.state.bodies.length,
+                        key:t?.key,x:(t?.x+t?.w/2)/a.w,y:(t?.y+t?.h/2)/a.h}
+                })())""")
+                val target=firstName()
+                log("Sky marker "+target)
+                check(target.getInt("count")>0 && target.getInt("bodies")==18)
+                touch(21+218*target.getDouble("x").toFloat(),63+218*target.getDouble("y").toFloat())
+                checkDome(0)
+                check(firstName().getInt("pin")==target.getInt("key"))
+                snap("starPin")
                 tap(id,"全部连线  ›");checkDome(1);snap("selectedStars")
                 tap(id,"仅选中星座  ›");checkDome(2);snap("skyOnly")
+                check(firstName().getInt("count")==0)
                 tap(id,"纯净星空  ›");checkDome(0)
                 tap(id,"放大");delay(420);checkDome(0)
                 snap("large37")
+                tap(id,"星名");checkDome(0);snap("largeNamed")
+                tap(id,"星名");checkDome(0)
                 val dragBefore=content.pages().single().inspect().optInt("touches")
                 touch(257f,158f,-82f,-85f)
                 checkDome(0);snap("pan37")
@@ -310,7 +326,7 @@ internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Pale
                 check(pad.v.n("cursor")>0)
                 tap(id,"现在");checkDome(0)
                 check(pad.v.n("cursor")==0)
-                tap(id,"俯视");delay(390);check(content.pages().isEmpty())
+                tap(id,"俯视");delay(390);check(content.pages().isEmpty());snap("skyDial")
                 tap(id,"仰望");ready()
                 checkDome(0)
                 return

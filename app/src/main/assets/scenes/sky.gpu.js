@@ -145,16 +145,21 @@ gpuPipelines[36]=s=>({
 gpuPipelines[37]=s=>({
  ordered:true,composite:true,
  async images(device){
-   const source=s.uniform.milkyWay.value.image;
-   const size=[source.naturalWidth,source.naturalHeight];
-   const texture=device.createTexture({size,format:'rgba8unorm',usage:GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.RENDER_ATTACHMENT});
-   device.queue.copyExternalImageToTexture({source,flipY:true},{texture},size);
+   const entries=[s.uniform.milkyWay,s.uniform.ridge].map(t=>{
+     const source=t.value.image,size=[source.naturalWidth,source.naturalHeight];
+     const texture=device.createTexture({size,format:'rgba8unorm',usage:GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING|GPUTextureUsage.RENDER_ATTACHMENT});
+     device.queue.copyExternalImageToTexture({source,flipY:true},{texture},size);
+     return {resource:texture.createView(),texture:{}}
+   });
    const sampler=device.createSampler({minFilter:'linear',magFilter:'linear',addressModeU:'repeat'});
-   return [{resource:texture.createView(),texture:{}},{resource:sampler,sampler:{}}]
+   return [...entries,{resource:sampler,sampler:{}}]
  },
  bindings:`
    @group(1) @binding(0) var milkyWay:texture_2d<f32>;
-   @group(1) @binding(1) var mapSampler:sampler;
+   @group(1) @binding(1) var ridge:texture_2d<f32>;
+   @group(1) @binding(2) var mapSampler:sampler;
+   fn terrainAt(p:vec2f)->vec3f{return textureSampleLevel(ridge,mapSampler,p,0.).rgb;}
+
    fn skyColor(p:vec2f)->vec3f{return textureSampleLevel(milkyWay,mapSampler,p,0.).rgb;}
  `,
  update(a){
@@ -171,7 +176,9 @@ gpuPipelines[37]=s=>({
        let st=v.uv;
        let dir=v.world;
        let category=kind.y;
-       let edge=min(.74,.583*fwidth(st.y));
+       let pixel=fwidth(st);
+       let edge=min(.74,.583*pixel.y);
+       let blur=1.+min(4.1,4.42*dot(pixel,pixel));
        let r=length(st);
        let dist=abs(st.y);
        if(dir.y<-.0015&&category<4.5){discard;}
@@ -181,10 +188,11 @@ gpuPipelines[37]=s=>({
          let k=clamp((6.36-kind.x)/6.36,0.,1.);
          let tint=mix(vec3f(.51,.694,1.),vec3f(1.,.935,.81),smoothstep(-.23,.61,kind.z));
          let rgb=mix(tint,vec3f(1.,.477,.204),smoothstep(.61,1.68,kind.z));
-         let core=(.327+1.283*k)*exp(-78.*r*r);
-         let halo=(.124+.489*k*k)*exp(-5.86*r);
+         // Integrate a nearly subpixel star over the pixel footprint.
+         let core=(.427+1.27*k)*exp(-80.*r*r/blur)/pow(blur,.69);
+         let halo=(.126+.523*k*k)*exp(-5.34*r);
          let beam=(exp(-33.*abs(st.x))+exp(-33.*abs(st.y)))*max(0.,1.-r);
-         let glint=beam*.496*smoothstep(.59,.992,k);
+         let glint=beam*.434*smoothstep(.59,.992,k);
          let brightness=core+halo+glint;
          let air=.42+.58*smoothstep(-.001,.189,dir.y);
          return vec4f((rgb*brightness+vec3f(.321)*core*core)*air,0.);
@@ -208,7 +216,7 @@ gpuPipelines[37]=s=>({
            let beamStrength=.724*coverage+.188*exp(-2.83*dist);
            return vec4f(vec3f(1.,.716,.343)*beamStrength,beamStrength*.83);
          }
-         let wire=(1.-smoothstep(.18-edge,.18+edge,dist))*.436;
+         let wire=(1.-smoothstep(.18-edge,.18+edge,dist))*.324;
          return vec4f(vec3f(.419,.689,.916)*wire,wire*.593);
        }
        if(category<4.5){
@@ -216,7 +224,10 @@ gpuPipelines[37]=s=>({
          let chart=(1.-smoothstep(.246-edge,.246+edge,dist))*.204;
          return vec4f(vec3f(.418,.679,.801)*chart,chart*.69);
        }
-       if(category<5.5){return vec4f(.393,.646,.726,.71);}
+       if(category<5.5){
+         let etched=(1.-smoothstep(.32-edge,.32+edge,dist))*.51;
+         return vec4f(vec3f(.576,.829,1.)*etched,etched*.88);
+       }
        if(kind.x<.5){return vec4f(1.,.72,.382,.926);}
        return vec4f(.701,.898,1.,.89);
  `,
@@ -245,26 +256,22 @@ gpuPipelines[37]=s=>({
      let field=skyColor(mapUV)*.56+.22*(skyColor(mapUV+da)+skyColor(mapUV-da));
      let band=dot(field,vec3f(.31,.56,.13));
      let dusk=mix(vec3f(.022,.034,.097),vec3f(.025,.103,.191),pow(1.-clamp(h,0.,1.),1.72));
-     let dust=mix(vec3f(.367,.419,.714),vec3f(.763,.509,.366),smoothstep(.18,.57,band));
+     let dust=mix(vec3f(.389,.457,.788),vec3f(.867,.61,.416),smoothstep(.18,.57,band));
      let stars=field*dust+vec3f(.068,.127,.209)*band;
      let clarity=.416+.584*smoothstep(.0,.322,h);
-     let celestial=dusk+stars*clarity*(.98+guide*.149);
-     let air=vec3f(.128,.227,.287)*exp(-11.8*abs(h))+vec3f(.244,.104,.082)*exp(-35.*abs(h));
-     // A continuous landscape below the geometric horizon. Its azimuth
-     // belongs to the observer, and never drifts with the star field.
+     let celestial=dusk+stars*clarity*(1.12+guide*.153);
+     let air=vec3f(.137,.197,.285)*exp(-10.1*abs(h))+vec3f(.199,.071,.048)*exp(-28.*abs(h));
+     // Fixed to the observer. The cylindrical panorama has horizontal
+     // coordinates in turns and vertical coordinates in tangent altitude.
      let az=atan2(dot(ray,east),dot(ray,south));
-     let crag=.026*sin(4.*az)+.013*sin(13.*az+.63)+.007*cos(38.*az)
-       +.004*sin(87.*az+1.37)+.0022*cos(193.*az);
-     let sierra=-.069+crag-.008*sin(7.*az+.41);
-     let heights=-.17+.045*sin(2.*az-.61)+.016*sin(11.*az)+.013*cos(33.*az+1.)-crag*.34;
-     let trees=-.241+.057*sin(6.*az+.86)+.015*cos(16.*az)-.006*sin(44.*az)+.007*cos(160.*az)*sin(312.*az);
-     let mist=mix(vec3f(.13,.206,.378),vec3f(.417,.457,.601),exp(11.*min(0.,h)));
-     let farBlue=mix(vec3f(.113,.152,.257),vec3f(.19,.285,.427),smoothstep(0.,.13,sierra-h));
-     let midBlue=mix(vec3f(.047,.084,.167),vec3f(.123,.181,.236),smoothstep(0.,.12,heights-h));
-     let ground=mix(vec3f(.013,.021,.052),vec3f(.046,.073,.113),exp(-9.*max(0.,trees-h)));
-     let land=mix(ground,midBlue,smoothstep(trees-.003,trees+.003,h));
-     let below=mix(mix(land,farBlue,smoothstep(heights-.003,heights+.003,h)),mist,smoothstep(sierra-.003,sierra+.002,h));
-     let c=mix(below,celestial+air,smoothstep(-.014,.0001,h));
+     let depth=max(0.,-h)/sqrt(max(.0001,1.-h*h))/.756;
+     let coord=vec2f(.5+az*.159154943,1.-min(depth,.999));
+     // Filter the narrow forest silhouettes and harbour lights on small panels.
+     let tap=vec2f(.000164,.00087);
+     let ground=.58*terrainAt(coord)+.21*(terrainAt(coord+tap)+terrainAt(coord-tap));
+     let land=mix(ground,vec3f(.009,.016,.039),smoothstep(.724,1.016,depth));
+     let c=mix(land,celestial+air,smoothstep(-.009,.003,h));
+
      return vec4f(c,1.);
  `
 });

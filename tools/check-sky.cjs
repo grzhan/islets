@@ -18,7 +18,10 @@ assert.equal(names.size,88);
 for(const code of names.keys())assert(host.includes('"'+code+'" to "'),code);
 class DummyImage {async decode(){}}
 const catalog=fs.readFileSync(path.join(dir,'scenes/hip.bin')).toString('base64');
-const create=new Function('Image','window',read('scenes/kit.js')+read('scenes/sky.js')+'\nreturn studio;')(DummyImage,{CONFIG:{stars,catalog}});
+const labels=JSON.parse(read('scenes/labels.json'));
+assert.equal(new Set(labels.map(p=>p[1])).size,88);
+assert.equal(new Set(labels.map(p=>p[0])).size,labels.length);
+const create=new Function('Image','window',read('scenes/kit.js')+read('scenes/sky.js')+'\nreturn studio;')(DummyImage,{CONFIG:{stars,catalog,labels}});
 const scene=create(T,37,false,{});
 assert.equal(scene.catalogSize,5044);
 let count=0,clipped=0,largest=0,examples=[],unique=new Set();
@@ -57,4 +60,43 @@ console.log(unique.size,'figures,',count,'visible fields. Clipped',clipped,examp
 assert.equal(unique.size,88);
 assert.equal(clipped,0);
 assert(largest<.9);
+
+// Exercise the label layout without a browser. Real font rasterisation,
+// touch routing and GPU switching are separately covered by SceneChecks.
+const pen=new Proxy({measureText:t=>({width:t.length*13}),createRadialGradient:()=>({addColorStop(){}})},
+ {get:(obj,k)=>obj[k]??(()=>{})});
+const surface={setAttribute(){},style:{},remove(){},getContext:()=>pen};
+global.document={body:{appendChild(){}},createElement:()=>surface};
+global.devicePixelRatio=2;
+let frames=0,taps=0,labelsSeen=0;
+const marked=new Set();
+for(const [w,h] of [[218,218],[452,286]]){
+ global.innerWidth=w;global.innerHeight=h;
+ scene.view.aspect=scene.camera.aspect=w/h;
+ for(const [code,{id}] of names)for(const lat of [-74,0,31.2,58]){
+    Object.assign(scene.state,{lat,lst:(id*137.5+360)%360,choice:id,labels:true,guide:frames%2});
+    scene.reset();scene.draw();frames++;
+    const a=scene.atlas;
+    for(const p of a.targets){
+      assert(p.hor.y>0 && p.x>=0&&p.y>=0&&p.x<=w&&p.y<=h);
+      marked.add(p.key)
+    }
+    for(const [i,t] of a.texts.entries()){
+      assert(t.x>=0&&t.y>=0&&t.x+t.w<=w&&t.y+t.h<=h,code);
+      for(const b of a.texts.slice(0,i))
+        assert(b.x+b.w<=t.x||t.x+t.w<=b.x||b.y+b.h<=t.y||t.y+t.h<=b.y,code);
+      labelsSeen++;
+      scene.tap((t.x+t.w/2)/w,(t.y+t.h/2)/h);
+      assert.equal(a.pin,t.key);
+      scene.draw();
+      const pin=a.texts[0];
+      assert.equal(pin.key,t.key);assert(pin.x+pin.w<=w&&pin.y+pin.h<=h);
+      scene.tap((pin.x+pin.w/2)/w,(pin.y+pin.h/2)/h);
+      assert.equal(a.pin,null);scene.draw();taps+=2
+    }
+ }
+}
+scene.state.guide=2;scene.draw();assert.equal(scene.atlas.targets.length,0);
+assert(marked.size===labels.length&&frames===704&&labelsSeen>2000);
+console.log(frames,'dome fields,',marked.size,'stars,',labelsSeen,'labels,',taps,'taps');
 scene.release();

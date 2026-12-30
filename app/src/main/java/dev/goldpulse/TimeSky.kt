@@ -399,7 +399,7 @@ private fun Face.constellations() {
             val x=cos(d)*cos(a);val y=cos(d)*sin(a);val z=sin(d)
             fun coord(i:Int)=x*m[0][i]+y*m[1][i]+z*m[2][i]
             val h=coord(2)
-            val pt=if(h<=0)null else PointF(130+(97*coord(1)).toFloat(),172-(97*coord(0)).toFloat())
+            val pt=SkyDial.position(coord(0),coord(1),h)
             list.add(pt to h)
         }
     }
@@ -408,31 +408,33 @@ private fun Face.constellations() {
     val selected=v.s("star").takeIf{it in names}?:names.firstOrNull{it in famous}?:names.firstOrNull()
     val dome=d.b("dome",true)
     val style=d.n("guide").coerceIn(0,2)
-    dot(130f,172f,109f,col("111D39"));glow(130f,172f,107f,col("70446C9C"))
-    for(r in listOf(50f,86.6f,100f))dot(130f,172f,r,col("264AA8F8"),1f)
+    SkyDial.base(this,m,!dome)
     for((k,list)in stars) {
         var prev:PointF?=null
         val chosen=k==selected
-        val color=if(chosen)col("FFCD72")else col("6072B6F6")
+        val color=if(chosen)col("FFCD72")else col("5082BDEF")
         for((p,_)in list) {
             if(p!=null) {
-                if(prev!=null)line(prev.x,prev.y,p.x,p.y,color,if(chosen)2f else .7f)
-                dot(p.x,p.y,if(chosen)2.6f else .95f,if(chosen)color else col("E0E8F9FF"))
+                if(prev!=null)line(prev.x,prev.y,p.x,p.y,color,if(chosen)1.5f else .59f)
+                if(chosen||dome)dot(p.x,p.y,if(chosen)2f else .84f,if(chosen)color else col("E0E8F9FF"))
             }
             prev=p
         }
     }
-    for((j,t) in "北西南东".withIndex()){
-        val a=PI*j/2
-        middle(t.toString(),177-(98*cos(a)).toInt(),13,Color.WHITE,26,130+(98*sin(a)).toInt())
-    }
+    if(!dome)SkyDial.stars(this,m)
     if(dome) {
         val horizon=JSONArray()
         for(i in listOf(1,2,0))for(j in 0..2)horizon.put(m[j][i]*(if(i==2)1.0 else -1.0))
         val choice=lines.firstOrNull{it.name==selected}?.id?:0
-        view3D("拖动环视，点图对准星座",obj("choice" to choice,"horizon" to horizon,"guide" to style,"reset" to v.n("aim")),
-            x=21,y=63,width=218,height=218)
-        btn("俯视",182,12,81,42,0,16){d.set("dome" to false);v.set("enlarged" to false)}
+        val labels=d.b("labels")&&style!=2
+        val objects=if(labels)JSONArray(SkyEphemeris.coordinates(at,city.lat,city.lon)) else JSONArray()
+        view3D(if(labels)"点亮星看方位，点空白对准星座" else "拖动环视，点图对准星座",
+            obj("choice" to choice,"horizon" to horizon,"guide" to style,"reset" to v.n("aim"),
+                "labels" to labels,"bodies" to objects),x=21,y=63,width=218,height=218)
+        btn("星名",126,12,63,42,if(labels)2 else 0,16){
+            d.set("labels" to !labels,"guide" to if(style==2)1 else style)
+        }
+        btn("俯视",196,12,67,42,0,16){d.set("dome" to false);v.set("enlarged" to false)}
     }else{
         btn("仰望",265,12,86,42,2,16){d.set("dome" to true)}
         action("仰望星空",21,63,218,218){d.set("dome" to true)}
@@ -443,7 +445,9 @@ private fun Face.constellations() {
         v.set("star" to names[it]);v.add("aim")
         if(style==2)d.set("guide" to 1)
     }}
-    if(dome)btn(listOf("全部连线","仅选中星座","纯净星空")[style]+"  ›",265,155,174,40,0,16){d.cycle("guide",3)}
+    if(dome)btn(listOf("全部连线","仅选中星座","纯净星空")[style]+"  ›",265,155,174,40,0,16){
+        if(style==1)d.set("guide" to 2,"labels" to false)else d.cycle("guide",3)
+    }
     else middle("点图仰望  ·  拖动时间",181,15,muted,208,352)
     line(250f,225f,450f,225f,fade(accent,92),4f)
     dot(350f+delta*100f/12,225f,9f,accent)
