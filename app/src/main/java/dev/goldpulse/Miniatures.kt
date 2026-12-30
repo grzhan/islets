@@ -250,6 +250,8 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
             // above the bowl when a tap feeds an already strong updraft.
             val spanLocal=when(id){
                 111->Vector3(3.35f,3.5f,3.35f)
+                // Use one origin for the tray even when seasonal bounds differ.
+                113->Vector3(4.52f,3.61f,4.52f)
                 114->Vector3(3.93f,3.05f,3.93f)
                 116->Vector3(11.72f,8.64f,11.72f)
                 // Ears and the waving tail clear the window during a full hop.
@@ -260,6 +262,7 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
             }
             val center=when(id){
                 111->Vector3(0f,1.48f,0f)
+                113->Vector3(0f,1.731f,0f)
                 114->Vector3(0f,-.121f,0f)
                 116->Vector3(0f,0f,0f)
                 117->Vector3(0f,1.32f,0f)

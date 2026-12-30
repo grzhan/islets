@@ -108,7 +108,24 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
                     check(pose("Shimmer").position!=glints && pose("Hermit").position!=crab)
                     part("Shaft");part("Stride0");part("Stride1")
                 }
-                113->{check(visible("Rain"));animate(5f);check(!visible("Rain"))}
+                113->{
+                    check(visible("Rain"))
+                    fun pose(name:String)=checkNotNull(part(name).components[TransformComponent::class.java])
+                    for(j in 0 until 17){
+                        val landing=1.082f+.078f*j
+                        animate(landing-.002f)
+                        check(visible("Drop$j") && !visible("Impact$j"))
+                        check(pose("Drop$j").position.y in 0f.. .011f)
+                        val center=pose("Line$j").position
+                        animate(landing+.103f)
+                        check(!visible("Drop$j") && visible("Impact$j"))
+                        val impact=pose("Impact$j")
+                        check(impact.scaleVector.y>.5f && impact.position.x==center.x && impact.position.z==center.z)
+                        check(kotlin.math.abs(impact.position.y-center.y-.002f)<.001f)
+                    }
+                    animate(5f)
+                    check(!visible("Rain") && !visible("Moisture"))
+                }
                 114->{
                     check(visible("LunarOrbit") && visible("MoonPath") && visible("Clouds"))
                     fun angle(name:String)=checkNotNull(part(name).components[TransformComponent::class.java]).eulerAngles
@@ -252,11 +269,20 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
                 val count=if(i==117)5 else 4
                 toy.playing=false
                 val first=toy.variant
-                val rounds=if(start==end)2 else 1
+                val rounds=when{
+                    start!=end->1
+                    i==113 && !app.groups.enabled->7
+                    else->2
+                }
+                val tray=if(i==113)checkNotNull(toy.rig?.components?.get(TransformComponent::class.java)) else null
+                val origin=tray?.position
+                val fixedScale=tray?.scaleVector
                 fun memory(label:String){
                     val info=android.os.Debug.MemoryInfo()
                     android.os.Debug.getMemoryInfo(info)
-                    log("$i $label pssKiB=${info.totalPss} nativeKiB=${android.os.Debug.getNativeHeapAllocatedSize()/1024}")
+                    val graphics=info.getMemoryStat("summary.graphics")
+                    val heap=info.getMemoryStat("summary.java-heap")
+                    log("$i $label graphicsKiB=$graphics heapKiB=$heap pssKiB=${info.totalPss} nativeKiB=${android.os.Debug.getNativeHeapAllocatedSize()/1024}")
                 }
                 memory("initial")
                 repeat(count*rounds){j->
@@ -274,12 +300,40 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
                     if(i==117){
                         part("IrisL");part("IrisR");part("Wish5");part("Snack")
                     }
+                    if(i==113){
+                        val transform=checkNotNull(toy.rig?.components?.get(TransformComponent::class.java))
+                        check(transform.position==origin && transform.scaleVector==fixedScale){"tray moved while switching seasons"}
+                    }
+                    if(i==113 && next!=3){
+                        fun pose(name:String)=checkNotNull(part(name).components[TransformComponent::class.java])
+                        val halo=pose("PoolWave0").position
+                        toy.draw(1.983f)
+                        check(halo!=pose("PoolWave0").position)
+                        if(next==0){
+                            toy.draw(9.821f)
+                            val landed=pose("Butterfly").position
+                            check(kotlin.math.abs(landed.y-.643f)<.001f && pose("Nectar").scaleVector.y>.95f)
+                            toy.eventTime=9.821f
+                            toy.draw(10.251f)
+                            check(pose("Butterfly").position.y>1f && pose("Nectar").scaleVector.y<.2f)
+                            check(visible("WingL") && visible("WingR"))
+                        }else repeat(6){part("Drift$it")}
+                    }
                     if(i==113 && next==3){
                         part("WinterBody");part("WinterTail")
                         val h=checkNotNull(part("WinterHead").components[TransformComponent::class.java])
                         val beforeLook=h.eulerAngles
                         toy.draw(3.51f)
                         check(h.eulerAngles!=beforeLook)
+                        val beak=checkNotNull(part("WinterBeak").components[TransformComponent::class.java])
+                        val beforeCall=beak.eulerAngles
+                        check(!visible("WinterLid0"))
+                        toy.draw(3.305f)
+                        check(visible("WinterLid0") && visible("WinterLid1"))
+                        toy.draw(.689f)
+                        check(!visible("WinterLid0") && !visible("WinterLid1"))
+                        check(beak.eulerAngles!=beforeCall)
+                        part("WinterWing0");part("WinterWing1")
                         repeat(6){part("Drift$it")}
                     }
                     log("$i switched to $next, previous rig valid=${oldRig?.valid}")

@@ -195,15 +195,33 @@ internal class MiniMotion(private val root:Entity) {
             rotate("WinterTail",z=(.083f*cos(1.379f*t)-.32f*peck+.16f*surge*sin(t*7))*DEG)
             rotate("WinterBody",z=(.033f*sin(t*3.04f)+.149f*peck)*DEG)
             size("WinterBody",1f,1f+.031f*sin(t*4.32f),1f)
+            val blink=smooth((cos(1.752f*t+.492f)-.961f)/.037f)
+            val trill=(.5f+.5f*cos(1.631f*t-1.124f)).pow(7)*(.53f+.446f*cos(17*t))
+            rotate("WinterBeak",z=(.229f*trill+.172f*surge*sin(7*t).pow(2))*DEG)
+            repeat(2){i->
+                show("WinterLid$i",blink>.003f)
+                if(blink>.003f)rotate("WinterLid$i",x=180f*(blink-1f))
+                val lift=.048f*sin(t*3.3f)+.381f*surge*sin(8.1f*t).pow(2)
+                rotate("WinterWing$i",x=(if(i==1)lift else -lift)*DEG,z=-.338f*DEG)
+            }
         }
         if(variant==0){
-            val a=t*.69f
-            at("Butterfly",.894f*sin(a)+.117f*sin(3.27f*a),1.246f+.362f*cos(1.76f*a)+.069f*sin(7.31f*t)+.152f*splash,
-                1.144f+.143f*sin(2.12f*a))
-            rotate("Butterfly",x=23f*sin(2.8f*t)-13f,y=82f*cos(a),z=18f*sin(2.63f*a))
-            val flap=26.24f+40.34f*sin(31.231f*t)
+            val phase=t%15f
+            val a=TAU*phase/15f
+            val alarm=smooth(age/.324f)*smooth((3.37f-age)/1.004f)
+            val rest=smooth((phase-7.31f)/1.777f)*smooth((12.917f-phase)/1.804f)*(1-alarm)
+            val free=1-rest
+            val x=.886f*sin(2*a+.084f)+.134f*sin(5*a)
+            val y=1.171f+.238f*cos(3*a+.39f)+.071f*sin(7*a)+.039f*sin(8.42f*t)+.263f*alarm
+            val z=1.143f+.139f*sin(3*a+.164f)
+            at("Butterfly",.727f*rest+x*free,.643f*rest+y*free,.702f*rest+z*free)
+            rotate("Butterfly",x=(-.151f+.096f*sin(2.8f*t))*free*DEG,
+                y=(1.411f*cos(2*a)*free+3.426f*rest)*DEG,z=.238f*sin(2*a+.167f)*free*DEG)
+            val flap=((.433f+.721f*sin(24.33f*t+.151f*sin(5.227f*t)))*free+rest*(.928f+.166f*sin(3.621f*t)))*DEG
             rotate("WingL",z=-flap)
             rotate("WingR",z=flap)
+            size("Nectar",1f,.186f+.779f*rest*rest,1f)
+
         }else repeat(6){i->
             val rate=if(winter).083f+.006f*i else .147f+.01f*(i%3)
             val v=(t*rate+i*.3247f)%1f
@@ -214,19 +232,31 @@ internal class MiniMotion(private val root:Entity) {
             rotate("Drift$i",x=112.3f*sin(t*2.65f+i),y=(a+t*.878f)*DEG%360f,z=(.926f*t+i)*DEG%360f)
             size("Drift$i",sqrt(max(.0001f,sin(v*PI.toFloat()))))
         }
-        show("Rain",age in 0f..2.84f)
-        show("Moisture",age in .87f..3.09f)
-        if(age in 0f..3.09f){
+        if(!winter)repeat(2){i->
+            val u=(.367f*t+.5f*i)%1f
+            val wave="PoolWave$i"
+            size(wave,.041f+1.097f*u)
+            at(wave,.538f,.499f+.011f*sin(u*PI.toFloat()).coerceAtLeast(0f).pow(.46f),.761f)
+        }
+        show("Rain",age>=0f && age<2.974f)
+        show("Moisture",age>=.925f && age<2.983f)
+        if(age in 0f..2.983f){
             repeat(17){i->
-                val a=i*2.393f
-                val u=(age-i*.078f)/1.18f
+                val start=i*.078f
+                val u=(age-start)/1.082f
+                val f=((age-start-1.082f)/.308f).coerceIn(0f,1f)
+                val splashNode="Impact$i"
+                show(splashNode,f>0f && f<1f)
+                if(f>0f && f<1f){
+                    val r=max(.004f,(.238f+.896f*f)*smooth((1f-f)/.081f))
+                    size(splashNode,r,.008f+3.891f*f*(1-f),r)
+                }
                 show("Drop$i",u in 0f..1f)
                 if(u in 0f..1f){
-                    at("Drop$i",1.097f*sin(a),.636f+2.48f*(1-u*u),.754f*cos(a))
-                    size("Drop$i",.362f+.92f*sin(u*PI.toFloat()).coerceAtLeast(0f).pow(.561f))
+                    at("Drop$i",.076f*(1-u)*sin(i*.743f),(2.193f+.064f*(i%3))*(1-u*u),.062f*(1-u)*cos(i*.617f))
+                    size("Drop$i",.312f+1.02f*sin(u*PI.toFloat()).coerceAtLeast(0f).pow(.683f))
                 }
             }
-            size("Moisture",.541f+.693f*((age*2.341f)%1f))
         }
     }
 
