@@ -57,7 +57,7 @@ internal fun MiniatureSession.sample(pointer:Long,entity:Entity?,view:Vector3,ti
     val p=map.local(view)
     if(!down)return touch.move(pointer,p,time)
     val target=map.zone(entity,p)?:return false
-    if(!touch.begin(pointer,target,p,time))return false
+    if(!touch.begin(pointer,target,p,time,id==116 && d.b("focus"),map.normal(entity,target,p)))return false
     touching=true
     if(target.part==Planet && !d.b("focus") && d.n("planet")!=target.index)
         d.set("planet" to target.index)
@@ -85,17 +85,19 @@ internal fun MiniatureSession.letGo(pointer:Long,time:Long){
 }
 
 internal fun MiniatureSession.cancelContact(){
+    val resetPose=touching && !playing && ready && !closed
     touch.cancel()
     touching=false
+    if(resetPose)draw(clock) else effects?.draw(this)
 }
 
 internal fun MiniatureSession.handHint()=when(id){
-    111->"挥手拨火"
+    111->"拂过火焰带起火星"
     112->"划水引鱼 · 点喂"
-    113->"拂叶 · 点水洒水"
+    113->"拂枝 · 点池浇水"
     114->"拨地球或月球"
     115->"拂云 · 碰海面"
-    116->if(d.b("focus"))"拨动 · 点按返回" else "触碰星球看特写"
+    116->if(d.b("focus"))"拨动 · 点按返回" else "拨轨道 · 点星球"
     117->"摸头 · 击掌"
     else->"拨风车 · 触瀑布"
 }

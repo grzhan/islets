@@ -12,6 +12,7 @@ import com.pico.spatial.core.math.Vector3
 import dev.goldpulse.TouchPart.*
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.sqrt
 
 // These are contact surfaces, not the larger bounds used to fit a model and
 // its entire animation envelope in the window. Children inherit the rig's
@@ -66,7 +67,9 @@ internal class MiniSurfaces(
             }
             115->{
                 bind("",Bottle,0,box(1.694f,.39f,1.694f,y=.199f),
-                    sphere(1.245f,y=1.29f),sphere(1.083f,y=1.78f),sphere(.483f,y=2.882f))
+                    box(2.376f,1.939f,.861f,y=1.412f),box(.861f,1.939f,2.376f,y=1.412f),
+                    box(1.753f,1.945f,1.753f,y=1.413f),
+                    sphere(1.252f,y=1.31f),sphere(1.137f,y=1.749f),sphere(.483f,y=2.882f))
                 bind("WeatherVane",Vane,0,box(.849f,.578f,.32f,y=.16f),sphere(.37f,y=-.105f))
             }
             116->{
@@ -91,9 +94,18 @@ internal class MiniSurfaces(
             }
             118->{
                 bind("",Island,0,box(2.61f,.661f,2.485f,y=-.047f),
-                    sphere(.859f,y=-.576f),sphere(.578f,.809f,.686f,-.058f),
-                    box(.593f,1.31f,.463f,.115f,-.38f,1.432f))
-                bind("Gearbox",Sails,0,box(1.498f,1.508f,.184f,0f,1.113f,.624f))
+                    sphere(.859f,y=-.576f),sphere(.578f,.809f,.686f,-.058f))
+                for(lighting in listOf("Sunlit","Moonlit"))
+                    bind(lighting,Falls,0,box(.535f,.75f,.293f,.097f,-.094f,1.39f),
+                        box(.526f,.71f,.267f,.116f,-.754f,1.562f))
+                // Attach the four vanes to the rotating day/night joints.
+                // Space between canvas panels stays open to the fingers.
+                for(blades in listOf("Mill","NightMill"))
+                    bind(blades,Sails,0,sphere(.187f,z=.029f),
+                        box(.308f,.786f,.164f,.054f,.501f,.029f),
+                        box(.308f,.786f,.164f,-.054f,-.501f,.029f),
+                        box(.786f,.308f,.164f,-.501f,.054f,.029f),
+                        box(.786f,.308f,.164f,.501f,-.054f,.029f))
                 bind("TreeTop",Island,0,sphere(.561f))
                 bind("TreeNight",Island,0,sphere(.561f))
             }
@@ -103,7 +115,6 @@ internal class MiniSurfaces(
     fun zone(node:Entity?,p:Tip):TouchZone? {
         val hit=hits[node?.id]?:return null
         return when(hit.part){
-            TouchPart.Island->if(p.z>.991f && p.y<.416f && abs(p.x-.115f)<.558f)TouchZone(TouchPart.Falls) else hit
             TouchPart.Bottle->when{
                 p.y>=2.89f->TouchZone(TouchPart.Vane)
                 p.y<1.461f->TouchZone(TouchPart.Water)
@@ -112,6 +123,29 @@ internal class MiniSurfaces(
             TouchPart.Pet->if(p.y<1.048f && hit.index==0)TouchZone(TouchPart.Belly) else hit
             TouchPart.Pond->if(p.y>.81f)TouchZone(TouchPart.Leaves,-1) else hit
             else->hit
+        }
+    }
+    fun normal(node:Entity?,zone:TouchZone,p:Tip):Tip? {
+        return when(zone.part){
+            Glass->{
+                val sx=4.545f-abs(p.x)
+                val sy=2.21f-abs(p.y+.058f)
+                val sz=2.045f-abs(p.z)
+                when{
+                    sy<minOf(sx,sz)->Tip(0f,1f,0f)
+                    sx<sz->Tip(1f,0f,0f)
+                    else->Tip(0f,0f,1f)
+                }
+            }
+            Pond->Tip(0f,1f,0f)
+            Belly,Sails->Tip(0f,0f,1f)
+            Earth,Moon,Planet->{
+                val center=if(node==null || node===root)Vector3.ZERO else node.convertPositionTo(Vector3.ZERO,root)
+                val x=p.x-center.x;val y=p.y-center.y;val z=p.z-center.z
+                val r=sqrt(x*x+y*y+z*z)
+                if(r>.0001f)Tip(x/r,y/r,z/r) else null
+            }
+            else->null
         }
     }
     fun local(position:Vector3):Tip {

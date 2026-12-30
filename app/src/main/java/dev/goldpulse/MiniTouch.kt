@@ -48,12 +48,15 @@ internal class MiniTouch(val metersPerUnit:Float) {
     var point=Tip(0f,0f,0f)
         private set
     private var start=point
+    private var normal=Tip(0f,0f,0f)
     private var down=0L
     private var last=0L
     private var motionTime=0L
     private var owner:Long?=null
     val pressed get()=owner!=null
     var moved=false
+        private set
+    var stroke=0
         private set
     var age=99f
         private set
@@ -74,23 +77,26 @@ internal class MiniTouch(val metersPerUnit:Float) {
     val moon=Flywheel(1.82f,246f)
     val wheel=Flywheel(1.174f,624f)
     val face=Flywheel(2.04f,351f)
+    val dial=Flywheel(2.31f,226f)
     private var selected:Flywheel?=null
     private var moving=false
     val running get()=pressed || release<4.5f || moving
 
     fun owns(pointer:Long)=pointer==owner
-    fun begin(pointer:Long,hit:TouchZone,p:Tip,time:Long):Boolean {
-        if(!p.finite || pressed)return false
+    fun begin(pointer:Long,hit:TouchZone,p:Tip,time:Long,zoom:Boolean=false,surface:Tip?=null):Boolean {
+        if(!p.finite || pressed || maxOf(abs(p.x),abs(p.y),abs(p.z))*metersPerUnit>.52f)return false
         owner=pointer
+        stroke++
         down=time;last=time;motionTime=time
         start=p;point=p;zone=hit
+        normal=surface?:Tip(0f,0f,0f)
         age=0f;release=0f;amount=.21f
         sweep=0f;push=0f;lift=0f;moved=false
         selected=when(hit.part){
             TouchPart.Earth->globe
             TouchPart.Moon->moon
             TouchPart.Sails->wheel
-            TouchPart.Planet->face
+            TouchPart.Planet->if(zoom)face else dial
             else->null
         }
         selected?.brake()
@@ -117,7 +123,10 @@ internal class MiniTouch(val metersPerUnit:Float) {
                 else (u-x)*51f
             }
             TouchPart.Moon->arc(a.z,a.x,b.z,b.x)
-            TouchPart.Planet->(b.x-a.x)*21f
+            TouchPart.Planet->if(selected===dial){
+                if(min(hypot(a.x,a.z),hypot(b.x,b.z))>1.58f)arc(a.z,a.x,b.z,b.x)
+                else (b.x-a.x)*19f
+            }else (b.x-a.x)*21f
             else->0f
         }
     }
@@ -129,7 +138,14 @@ internal class MiniTouch(val metersPerUnit:Float) {
         // Reject invalid end-of-track coordinates instead of flinging the model.
         if(dis>.172f || p.distance(start)*metersPerUnit>.57f)return false
         last=time
-        if(!moved && p.distance(start)*metersPerUnit<.0037f)return true
+        if(!moved){
+            // A fingertip normally goes a few millimetres *into* an object.
+            // Measure a swipe in the tangent plane, allowing for compression.
+            val x=p.x-start.x;val y=p.y-start.y;val z=p.z-start.z
+            val along=x*normal.x+y*normal.y+z*normal.z
+            val tangent=sqrt(max(0f,x*x+y*y+z*z-along*along))
+            if(tangent*metersPerUnit<.0047f && abs(along)*metersPerUnit<.021f)return true
+        }
         if(dis<.00037f)return true
         moved=true
         val blend=1f-exp(-dt*26f)
@@ -161,7 +177,7 @@ internal class MiniTouch(val metersPerUnit:Float) {
         selected=null
         amount=0f;release=99f;age=99f
         sweep=0f;lift=0f;push=0f
-        globe.brake();moon.brake();wheel.brake();face.brake()
+        globe.brake();moon.brake();wheel.brake();face.brake();dial.brake()
         moving=false
     }
 
@@ -182,6 +198,7 @@ internal class MiniTouch(val metersPerUnit:Float) {
         if(selected!==moon)moon.run(dt)
         if(selected!==wheel)wheel.run(dt)
         if(selected!==face)face.run(dt)
-        moving=globe.rate!=0f||moon.rate!=0f||wheel.rate!=0f||face.rate!=0f
+        if(selected!==dial)dial.run(dt)
+        moving=globe.rate!=0f||moon.rate!=0f||wheel.rate!=0f||face.rate!=0f||dial.rate!=0f
     }
 }

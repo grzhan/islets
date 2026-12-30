@@ -24,6 +24,18 @@ class MiniTouchTest {
         }
     }
 
+    @Test fun pressingIntoGlassDoesNotCountAsASwipe(){
+        val glass=TouchZone(TouchPart.Glass)
+        val z=Tip(0f,0f,1f)
+        input.begin(1L,glass,p,2,surface=z)
+        input.move(1L,p.copy(x=.016f,z=p.z-.136f),29)
+        assertTrue(input.end(1L,98))
+        input.begin(1L,glass,p,116,surface=z)
+        input.move(1L,p.copy(x=.092f,z=p.z-.136f),163)
+        assertFalse(input.end(1L,198))
+        assertFalse(input.begin(1L,glass,p.copy(x=6700f),253,surface=z))
+    }
+
     @Test fun aSecondHandCannotStealTheTouch() {
         assertTrue(input.begin(7L,earth,p,90))
         assertFalse(input.begin(1L,TouchZone(TouchPart.Moon),p,94))
@@ -74,6 +86,19 @@ class MiniTouchTest {
         assertTrue(input.globe.rate<0f)
         input.end(1L,401)
         assertEquals(0f,input.globe.rate,0f)
+    }
+
+    @Test fun orbitDragAndCloseupDoNotShareInertia(){
+        val hit=TouchZone(TouchPart.Planet,4)
+        input.begin(4L,hit,p,2)
+        input.move(4L,p.copy(x=.45f),47)
+        assertFalse(input.end(4L,51))
+        assertTrue(input.dial.angle>0f && input.face.angle==0f)
+        val after=input.dial.angle
+        input.begin(4L,hit,p,83,true)
+        input.move(4L,p.copy(x=-.45f),108)
+        assertFalse(input.end(4L,120))
+        assertTrue(input.dial.angle==after && input.face.angle<0f)
     }
 
     @Test fun wheelFollowsTheShortArcThroughTheBranchCut(){

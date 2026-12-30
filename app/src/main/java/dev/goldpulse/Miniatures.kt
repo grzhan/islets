@@ -148,6 +148,7 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
     var previousTick=0L
     var motion:MiniMotion?=null
     var surfaces:MiniSurfaces?=null
+    var effects:MiniEffects?=null
     var touch=MiniTouch(1f)
     var touching by mutableStateOf(false)
     var feedAt:Float?=null
@@ -209,6 +210,7 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
     fun draw(t:Float) {
         val driver=motion?:return
         driver.draw(this,t)
+        effects?.draw(this)
         frames++
     }
     fun drop(owner:ModelRequest?=null){
@@ -219,7 +221,7 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
         request=null
         val outgoing=rig
         cancelContact()
-        surfaces=null
+        surfaces=null;effects=null
         ready=false;rig=null;motion=null;attachment=null;previousTick=0;variantLoaded=-1
         // SpatialView detaches children on disposal but only weakly
         // tracks them afterwards. These GLBs are never reused by another
@@ -281,7 +283,29 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
                 setScaleVector(Vector3(factor,factor,factor))
                 setPosition(Vector3(-factor*center.x,.046f*span-factor*center.y,-factor*center.z))
             }
+            // Measure the primary GLB before attaching the dormant contact
+            // layer. A ring or a heart must never resize the actual toy.
+            val accentName="touch/${id}_${if(id==113)variant else 0}.glb"
+            val accents=try{
+                val add=app.miniatures.slots.withPermit {
+                    if(!current())return
+                    Entity.loadSuspend("asset://$accentName")
+                }
+                try {
+                    val fx=MiniEffects(next,add,id)
+                    check(next.addChild(add))
+                    fx
+                }finally{
+                    if(add.valid && !add.hasParent())add.destroy()
+                }
+            }catch(e:CancellationException){throw e}
+            catch(e:Exception){
+                Log.w("Islets","Optional touch effects $id",e)
+                null
+            }
+            if(!current() || !currentCoroutineContext().isActive)return
             val contacts=MiniSurfaces(content,next,id,variant)
+            effects=accents
             touch=MiniTouch(factor)
             surfaces=contacts
             content.addEntity(next)

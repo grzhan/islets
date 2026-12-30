@@ -1,0 +1,88 @@
+package dev.goldpulse
+
+import com.pico.spatial.core.ecs.simulation.CollisionCastHitMode
+import com.pico.spatial.core.ecs.simulation.CollisionGroup
+import com.pico.spatial.core.math.Vector3
+import kotlinx.coroutines.delay
+
+// Probe only the volume owned by this test instance. Compare visible-model
+// targets to actual SDK collision hits without injecting global input.
+internal suspend fun probeMiniature(toy:MiniatureSession,log:(String)->Unit){
+    val root=checkNotNull(toy.rig)
+    val scene=checkNotNull(root.scene)
+    val group=CollisionGroup()
+    val id=toy.id
+    if(id==114){toy.d.set("moon" to true);toy.draw(toy.clock)}
+    // Shared Space may keep a newly created volume in CREATED during
+    // wake-up. Its rig exists but its collision scene has not ticked yet.
+    val devices=toy.app.miniatures
+    delay(92)
+    var n=0
+    var matches=0
+    suspend fun cast(label:String,target:Vector3,direction:Vector3=Vector3(0f,0f,-1f)){
+        val length=if(id==116)5.86f else 4.98f
+        val a=Vector3(target.x-direction.x*length,target.y-direction.y*length,target.z-direction.z*length)
+        fun query()=scene.rayCast(a,direction,length*2,CollisionCastHitMode.ALL,group,root).results
+        var hits=query()
+        var retries=0
+        if(label!="empty" && hits.isEmpty()){
+            var shown=0
+            val deadline=android.os.SystemClock.uptimeMillis()+38_000
+            while(hits.isEmpty() && shown<90 && android.os.SystemClock.uptimeMillis()<deadline){
+                retries++
+                if(devices.active(id))shown++
+                delay(if(devices.active(id))28 else 71)
+                hits=query()
+            }
+            log("ray-start $id $label active="+devices.active(id)+" awake=$shown retries=$retries")
+        }
+        if(label!="empty" && hits.isEmpty())error("No active collision for $id $label")
+        val nearest=scene.rayCast(a,direction,length*2,CollisionCastHitMode.NEAREST,group,root).results.firstOrNull()
+        val names=hits.map{if(it.entity.id==root.id)"rig" else it.entity.getName()}.distinct()
+        val p=nearest?.position
+        val first=nearest?.entity
+        val part=if(first?.id==root.id)"rig" else first?.getName()
+        if(label==part && label in names || (label=="empty" && hits.isEmpty() && first==null))matches++
+        n++
+        log("ray $id/$label found $names nearest=${nearest?.entity?.getName()} @ $p")
+    }
+    suspend fun test(name:String,x:Float,y:Float,z:Float,dir:Vector3=Vector3(0f,0f,-1f)){
+        val local=Vector3(x,y,z)
+        val p=if(name=="rig" || name=="empty")local else checkNotNull(root.findEntity(name)).convertPositionTo(local,root)
+        cast(name,p,dir)
+    }
+    when(id){
+        111->{test("rig",0f,1.36f,0f);test("empty",1.44f,2.81f,0f)}
+        112->{test("rig",0f,1.57f,0f);test("rig",1f,-1f,.33f,Vector3(-1f,0f,0f))}
+        113->{
+            test("rig",.53f,.39f,.77f)
+            repeat(8){test("Crown$it",0f,.076f,0f)}
+        }
+        114->{test("rig",0f,0f,0f);test("MoonBall",0f,0f,0f)}
+        115->{test("rig",0f,2.052f,0f);test("WeatherVane",0f,.174f,0f)}
+        116->{
+            toy.d.set("focus" to false);toy.draw(toy.clock)
+            delay(132)
+            test("Sol",0f,0f,0f)
+            repeat(8){test("Disc$it",0f,0f,0f,Vector3(0f,-1f,0f))}
+            toy.d.set("focus" to true,"planet" to 4);toy.draw(toy.clock)
+            delay(132)
+            test("Detail3",0f,0f,0f)
+        }
+        117->{
+            test("Body",0f,.092f,.35f)
+            test("ArmL",-.117f,-.141f,.116f)
+            test("ArmR",.117f,-.141f,.116f)
+            if(toy.variant==0)test("Tuft",0f,.26f,0f)
+            else test("EarL",0f,.253f,0f)
+        }
+        118->{
+            test(if(toy.d.b("night"))"Moonlit" else "Sunlit",.114f,-.68f,1.45f)
+            val mill=if(toy.d.b("night"))"NightMill" else "Mill"
+            test(mill,0f,0f,0f)
+            test(mill,.068f,.673f,0f)
+        }
+    }
+    log("ray-check $id $matches/$n")
+    check(matches==n){"$id incomplete collision checks $matches/$n, active=${devices.active(id)}"}
+}

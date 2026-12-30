@@ -73,7 +73,7 @@ internal class MiniMotion(private val root:Entity) {
             size("Flame$i",1f+.088f*sin(.944f*a),y,1f+.105f*cos(a*.81f))
             val flex=if(i<=3)1f else .74f
             rotate("Flame$i",7.79f*sin(a)+9.3f*flex*gust,
-                40.68f*sin(t*1.61f+i)+23f*wind,7.96f*cos(a*.74f)-12.1f*flex*wind)
+                40.68f*sin(t*1.61f+i)+23f*wind,7.96f*cos(a*.74f)-13.4f*flex*wind)
         }
         repeat(9){i->
             val u=(t*(.73f+i%5*.089f)+i*.28473f)%1f
@@ -593,7 +593,7 @@ internal class MiniMotion(private val root:Entity) {
         val chosen=toy.d.n("planet").coerceIn(0,8)
         val focus=toy.d.b("focus")
         val tilt=toy.d.b("tilt",true)
-        rotate("Ecliptic",x=if(tilt)25f else 0f)
+        rotate("Ecliptic",x=if(tilt)25f else 0f,y=if(focus)0f else toy.touch.dial.angle)
         show("OrbitLines",!focus)
         show("Cassini",!focus)
         show("UranusGuide",!focus)

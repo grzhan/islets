@@ -185,12 +185,13 @@ article{padding:6px;border-radius:21px}#stage{height:clamp(279px,84vw,372px);bor
       </div>
     </div>
     <div id="grid"></div>
-    <p class="caption flex"><i data-icon="cube"></i>空间摆件可在 PICO 共享空间中立体观看。</p>
+    <p class="caption flex"><i data-icon="cube"></i><span id="handCue">空间摆件可在 PICO 共享空间中立体观看。</span></p>
   </aside>
 </main>
 <dialog id="dialog" aria-labelledby="instructions">
   <div class="top"><h2 id="instructions">浮岛 · 离线预览</h2><button class="circle" id="dismiss" aria-label="关闭"><i data-icon="close"></i></button></div>
   <p>用鼠标或手指拖动画面，轻点与场景互动。方向键切换场景，空格键暂停，R 重置视角。切到其他场景后会保留这次打开页面期间的选项。</p>
+  <p>在 PICO 上将空间摆件移到手边，用指尖触碰模型，或直接捏合后拨动。图鉴中拖动用于观察不同角度，指尖触碰效果请在头显中体验。</p>
   <p>7 个平面组件使用应用里的 3D 代码。8 个空间摆件使用生成头显模型的源场景，浏览器显示单眼画面。头显上可绕到物体侧面和背面观察，材质和灯光会有差异。</p>
   <p>这个预览离线运行，天气、月相和星空采用示例状态。星空按所选星座调整示例时角。地球夜灯与行星公转用于展示，比例和速度已调整。投喂、浇水和装扮不会改变头显里的存档。</p>
   <details><summary>版本、素材来源与许可</summary><pre id="credits"></pre></details>
@@ -231,6 +232,16 @@ const defaults={
  109:{pot:0,water:70,growth:3},36:{fraction:.68,waxing:true,phase:34},37:{guide:0},
  111:{heat:1},112:{},113:{season:3},114:{light:0,clouds:true,moon:true,angle:0},
  115:{weather:3,night:false},116:{planet:6,focus:false},117:{species:4},118:{night:false}
+};
+const handCues={
+ 111:'划过火苗，把火星带向一侧。',
+ 112:'沿着玻璃引鱼，轻点投喂。',
+ 113:'轻拂枝叶，点水池浇水。',
+ 114:'拨动地球或月球，松手滑转。',
+ 115:'拂云唤雨，触碰水面摇船。',
+ 116:'拨动轨道，轻点一颗星看特写。',
+ 117:'摸头，碰爪击掌，点肚子逗它玩。',
+ 118:'拨风车，触瀑布，碰小岛惊起海鸥。'
 };
 const tips={
  75:'拖动看炉膛和蜡烛，轻点添一把火。',111:'拖动绕着篝火看，轻点让火星飞起来。',
@@ -484,6 +495,7 @@ function enter(a){
  $('#title').textContent=a.title;
  document.title=a.title+' · 浮岛 3D 图鉴';
  $('#hint').textContent=tips[a.id];
+ $('#handCue').textContent=handCues[a.id]?'戴上 PICO 试试 · '+handCues[a.id]:'空间摆件可在 PICO 共享空间中立体观看。';
  $('#kind').textContent=a.id<111?'平面组件':'空间摆件 · 单眼预览';
  for(const b of grid.children)b.setAttribute('aria-pressed',+b.dataset.id===a.id);
  loadFrame();controls()

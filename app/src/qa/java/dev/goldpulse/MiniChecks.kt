@@ -292,7 +292,8 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
                 }
                 memory("initial")
                 repeat(count*rounds){j->
-                    val oldRig=toy.rig
+                    val oldRig=checkNotNull(toy.rig)
+                    val oldTouch=checkNotNull(oldRig.findEntity("TouchLight"))
                     val cycle=if(i==113)listOf(2,0,1,3) else (0 until count).toList()
                     val next=cycle[(cycle.indexOf(toy.variant)+1)%count]
                     toy.nextVariant()
@@ -343,8 +344,9 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
                         repeat(6){part("Drift$it")}
                     }
                     if(j<count)verifyContacts(toy,::log)
-                    log("$i switched to $next, previous rig valid=${oldRig?.valid}")
-                    check(oldRig!=null && !oldRig.valid){"retired model still active"}
+                    log("$i switched to $next, previous rig valid=${oldRig.valid}")
+                    check(!oldRig.valid){"retired model still active"}
+                    check(!oldTouch.valid){"retired touch layer still active"}
                     if((j+1)%count==0){
                         delay(360)
                         memory("round${(j+1)/count}")

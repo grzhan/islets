@@ -1,6 +1,10 @@
 package dev.goldpulse
 
 import com.pico.spatial.core.ecs.CollisionComponent
+import com.pico.spatial.core.ecs.Entity
+import java.io.File
+import org.json.JSONArray
+import org.json.JSONObject
 import com.pico.spatial.core.ecs.InteractableComponent
 import com.pico.spatial.core.ecs.TransformComponent
 import dev.goldpulse.TouchPart.*
@@ -8,10 +12,11 @@ import kotlin.math.abs
 
 // Real entities and the SDK conversion in a live volume. Replay synthetic
 // finger samples only in the isolated QA package, never read room imagery.
-internal fun verifyContacts(toy:MiniatureSession,log:(String)->Unit) {
+internal suspend fun verifyContacts(toy:MiniatureSession,log:(String)->Unit) {
     check(toy.app.packageName.endsWith(".qa"))
     val rig=checkNotNull(toy.rig)
     val map=checkNotNull(toy.surfaces)
+    checkNotNull(toy.effects){"Missing response rig ${toy.id}"}
     val id=toy.id
     val d=toy.d
     fun entity(name:String)=if(name.isEmpty())rig else checkNotNull(rig.findEntity(name)){name}
@@ -23,6 +28,7 @@ internal fun verifyContacts(toy:MiniatureSession,log:(String)->Unit) {
     toy.eventTime=-60f
     toy.cancelContact()
     toy.draw(31f)
+    probeMiniature(toy,log)
     var total=0
     var now=android.os.SystemClock.uptimeMillis()
     var maxError=0f
@@ -57,7 +63,14 @@ internal fun verifyContacts(toy:MiniatureSession,log:(String)->Unit) {
             advance(1)
         }
         check(toy.touch.moved!=tap)
+        val effect=if(part==Planet || part==Moon || part==Earth || part==Pond)"TouchWave0" else "TouchDot0"
+        check(visible(effect)){"$id/$part inactive $effect"}
+        check(pose(effect).scaleVector.x>.0001f)
         checkHeld()
+        if(id!=116 || !tap){
+            if(part==Pet || part==Leaves || part==Glass || part==Bottle || part==Coals)advance(10)
+            contactPose(toy,part)
+        }
         toy.letGo(22L,now+4L)
         check(!toy.touch.pressed)
         advance(2)
@@ -126,10 +139,15 @@ internal fun verifyContacts(toy:MiniatureSession,log:(String)->Unit) {
         116->{
             d.set("focus" to false)
             toy.draw(31f)
+            val center=entity("Disc4").convertPositionTo(com.pico.spatial.core.math.Vector3.ZERO,rig)
+            val overview=pose("Ecliptic").quaternion
+            stroke("Disc4",Planet,Tip(center.x,center.y,center.z+.29f),dx=.872f,dy=.398f)
+            check(!d.b("focus") && pose("Ecliptic").quaternion!=overview)
             for(i in 0..8){
                 val target=if(i==0)"Sol" else "Disc${i-1}"
                 val zoom=if(i==0)"Sol" else "Detail${i-1}"
-                stroke(target,Planet,Tip(.27f,0f,.31f),tap=true)
+                val anchor=entity(target).convertPositionTo(com.pico.spatial.core.math.Vector3.ZERO,rig)
+                stroke(target,Planet,Tip(anchor.x,anchor.y,anchor.z+.32f),tap=true)
                 check(d.b("focus") && d.n("planet")==i && visible(zoom))
                 val spin=if(i==0)"Sol" else "Spin${i-1}"
                 val before=pose(spin).eulerAngles
@@ -155,10 +173,10 @@ internal fun verifyContacts(toy:MiniatureSession,log:(String)->Unit) {
         118->{
             val mill=if(d.b("night"))"NightMill" else "Mill"
             val before=pose(mill).eulerAngles
-            stroke("Gearbox",Sails,Tip(-.97f,1.919f,.237f),.76f)
+            stroke(mill,Sails,Tip(-.97f,1.919f,.237f),.76f)
             check(toy.touch.wheel.rate<0f && pose(mill).eulerAngles!=before)
             val drop=pose("Fall6").scaleVector
-            stroke("",Falls,Tip(.091f,-.151f,1.487f),.262f){check(pose("Fall6").scaleVector!=drop)}
+            stroke(if(d.b("night"))"Moonlit" else "Sunlit",Falls,Tip(.091f,-.151f,1.487f),.262f){check(pose("Fall6").scaleVector!=drop)}
             val bird=pose("Gull2").position
             stroke("",Island,Tip(.611f,.047f,.717f),.26f){check(pose("Gull2").position!=bird)}
         }
@@ -169,4 +187,29 @@ internal fun verifyContacts(toy:MiniatureSession,log:(String)->Unit) {
     toy.draw(31f)
     toy.playing=old
     log("$id variant=${toy.variant} contacts=$total surfaces=${map.count} maxRoundTripMm=${maxError*1000} OK")
+}
+
+// Only named, synthetic transforms in the model's own coordinates. The rig
+// root and every system or view transform are intentionally excluded.
+private fun contactPose(toy:MiniatureSession,part:TouchPart) {
+    val table=JSONObject()
+    fun capture(node:Entity){
+        val key=node.getName()
+        if(!key.isNullOrEmpty() && !key.startsWith("Part_")){
+            val t=checkNotNull(node.components[TransformComponent::class.java])
+            val p=t.position;val q=t.quaternion;val k=t.scaleVector
+            val values=JSONArray()
+            for(v in floatArrayOf(p.x,p.y,p.z,q.x,q.y,q.z,q.w,k.x,k.y,k.z)){
+                check(v.isFinite())
+                values.put(v.toDouble())
+            }
+            values.put(node.selfEnabled)
+            table.put(key,values)
+        }
+        for(c in node.getChildren())capture(c)
+    }
+    for(node in checkNotNull(toy.rig).getChildren())capture(node)
+    val folder=File(toy.app.filesDir,"qa/contact").apply{mkdirs()}
+    val index=if(toy.id==116)toy.d.n("planet") else toy.variant
+    File(folder,"${toy.id}_${index}_$part.json").writeText(table.toString())
 }
