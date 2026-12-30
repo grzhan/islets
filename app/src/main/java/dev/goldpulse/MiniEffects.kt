@@ -34,6 +34,10 @@ internal class MiniEffects(private val rig:Entity,private val layer:Entity,priva
     private val pieces=Array(when(id){111->10;113->7;114,116->0;117->6;else->8}){
         Piece(layer,"TouchDot$it")
     }
+    private val snow=Array(if(id==115)7 else 0){Piece(layer,"Crystal$it")}
+    private val breeze=Array(if(id==115)3 else 0){Piece(layer,"Breeze$it")}
+    private var boat:HarborMotion?=null
+    private var flurry=false
     private var stroke=0
     private var showing=false
     private var center:Entity?=null
@@ -58,11 +62,42 @@ internal class MiniEffects(private val rig:Entity,private val layer:Entity,priva
                 else->null
             }
         }
+        if(id==115){
+            boat=toy.motion?.harbor
+            flurry=hand.zone.part==Bottle && toy.weather==4
+            weather(hand)
+        }
         if(waves.isNotEmpty()){
             if(id==114 || id==116)locator(toy) else rings(hand)
         }
         for(i in pieces.indices)particle(hand,i)
         if(!showing){layer.enabled=true;showing=true}
+    }
+
+    private fun weather(hand:MiniTouch){
+        val a=hand.age
+        val wave=boat?.wind?:0f
+        for(i in breeze.indices){
+            val q=breeze[i]
+            if(hand.zone.part!=Vane || hand.release>.894f){q.on=false;continue}
+            val u=a*1.69f-i*.219f
+            val f=u-floor(u)
+            val power=hand.amount*(.778f+.222f*sin(f*3.1415927f))
+            val angle=wave*RAD+121f*i-191f*u
+            q.draw(0f,3.601f+.096f*i+.022f*sin(a*6.7f+i),0f,
+                (.29f+.051f*i)*power,3f,angle,-4f)
+        }
+        for(i in snow.indices){
+            val q=snow[i]
+            if(!flurry || hand.release>1.33f){q.on=false;continue}
+            val u=a*.791f+i*.14286f
+            val f=u-floor(u)
+            val scale=sin(3.1415927f*f).coerceAtLeast(0f)
+            val x=hand.point.x.coerceIn(-.391f,.391f)+.362f*sin(i*2.386f+f*1.746f)
+            val z=.451f+.137f*sin(1.31f*i+f)
+            q.draw(x,2.19f-.927f*f,z,.039f*scale*hand.amount,
+                32f*sin(4f*f+i),35f*cos(i+2.651f*f),f*197f+13f*i)
+        }
     }
 
     private fun locator(toy:MiniatureSession){
@@ -136,7 +171,7 @@ internal class MiniEffects(private val rig:Entity,private val layer:Entity,priva
                     }
                 }
                 Pond->q.draw(.53f,.519f,.745f,.232f*r,90f)
-                Water->q.draw(.694f,.605f,.476f,.31f*r,90f)
+                Water->q.draw(boat?.x?:.472f,.605f,boat?.z?:.51f,.282f*r,90f)
                 Falls->q.draw(.119f,-.967f,1.62f,.362f*r,90f)
                 else->Unit
             }
@@ -157,13 +192,18 @@ internal class MiniEffects(private val rig:Entity,private val layer:Entity,priva
         val f=(h.age-i*delay)/duration
         val loop=f.toInt()
         val u=f-loop
-        if(f<0f || h.release>u*duration+.294f || part==Pond){
+        if(f<0f || h.release>u*duration+.294f || part==Pond || part==Beacon || part==Vane || flurry){
             q.on=false
             return
         }
         if(q.seed!=loop){
             q.seed=loop
-            q.origin=h.point
+            val vessel=boat
+            if(part==Water && vessel!=null){
+                val side=if(i%2==0)1f else -1f
+                val a=vessel.yaw
+                q.origin=Tip(vessel.x+.109f*cos(a)*side,.601f,vessel.z-.109f*sin(a)*side)
+            }else q.origin=h.point
             q.vx=h.sweep
             q.vz=h.push
         }
@@ -209,10 +249,10 @@ internal class MiniEffects(private val rig:Entity,private val layer:Entity,priva
                 Water,Falls->{
                     val river=part==Falls
                     val r=(.094f+(.142f+.089f*speed)*u)
-                    val x=(if(river).11f else .648f)+sin(a)*r+.07f*q.vx
-                    val y=(if(river)-.972f else .603f)+(.664f+.523f*speed)*u*(1-u)
-                    val z=(if(river)1.64f else .504f)+cos(a)*r
-                    q.draw(x,y,z,.044f*v,roll=34f*sin(a+2.44f*u))
+                    val x=if(river).11f+sin(a)*r+.07f*q.vx else p.x+u*(sin(a)*.087f+.041f*q.vx)
+                    val y=if(river)-.972f+(.664f+.523f*speed)*u*(1-u) else p.y+(.212f+.174f*speed)*u*(1-u)
+                    val z=if(river)1.64f+cos(a)*r else p.z+.091f*u*side
+                    q.draw(x,y,z,(if(river).044f else .0142f)*v,roll=34f*sin(a+2.44f*u))
                 }
                 Sails->{
                     // Two brief curved wakes point along the real direction

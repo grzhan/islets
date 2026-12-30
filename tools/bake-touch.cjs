@@ -122,6 +122,19 @@ function bundle(id,season=0){
     });
     return mesh('Spark',[[gp,c,.68,1,.08],[oval(0,.014,.21,.103,.14,.05),0xfffee5,.73]])
  }
+ function frost(){
+   const rods=[];
+   function twig(x,y,l,r,a){
+      rods.push([new T.CylinderGeometry(r,r,l,8).translate(0,l/2,0)
+          .rotateZ(a).translate(x,y,0),0xc5f4ff,.52])
+   }
+   for(let i=0;i<6;i++){
+      const a=i*PI/3;
+      twig(0,0,1,.043,a);
+      for(const j of [-1,1])twig(-.521*sin(a),.521*cos(a),.358,.04,a+j*.767)
+   }
+   return mesh('Ice',rods.concat([[oval(0,0,0,.178,.178,.15),0xffffff,.88]]));
+ }
  function droplet(c=0x75e3fa){
     const d=skin(20,18,(a,v)=>{
         const r=.724*sin(v*PI)*(1.53-v);
@@ -152,17 +165,7 @@ function bundle(id,season=0){
     case 113:{
       water();
       if(season===3){
-          const rods=[];
-          function twig(x,y,l,r,a){
-             rods.push([new T.CylinderGeometry(r,r,l,8).translate(0,l/2,0)
-                 .rotateZ(a).translate(x,y,0),0xc5f4ff,.52])
-          }
-          for(let i=0;i<6;i++){
-             const a=i*PI/3;
-             twig(0,0,1,.043,a);
-             for(const j of [-1,1])twig(-.521*sin(a),.521*cos(a),.358,.04,a+j*.767)
-          }
-          const crystal=mesh('Ice',rods.concat([[oval(0,0,0,.178,.178,.15),0xffffff,.88]]));
+          const crystal=frost();
           gems(crystal,star(0xfffcf5),7)
       }else{
           const spring=season===2;
@@ -202,6 +205,19 @@ function bundle(id,season=0){
     case 115: case 118:{
       water();
       gems(droplet(),star(id===118?0xffefa3:0xc6fbff),8);
+      if(id===115){
+         const snow=frost();
+         for(let i=0;i<7;i++)joint('Crystal'+i,snow);
+         const trail=skin(8,41,(a,v)=>{
+            const t=1.439*v;
+            const w=pow(sin(PI*v),.576);
+            const r=1+.012*w*cos(a);
+            return [r*cos(t),.077*sin(t)-.016*w*sin(a),r*sin(t)]
+         });
+         const stream=mesh('Gust',[[trail,0xffdd85,.686,.883],
+            [oval(.135,.076,.991,.011,.011,.011),0xfff7c4,.864]]);
+         for(let i=0;i<3;i++)joint('Breeze'+i,stream)
+      }
       break
     }
     case 117:{

@@ -96,7 +96,7 @@ internal fun MiniatureSession.handHint()=when(id){
     112->"划动引鱼 · 点喂 · 按住贝壳"
     113->"拂枝 · 点池浇水"
     114->"拨地球或月球"
-    115->"拂云 · 碰海面"
+    115->"拂云 · 引灯 · 推船"
     116->if(d.b("focus"))"拨动 · 点按返回" else "拨轨道 · 点星球"
     117->when(variant){
         0->"摸头 · 击掌 · 拨叶"

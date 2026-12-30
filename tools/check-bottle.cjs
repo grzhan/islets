@@ -14,7 +14,7 @@ const gltf=JSON.parse(model.toString('utf8',20,20+model.readUInt32LE(12)));
 function node(name){const o=gltf.nodes.find(n=>n.name===name);assert(o,name);return o}
 function mesh(name){return gltf.meshes[node(name).mesh].primitives}
 for(const [day,night] of [['Headland','MoonBay'],['Snowcap','MoonIce'],['LitPuff','MoonPuff'],
- ['LitAnvil','MoonAnvil'],['Sloop','MoonSloop']]){
+ ['LitAnvil','MoonAnvil'],['Sloop','MoonSloop'],['Main','MoonMain'],['Jib','MoonJib']]){
  const p=mesh(day),q=mesh(night);
  assert.equal(p.length,q.length);
  const parent=name=>gltf.nodes.find(n=>n.children?.includes(gltf.nodes.indexOf(node(name))));
@@ -75,7 +75,7 @@ for(const w of [2,3,4]){
  scene.state.weather=w;pose(0);
  const cloud=find('Cloud');
  for(const d of [-1,1]){
-   cloud.position.set((w===2?.273:0)+d*.108,(w===2?2.22:2.301)+.038,.119);
+   cloud.position.set((w===2?.273:0)+d*(w===2?.108:.257),(w===2?2.22:2.301)+.038,.119);
    vertices(find(w===3?'RainCloud':'FairCloud'),p=>record(w===3?'Thunderhead':'Puff',p))
  }
 }
@@ -122,3 +122,83 @@ for(let j=0;j<28;j++)for(const auto of [false,true]){
  assert(!find('Bolt').visible)
 }
 console.log('PASS',Object.values(samples).reduce((a,b)=>a+b,0),'glass samples, 8 impact cycles and 56 lightning gates');
+
+const guide=find('Guide'),glint=find('Glint');
+let margin=2;
+for(let step=0;step<120;step++)for(const h of [-.244,0,.239]){
+ const bearing=step*Math.PI/60;
+ const x=1.214*Math.sin(bearing),z=1.214*Math.cos(bearing);
+ glint.position.set(x,1.641+h,z);glint.rotation.set(0,bearing,bearing*4,'YXZ');glint.scale.setScalar(1.066);
+ const dx=x-.338,dz=z+.418,length=Math.hypot(dx,dz);
+ guide.scale.x=Math.hypot(length,h);
+ guide.rotation.set(0,Math.atan2(-dz,dx),Math.atan2(h,length),'YXZ');
+ for(const group of [guide,glint]){
+   vertices(group,p=>{margin=Math.min(margin,inside(p.y)-Math.hypot(p.x,p.z))},step%5?6:1)
+ }
+ assert(guide.localToWorld(pt.set(1,0,0)).distanceTo(glint.position)<1e-5)
+}
+console.log('Closest glass clearance along lighthouse beam',margin);
+assert(margin>.0001,'Lighthouse beam crosses glass');
+
+const file=process.argv.find(k=>k.startsWith('--poses='));
+if(file){
+ const data=fs.readFileSync(file.slice(8));
+ let off=0,frames=0;
+ const f=()=>{const v=data.readFloatBE(off);off+=4;assert(Number.isFinite(v));return v};
+ const hull=find('Boat'),tiller=find('Rudder'),main=find('Main'),jib=find('Jib'),flag=find('Pennant'),wake=find('Wake');
+ const meters={};
+ function bound(name,value,p){
+   if(!(name in meters)||meters[name].min>value)meters[name]={min:value,frames,x:p.x,y:p.y,z:p.z}
+ }
+ const q=new T.Matrix4();
+ const probes=['Sloop','Rudder','Main','Jib','Pennant','Wake'].map(name=>{
+   const g=find(name),pts=[],unique=new Set();
+   g.updateWorldMatrix(true,true);q.copy(g.matrixWorld).invert();
+   vertices(g,p=>{
+     p.applyMatrix4(q);
+     const k=[p.x,p.y,p.z].map(n=>Math.round(n*61)).join(',');
+     if(unique.has(k))return;
+     unique.add(k);pts.push(p.x,p.y,p.z)
+   });
+   return {g,pts:new Float32Array(pts)}
+ });
+ assert(data.length>0&&data.length%48===0);
+ const center=new T.Vector3();
+ while(off<data.length){
+   const t=f();
+   hull.position.set(f(),f(),f());
+   hull.rotation.set(f(),f(),f(),'YXZ');
+   tiller.rotation.y=f();main.rotation.y=f();jib.rotation.y=f();flag.rotation.y=f();
+   wake.position.set(hull.position.x,.6,hull.position.z);
+   wake.rotation.y=hull.rotation.y;
+   wake.scale.setScalar(1+.074*Math.cos(2.16*t)+f()*.098);
+   hull.updateWorldMatrix(true,true);wake.updateWorldMatrix(true,true);
+   let deepest=1;
+   for(const {g,pts} of probes){
+     for(let i=0;i<pts.length;i+=3){
+       pt.fromArray(pts,i).applyMatrix4(g.matrixWorld);
+       const {x,y,z}=pt;
+       if(x*x+z*z>.96)bound(g===wake?'foam':'glass',inside(y)-Math.sqrt(x*x+z*z),pt);
+       if(g===wake)continue;
+       if(y<.738){
+         if(z<.481||x<.143)bound('shore',y-shore(x,z),pt);
+         if(x<.141&&z>.31){
+           const a=x+.088,b=z-.687;
+           bound('pier',Math.max(Math.abs(.9711*a-.2387*b)-.13,Math.abs(.2387*a+.9711*b)-.259),pt)
+         }
+       }
+       if(g.name==='Sloop' && y<deepest){deepest=y;center.copy(pt)}
+     }
+   }
+   const draft=water(center.x,center.z)-deepest;
+   bound('lightDraft',draft,center);
+   bound('deepDraft',-draft,center);
+   frames++
+ }
+ console.log('Production hull poses',frames,'points',probes.map(q=>q.pts.length/3));
+ for(const [name,r] of Object.entries(meters))console.log(name,r.min.toFixed(5),r.frames,[r.x,r.y,r.z].map(k=>k.toFixed(4)).join(' '));
+ for(const [name,r] of Object.entries(meters)){
+   const minimum=name==='deepDraft'?-.123:name==='lightDraft'?.011:0;
+   assert(r.min>minimum,name+' out of range')
+ }
+}

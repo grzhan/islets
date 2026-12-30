@@ -658,6 +658,45 @@ scenes[115]=function(k){
    }
  }
 
+ // A low scattering path from the rotating light to the finger. Only
+ // active when aimed. Group X is a unit axis from centre to the pane.
+ const guide=group(root,'Guide',.338,1.641,-.418);
+ const glint=group(root,'Glint',0,1.641,1.214);
+ guide.visible=glint.visible=false;
+ guide.rotation.y=-PI*.5;
+ for(let i=0;i<6;i++){
+   const cone=patch(guide,37,18,(u,v)=>{
+     const x=.083+.917*u,a=tau*v;
+     const r=(.031+.052*u)*(.235+.151*i)*(1-.688*fade(.83,1,u));
+     const glow=(.188-.018*i)*fade(0,.114,u+.034)*fade(1,.83,u);
+     return [x,r*sin(a),r*cos(a),rgb(0xffe889,0xff9d2a,.12*i),glow*(1-.612*u)]
+   },glass(.728,true));
+   smoothJoin(cone,37,18,false)
+ }
+ // Fine motes, in deterministic clusters along the light path.
+ for(let i=0;i<76;i++){
+   const u=.146+.796*grain(i,410),a=tau*grain(i,216),r=(.033+.036*u)*sqrt(grain(i+47,13));
+   const h=.0008+.0018*grain(i+19,29);
+   oval(guide,u,r*cos(a),r*sin(a),h*1.6,h,h,i%3?0xffc86c:0xfff4b4,2,6)
+ }
+ const haze=patch(glint,48,12,(u,v)=>{
+   const a=tau*u,r=.169*v;
+   return [r*cos(a),r*sin(a),-.006-.52*r*r,rgb(0xfff9c8,0xffa62a,v),pow(1-v,2)*.711]
+ },glass(.91,true));
+ smoothJoin(haze,48,12);
+ const glimmer=(r,a,delta,w,tone)=>{
+   const line=Array.from({length:24},(_,j)=>[r*sin(a+delta*j/23),r*cos(a+delta*j/23),-.005]);
+   sweep(glint,line,u=>w*bell(u,.61),tone,2,31,6)
+ };
+ for(let i=0;i<4;i++){
+   const a=i*PI*.5;
+   glimmer(.119,a+.12,1.28,.0036,gilt);
+   glimmer(.092,a+.42,1.07,.0017,cream);
+   const g=group(glint);g.rotation.z=a;
+   const tip=board(g,0,.117,0,.014,.014,.005,0xffd252,.002);tip.rotation.z=PI/4
+ }
+ oval(glint,0,0,0,.023,.023,.008,0xfff6c8,2,18);
+
  // Stone walk from the cottage to the keeper's gallery.
  for(let i=0;i<12;i++){
    const t=i/11,x=-.103+.335*t+.018*sin(t*9.74),z=.352-.456*t;
@@ -796,8 +835,50 @@ scenes[115]=function(k){
    const rail=Array.from({length:10},(_,i)=>{const p=keel(.119+i*.079,1,d);p[1]+=.026;return p});
    sweep(sloop,rail,.0016,cream,0,19,6)
  }
+ // A separate tiller and blade pass through the pair of gudgeons.
+ const rudder=group(boat,'Rudder',0,0,-.229);
+ stick(rudder,[0,-.056,0],[0,.087,0],.0042,.0043,wood,1,11);
+ stick(rudder,[0,.084,-.004],[0,.089,.056],.005,.0031,wood,1,9);
+ oval(rudder,0,.09,.055,.005,.004,.006,brass,3,9);
+ const blade=patch(rudder,24,19,(u,v)=>{
+   const a=tau*u,b=.021*pow(bell(v),.49);
+   return [.0036*sin(a),-.061+.093*v,-b*(1-cos(a))-.003, v<.39?red:blue]
+ },0xffffff,1);
+ smoothJoin(blade,24,19);
+ for(const y of [-.025,.034]){
+   pipe(sloop,0,y,-.229,.006,.0023,gilt,13);
+   stick(sloop,[0,y,-.229],[0,y,-.206],.0025,.003,brass,3,8)
+ }
+ for(let side of [-1,1]){
+   const g=group(sloop,'',side*.056,.067,-.153);g.rotation.y=PI*.5;
+   pipe(g,0,0,0,.019,.0043,cream,22).rotation.x=0;
+   for(let i=0;i<4;i++){
+     const a=i*PI*.5;
+     const line=Array.from({length:7},(_,k)=>[.019*sin(a+.069*k),.019*cos(a+.069*k),0]);
+     sweep(g,line,.00465,red,1,8,8)
+   }
+ }
+ // Cleats, a coiled mooring line, chart hatch and a two-colour boot stripe.
+ for(const d of [-1,1]){
+   for(const u of [.209,.796]){
+     const [x,y,z]=keel(u,1,d),a=x*.82;
+     stick(sloop,[a,y,z],[a,y+.009,z],.003,.0021,brass,3,7);
+     stick(sloop,[a,y+.009,z-.012],[a,y+.009,z+.012],.0028,.0028,gilt,3,7)
+   }
+   const line=Array.from({length:26},(_,i)=>{const p=keel(i/25,.391,d);p[0]+=d*.002;return p});
+   sweep(sloop,line,.0011,0xe7a83c,3,35,5);
+   const chain=Array.from({length:38},(_,i)=>{
+     const t=3.52*tau*i/37;
+     return [d*.037+(.014+.003*sin(t*.27))*cos(t),.06+i*.00012,.082+.026*sin(t)]
+   });
+   sweep(sloop,chain,.0019,0xe4bb83,1,65,6)
+ }
+ board(sloop,0,.069,.158,.044,.012,.043,wood,.002);
+ for(let i=-2;i<=2;i++)board(sloop,0,.076,.158+.007*i,.034,.003,.005,i%2?0x926148:0x774529,.001);
+
  stick(sloop,[0,.062,.022],[0,.396,.022],.0076,.0044,wood,0,11);
- stick(sloop,[0,.103,.022],[0,.113,-.163],.005,.003,wood,0,9);
+ const main=group(boat,'Main',0,0,.022),jib=group(boat,'Jib',0,0,.022);
+ stick(main,[0,.103,0],[0,.113,-.185],.005,.003,wood,0,9);
  stick(sloop,[0,.075,.211],[0,.363,.022],.0016,.0015,wood,0,7);
  stick(sloop,[0,.363,.022],[0,.084,-.182],.0016,.0014,wood,0,7);
  for(let j=0;j<5;j++)pipe(sloop,0,.109+.064*j,.022,.007,.0022,brass,12);
@@ -805,14 +886,16 @@ scenes[115]=function(k){
  function canvas(d,u,v){
    const r=(1-u)*v,reach=d<0?.17:.164;
    const y=(d<0?.118:.104)+(d<0?.244:.226)*u+.011*r;
-   const z=.022+d*(.009+r*reach);
-   const x=(d<0?.052:.041)*bell(v,.892)*(1-u)*(.848+.266*bell(u));
+   const z=d*(.009+r*reach);
+   const fold=.0017*sin(37*u+v*.626)+.0007*cos(v*35+5*u);
+   const x=((d<0?.052:.041)+fold)*bell(v,.892)*(1-u)*(.848+.266*bell(u));
    return [x,y,z]
  }
  for(const d of [-1,1]){
+   const sheet=d<0?main:jib;
    for(let j=0;j<3;j++){
      const cuts=d<0?[0,.171,.236,1]:[0,.07,.119,1];
-     const sail=patch(sloop,j===2?24:7,26,(u,v)=>{
+     const sail=patch(sheet,j===2?53:15,32,(u,v)=>{
        const t=cuts[j]+(cuts[j+1]-cuts[j])*u;
        const tone=j===1?(d<0?0xe85525:0xd9a04e):j===0&&d<0?0xb93724:0xffedbd;
        return [...canvas(d,t,v),color(tone).clone().multiplyScalar(.836+.114*bell(v)+.077*cos(t*19-.921))]
@@ -824,7 +907,39 @@ scenes[115]=function(k){
    }
    for(const p of [0,1,2]){
      const path=Array.from({length:12},(_,i)=>canvas(d,p===2?0:i/11,p===2?i/11:p));
-     sweep(sloop,path,.0024,0xdcab65,0,16,6)
+     sweep(sheet,path,.0021,0xdcab65,0,23,7)
+   }
+   // Double-felled seams, tiny reef points and reinforcing patches.
+   for(let j=1;j<=5;j++){
+     const q=j*.138;
+     const path=Array.from({length:20},(_,i)=>canvas(d,q,i/19));
+     sweep(sheet,path,.0006,j===1&&d<0?0xcf5333:0xf5ce83,0,25,5);
+     for(const f of [.019,.98]){
+       const p=canvas(d,q,f);
+       oval(sheet,...p,.0018,.0023,.0018,brass,3,7)
+     }
+   }
+   // A printed compass follows the actual curvature on both sides.
+   if(d<0)for(const face of [-1,1]){
+     function print(a,r){
+       const u=.435+r*.419*cos(a),v=.426+r*1.049*sin(a)*.565/(1-u);
+       const [x,y,z]=canvas(d,u,v);
+       return [x+.0013*face,y,z]
+     }
+     for(const r of [.204,.236]){
+       const path=Array.from({length:41},(_,j)=>print(tau*j/40,r));
+       sweep(sheet,path,r>.22?.00086:.00054,r>.22?blue:bronze,0,46,5)
+     }
+     for(let i=0;i<8;i++){
+       const a=i*PI*.25,len=i%2?.118:.192;
+       patch(sheet,8,12,(u,v)=>{
+         const r=.023+v*(len-.023);
+         const angle=a+(.5-u)*(.498+.279*(1-v))*(1-v);
+         return [...print(angle,r),u>.5?blue:i%2?brass:0x26828d]
+       },0xffffff,0,face>0)
+     }
+     const center=print(0,0);
+     oval(sheet,...center,.0024,.005,.005,bronze,3,11)
    }
  }
  const pennant=group(boat,'Pennant',0,.39,.022);
@@ -998,7 +1113,9 @@ scenes[115]=function(k){
  Object.assign(puff.userData,{night:'MoonPuff',relight:moonBank});
  Object.assign(anvil.userData,{night:'MoonAnvil',relight:moonBank});
  Object.assign(sloop.userData,{night:'MoonSloop',relight:moonlight});
- const changeLight=k.previewLight([island,ice,puff,anvil,sloop]);
+ Object.assign(main.userData,{night:'MoonMain',relight:moonlight});
+ Object.assign(jib.userData,{night:'MoonJib',relight:moonlight});
+ const changeLight=k.previewLight([island,ice,puff,anvil,sloop,main,jib]);
  // Two discharges seek the water, never the glass. A very short local
  // halo lights the base of the cloud and the point of contact. The room
  // and the rest of the weather glass never flash.
@@ -1118,6 +1235,9 @@ scenes[115]=function(k){
        p.position.set(.024*sin(a),-.003+.006*cos(1.21*a),.018*sin(.867*a))
      });
      boat.rotation.set(.075*sin(t*2.19),-1.148+.188*sin(t*.91),.085*cos(2.38*t),'YXZ');
+     rudder.rotation.y=sin(2.81*t)*.041;
+     main.rotation.y=.058*sin(1.79*t);
+     jib.rotation.y=.054*sin(2.17*t-.519);
      wake.rotation.y=boat.rotation.y;
      wake.scale.setScalar(1+.074*cos(2.16*t));
      pennant.rotation.y=.196*sin(5.61*t)+.097*sin(3.77*t);

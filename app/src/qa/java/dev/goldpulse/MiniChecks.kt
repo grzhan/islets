@@ -172,6 +172,8 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
                         check(visible("Sounding") && !visible("Breakwater"))
                         check(visible("NightBeam")==night)
                         check(visible("Sloop")!=night && visible("MoonSloop")==night)
+                        check(visible("Jib")!=night && visible("MoonJib")==night)
+                        check(visible("Main")!=night && visible("MoonMain")==night)
                         check(toy.bottleWind==null)
                         val vane=checkNotNull(part("WeatherVane").components[TransformComponent::class.java])
                         val beak=vane.eulerAngles

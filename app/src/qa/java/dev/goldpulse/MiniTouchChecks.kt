@@ -64,7 +64,13 @@ internal suspend fun verifyContacts(toy:MiniatureSession,log:(String)->Unit) {
             advance(1)
         }
         check(toy.touch.moved!=tap)
-        val effect=if(part==Planet || part==Moon || part==Earth || part==Pond)"TouchWave0" else "TouchDot0"
+        val effect=when(part){
+            Planet,Moon,Earth,Pond->"TouchWave0"
+            Beacon->"Glint"
+            Vane->"Breeze0"
+            Bottle->if(toy.weather==4)"Crystal0" else "TouchDot0"
+            else->"TouchDot0"
+        }
         check(visible(effect)){"$id/$part inactive $effect"}
         check(pose(effect).scaleVector.x>.0001f)
         checkHeld()
@@ -171,11 +177,50 @@ internal suspend fun verifyContacts(toy:MiniatureSession,log:(String)->Unit) {
             stroke("",Bottle,Tip(.04f,2.18f,1.23f),-.363f){check(visible("Drops"))}
             advance(145)
             check(!visible("Drops") && d.n("weather")==1)
+            d.set("weather" to 4)
+            val still=pose("Snow1").position
+            stroke("",Bottle,Tip(.192f,2.17f,1.182f),-.337f){
+                check(!visible("Drops") && visible("Flurry") && !visible("TouchDot0"))
+                check(pose("Snow1").position!=still)
+                contactPose(toy,Bottle,"Snowfall")
+            }
+            d.set("weather" to 1)
+            val beamTip=Vector3(1f,0f,0f)
+            for(side in listOf(1,-1)){
+                val p=Tip(.16f,1.617f,1.21f*side)
+                stroke("",Beacon,p,.412f,.13f){
+                    repeat(21){
+                        val v=map.view(Tip(.572f,1.747f,1.21f*side))
+                        check(toy.sample(22L,rig,v,now+18L,false))
+                        advance(1)
+                    }
+                    val tip=entity("Guide").convertPositionTo(beamTip,rig)
+                    val light=pose("Glint").position
+                    check(visible("Guide") && visible("Glint") && !visible("Drops"))
+                    check(abs(tip.x-light.x)+abs(tip.y-light.y)+abs(tip.z-light.z)<.0026f){
+                        "Beam diverges $tip -> $light"
+                    }
+                    check(light.z*side>.94f && abs(light.y-1.747f)<.004f)
+                    contactPose(toy,Beacon,if(side>0)"GuideFront" else "GuideBack")
+                }
+                advance(52)
+                check(!visible("Guide") && !visible("Glint") && !visible("Drops"))
+            }
             val boat=pose("Boat").position
-            stroke("",Water,Tip(.32f,.694f,1.15f),.412f){check(pose("Boat").position!=boat)}
+            val rudder=pose("Rudder").eulerAngles
+            val canvas=if(toy.weatherNight)"MoonMain" else "Main"
+            val sheet=pose(canvas).eulerAngles
+            stroke("",Water,Tip(.32f,.694f,1.15f),.412f){
+                advance(9)
+                val next=pose("Boat").position
+                check(next.x>boat.x+.063f && abs(next.x-pose("Wake").position.x)<.0001f)
+                check(pose("Rudder").eulerAngles!=rudder && pose(canvas).eulerAngles!=sheet)
+            }
+            advance(188)
+            check(abs(pose("Boat").position.x-boat.x)<.0002f)
             val weather=pose("WeatherVane").eulerAngles
             stroke("WeatherVane",Vane,Tip(.33f,3.713f,0f),-.316f){
-                check(pose("WeatherVane").eulerAngles!=weather)
+                check(pose("WeatherVane").eulerAngles!=weather && !visible("TouchDot0"))
             }
             d.set("weather" to saved)
         }
@@ -259,6 +304,7 @@ internal suspend fun verifyContacts(toy:MiniatureSession,log:(String)->Unit) {
     toy.eventTime=-60f
     toy.draw(31f)
     toy.playing=old
+    motionTape(toy,log)
     log("$id variant=${toy.variant} contacts=$total surfaces=${map.count} maxRoundTripMm=${maxError*1000} OK")
 }
 

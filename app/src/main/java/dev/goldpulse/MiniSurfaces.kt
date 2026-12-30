@@ -140,7 +140,8 @@ internal class MiniSurfaces(
         return when(hit.part){
             TouchPart.Bottle->when{
                 p.y>=2.89f->TouchZone(TouchPart.Vane)
-                p.y<1.461f->TouchZone(TouchPart.Water)
+                p.y<1.391f->TouchZone(TouchPart.Water)
+                p.y<1.919f->TouchZone(TouchPart.Beacon)
                 else->hit
             }
             TouchPart.Pet->if(p.y<1.048f && hit.index==0)TouchZone(TouchPart.Belly) else hit
@@ -162,6 +163,10 @@ internal class MiniSurfaces(
             }
             Pond->Tip(0f,1f,0f)
             Belly,Sails->Tip(0f,0f,1f)
+            Water,Beacon,Bottle->{
+                val r=sqrt(p.x*p.x+p.z*p.z)
+                if(r>.1f)Tip(p.x/r,0f,p.z/r) else null
+            }
             Earth,Moon,Planet->{
                 val center=if(node==null || node===root)Vector3.ZERO else node.convertPositionTo(Vector3.ZERO,root)
                 val x=p.x-center.x;val y=p.y-center.y;val z=p.z-center.z

@@ -474,22 +474,39 @@ internal class MiniMotion(private val root:Entity) {
         show("LunarOrbit",satellite)
     }
 
+    val harbor by lazy(LazyThreadSafetyMode.NONE){HarborMotion()}
+
     private fun bottle(toy:MiniatureSession,t:Float) {
         val hand=toy.touch
         // A passing shower is local. Never replace the user's city, automatic
         // forecast or manual mode with the fleeting preview.
         val passing=hand.zone.part==TouchPart.Bottle && hand.release<3.26f
         val mist=if(passing)hand.amount else 0f
-        val swell=if(hand.zone.part==TouchPart.Water)hand.amount else 0f
-        val vane=if(hand.zone.part==TouchPart.Vane)hand.amount else 0f
+        val wind=toy.bottleWind
+        val north=when{
+            wind!=null->(wind.bearing+min(3f,.41f*wind.speed)*sin(1.37f*t))/DEG
+            toy.d.n("weather")!=0->sin(.79f*t)*.923f
+            else->0f
+        }
+        val boat=harbor
+        boat.draw(t,hand,north,!toy.playing)
+        rotate("WeatherVane",y=boat.wind*DEG)
         val breeze=(hand.sweep+.68f*hand.dx).coerceIn(-1f,1f)
-        val mode=if(passing && toy.weather!=4)3 else toy.weather
+        val outside=toy.weather
+        val mode=if(passing && outside!=4)3 else outside
+        // Let the sun break through as the last drops fall. Keep an
+        // existing shower or snowfall in phase when the gesture ends.
+        val visitor=passing && outside in 1..2
+        val curtain=if(visitor)smooth((hand.age+.039f)/.322f)*smooth((3.26f-hand.release)/.731f) else 1f
+        val sun=outside in 1..2 && (!visitor || curtain<.998f)
+        val sunSize=if(visitor)max(.001f,1f-curtain*1.344f) else 1f
         val night=toy.weatherNight
         val rain=mode==3
         val snow=mode==4
         show("Headland",!night);show("MoonBay",night)
-        show("Sun",mode in 1..2 && !night)
-        show("Night",night && mode in 1..2)
+        show("Sun",sun && !night)
+        show("Night",sun && night)
+        if(sun)size(if(night)"Night" else "Sun",sunSize)
         show("Cloud",mode!=1);show("FairCloud",!rain);show("RainCloud",rain)
         show("LitPuff",!night);show("MoonPuff",night)
         show("LitAnvil",!night);show("MoonAnvil",night)
@@ -498,39 +515,58 @@ internal class MiniMotion(private val root:Entity) {
         show("Bolt",rain && toy.thunder && t%6.4f in .125f.. .324f)
         show("Sounding",t%12.8f<6.4f);show("Breakwater",t%12.8f>=6.4f)
         rotate("Sun",z=t*15f%360f)
-        rotate("Beacon",y=t*67.609f%360f)
+        rotate("Beacon",y=boat.beam*DEG)
         show("NightBeam",night)
-        val surf=swell*sin(10.08f*hand.age)
-        val heel=swell*(.62f*hand.point.x.coerceIn(-1f,1f)+.963f*breeze)
-        val boatX=.066f*heel+.028f*surf
-        at("Boat",.472f+boatX,.608f+.009f*sin(t*2.68f)+.031f*surf,.51f)
+        val on=boat.light>.003f
+        show("Guide",on)
+        show("Glint",on)
+        if(on){
+            rotate("Guide",y=boat.beam*DEG,z=boat.elevation*DEG)
+            size("Guide",boat.range,boat.light,boat.light)
+            at("Glint",boat.spotX,boat.spotY,boat.spotZ)
+            rotate("Glint",y=boat.azimuth*DEG,z=51f*hand.age)
+            size("Glint",boat.light*(1f+.066f*sin(hand.age*9.61f)))
+        }
+        at("Boat",boat.x,boat.y,boat.z)
+        rotate("Boat",x=boat.pitch*DEG,y=boat.yaw*DEG,z=boat.bank*DEG)
         for(i in 0 until 3){
             val a=t*(1.461f+.217f*i)+2.11f*i
-            at("Crest$i",.024f*sin(a)+boatX*.44f,-.003f+.006f*cos(1.21f*a)+.01f*surf,.018f*sin(.867f*a))
+            at("Crest$i",.024f*sin(a)+(boat.x-.472f)*.146f,-.003f+.006f*cos(1.21f*a)+.006f*boat.wave,
+                .018f*sin(.867f*a))
         }
-        rotate("Boat",x=4.297f*sin(t*2.19f)+12.4f*surf,y=-65.775f+10.772f*sin(t*.91f)-14.3f*heel,
-            z=4.87f*cos(2.38f*t)+11.07f*heel-9.76f*surf)
         show("Sloop",!night);show("MoonSloop",night)
-        rotate("Wake",y=-65.775f+10.772f*sin(t*.91f))
-        size("Wake",1f+.074f*cos(2.16f*t)+swell*.181f)
-        rotate("Pennant",y=11.23f*sin(t*5.61f)+5.558f*sin(t*3.77f)+32f*heel+24f*vane)
+        show("Main",!night);show("MoonMain",night)
+        show("Jib",!night);show("MoonJib",night)
+        rotate(if(night)"MoonMain" else "Main",y=boat.sail*DEG)
+        rotate(if(night)"MoonJib" else "Jib",y=boat.jib*DEG)
+        rotate("Rudder",y=boat.rudder*DEG)
+        at("Wake",boat.x,.6f,boat.z)
+        rotate("Wake",y=boat.yaw*DEG)
+        size("Wake",1f+.074f*cos(2.16f*t)+boat.swell*.098f)
+        rotate("Pennant",y=boat.flag*DEG)
+
         val high=rain || snow
-        at("Cloud",(if(high)0f else .273f)+.108f*sin(.88f*t)+.163f*mist*breeze,(if(high)2.301f else 2.22f)+.038f*sin(t*1.93f),.119f)
-        size("Cloud",if(high)1.141f else .854f)
+        val base=if(outside==2).854f else .014f
+        val cover=if(high)curtain else 0f
+        at("Cloud",.273f*(1f-cover)+.108f*sin(.88f*t)+.149f*mist*breeze*cover,
+            2.22f+.081f*cover+.038f*sin(t*1.93f),.119f)
+        size("Cloud",if(high)base+(1.141f-base)*curtain else .854f)
+        val precipitation=boat.precipitation
+        val drops=if(visitor)smooth((curtain-.226f)/.545f).coerceAtLeast(.002f) else 1f
         if(rain)for(i in 0 until 28){
-            val phase=((if(passing&&!toy.playing)hand.age else t)*(.864f+.061f*(i%5))+.7548777f*i+.0127f*i*i)%1f
+            val phase=(precipitation*(.864f+.061f*(i%5))+.7548777f*i+.0127f*i*i)%1f
             val name="Rain$i"
             if(i<RIPPLE_X.size){
                 val x=RIPPLE_X[i];val z=RIPPLE_Z[i]
                 val u=(phase/.74f).coerceIn(0f,1f);val f=.51f*u+.49f*u*u
                 show(name,phase<.74f)
                 at(name,x*.61f+.079f+(x*.39f-.079f)*u,2.113f-1.526f*f,.153f+.18f*z+(.82f*z-.153f)*u)
-                size(name,.451f+.513f*smooth(u/.46f))
+                size(name,drops*(.451f+.513f*smooth(u/.46f)))
                 val splash="Splash$i"
                 val a=((phase-.74f)/.26f).coerceIn(0f,1f)
                 val r=(.119f+.996f*a)*(.022f+.978f*smooth((1f-a)/.07f))
                 show(splash,phase>=.74f)
-                size(splash,r,.031f+.977f*sin(PI.toFloat()*a).coerceAtLeast(0f).pow(.973f),r)
+                size(splash,r*drops,drops*(.031f+.977f*sin(PI.toFloat()*a).coerceAtLeast(0f).pow(.973f)),r*drops)
             }else{
                 val a=i*2.396f;val r=.364f+i%3*.113f
                 val u=.552f*phase+.448f*phase*phase
@@ -539,11 +575,11 @@ internal class MiniMotion(private val root:Entity) {
                 val tower=x>.16f && z<-.222f
                 val h=when{tower->1.799f;roof->1.373f;else->.773f}
                 at(name,x+.068f-.194f*phase,2.113f-(2.113f-h)*u,z*(.658f+.342f*phase))
-                size(name,.042f+.843f*sin(PI.toFloat()*phase).coerceAtLeast(0f).pow(.527f))
+                size(name,drops*(.042f+.843f*sin(PI.toFloat()*phase).coerceAtLeast(0f).pow(.527f)))
             }
         }
         if(snow)for(i in 0 until 23){
-            val a=i*2.396f;val u=(t*(.211f+.023f*(i%5))+i*.61803f)%1f
+            val a=i*2.396f;val u=(precipitation*(.211f+.023f*(i%5))+i*.61803f)%1f
             val x=(.219f+i%4*.159f)*sin(a)+.122f*sin(4*u+i+t)
             val z=.61f*cos(a)+.153f+.091f*sin(t*.52f+i+u*6.05f)
             val name="Snow$i"
@@ -551,14 +587,6 @@ internal class MiniMotion(private val root:Entity) {
             size(name,.022f+(.733f+.133f*(i%4))*sin(PI.toFloat()*u).coerceAtLeast(0f).pow(.47f))
             rotate(name,x=17.762f*cos(i+t),y=45.264f*sin(a+t),z=(t*62.453f+i*37.071f)%360f)
         }
-
-        val wind=toy.bottleWind
-        val gust=vane*(142f*sin(8.6f*hand.age)+109f*breeze)
-        rotate("WeatherVane",y=gust+when{
-            wind!=null->wind.bearing+min(3f,.41f*wind.speed)*sin(1.37f*t)
-            toy.d.n("weather")!=0->sin(.79f*t)*52.884f
-            else->0f
-        })
     }
 
     // In scaled cloud coordinates Jupiter is a sphere. Cast the moon's

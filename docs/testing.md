@@ -123,8 +123,30 @@ foreach ($span in @(@(111,113),@(114,116),@(117,118))) {
 - [MiniTouchChecks.kt](../app/src/qa/java/dev/goldpulse/MiniTouchChecks.kt) 将模型触点转换到窗口坐标，再通过应用的输入处理路径转回模型坐标。检查位置误差、手势独占、空闲与按住时的动作、旧特效资源释放，以及天气设置等副作用。测试只回放人工生成的轨迹，不验证真人手势的系统识别率。单次模拟姿态写到测试包的 `files/qa/contact`，只含模型局部变换和可见性。
 - 不连接头显也可以运行 `./gradlew :app:testDebugUnitTest`。覆盖按压深度、轻点位移和时间阈值、双手冲突、输入丢失、旋转惯性以及跨过角度接缝的情况。
 - `scenes 109 109` 单测发财树的浇水、长芽和四次换盆。检查每次换盆后是否仍为同一个 WebView，并核对湿度与旋转角度。`node tools/check-tree.cjs` 检查水壶出水口、转动中的 208 次水滴落点、六次发芽和 120 组取景。
-- `node tools/check-bonsai.cjs` 检查四季盆景的关节、盆托范围、洒水和凤蝶起落。`node tools/check-bottle.cjs` 检查瓶壁间距、船身吃水、降水落点和闪电时序。
+- `node tools/check-bonsai.cjs` 检查四季盆景的关节、盆托范围、洒水和凤蝶起落。`node tools/check-bottle.cjs` 检查瓶壁间距、船身吃水、降水落点、闪电时序和灯塔光束。将 `app/src/main/java/dev/goldpulse/` 下的 `MiniTouch.kt`、`HarborMotion.kt` 与 `tools/HarborSamples.kt` 一起用 `kotlinc` 编译为带运行库的 jar。运行 `java -jar harbor.jar bay.bin 64`，再运行 `node tools/check-bottle.cjs --poses=bay.bin`，检查不同频率下推船与松手时，船、泡沫和岸边建筑是否相交。
 - 在项目根目录运行 `node tools/check-sky.cjs`、`node tools/check-island.cjs`、`node tools/check-orbits.cjs`、`node tools/check-tanks.cjs`，检查星图取景、岛上结构、行星空间与鱼群路径。`node tools/check-atlas.cjs` 检查纹理边界与昼夜贴图颜色。小岛的检查还包括风车扫过的范围、海鸥与飞沫的运动范围和完整一圈取景。离线模型预览的生成方式见[三维场景](3d.md)。
 - `node tools/check-lunar.cjs` 检查月食、放大和拖动。`node tools/check-sky.cjs` 也检查两种窗口的标注位置与点选。完成一次调试编译后，可用 JDK 17 或更新版本执行 `java -cp CLASSPATH tools/SkyDirections.java`，类路径含 `app/build/tmp/kotlin-classes/debug` 和 Kotlin 标准库。它对照当日赤道坐标与 J2000 投影。`tools/LunarSeries.java` 使用同一类路径，文件开头列出了全年抽样和图鉴食相数据的生成命令。
 - 运行 `node tools/check-hearth.cjs` 检查三档火势与反复拨火的 9,600 帧，验证火尖、余烬和控制条的间距，以及场景退出时的纹理释放。运行 `node tools/check-pets.cjs` 检查五只宠物在摆件和卡片中的动作与底座装饰是否相交。运行 `node tools/check-reef.cjs --long` 检查鱼群在常态与连续投喂时是否穿过玻璃、礁石与邻近鱼身。
 - 在 PICO Space Pro 和 TTWebView 138 上实际运行时，七个平面场景均选用了 WebGPU。桌面另行检查 WebGL 2 回退、图形上下文恢复和拖动后保持视角。头显设备的固件、同时打开的窗口数量和是否佩戴都会影响结果。建议佩戴时确认立体窗口的相对大小、遮挡、可点击范围和长期舒适度。
+
+### 手势回放
+
+[MiniMotionTape.kt](../app/src/qa/java/dev/goldpulse/MiniMotionTape.kt) 只在独立测试包中编译。默认关闭。它在测试模型上执行固定脚本，保存每秒 30 帧的模型变换与模拟指尖位置。文件不含头显视野、房间画面、真实手部数据或窗口的世界坐标。
+
+以瓶中天气为例，在前面定义的测试环境中运行以下命令。用 PowerShell 7.4 或更新版本执行二进制重定向。
+
+```powershell
+$qa='dev.goldpulse.qa'
+adb -s $serial shell run-as $qa mkdir -p files/qa/replay
+adb -s $serial shell run-as $qa touch files/qa/replay/115_0.request
+Invoke-IsletsSceneCheck miniPrepare 115 115 $true
+Invoke-IsletsSceneCheck mini 115 115 $true
+$trace=Join-Path $env:TEMP '115_0.bin'
+adb -s $serial exec-out run-as $qa cat files/qa/replay/115_0.bin > $trace
+node tools/check-replay.cjs $trace
+adb -s $serial shell run-as $qa rm -f files/qa/replay/115_0.request
+```
+
+文件名中第二个数字是季节或宠物序号。八段示例依次为 `117_2`、`112_0`、`113_2`、`115_0`、`111_0`、`114_0`、`116_0` 和 `118_0`。脚本按编号选择，其他季节和宠物也可按相同方式导出。存在请求文件时，测试再次经过相同模型会覆盖对应的回放。
+
+`tools/check-replay.cjs` 可以直接作为 CommonJS 模块读取。返回的 `data` 每行前四个数字表示按下状态和模拟触点的 XYZ，之后按 `items` 中的关节顺序，每组 11 个数分别是 XYZ 位置、XYZW 四元数、XYZ 缩放和自身可见性。将主模型和触碰效果模型的同名节点设为相应的局部变换即可重放。检查时使用生成这段文件的同一版资源。
