@@ -8,7 +8,7 @@ import kotlin.math.*
 
 internal enum class WordsState { Idle, Loading, Found, Missing, Instrumental, Offline, Disabled, Private }
 
-internal class LyricBook(private val pad:Pad) {
+internal class LyricBook(private val pad:Pad,private val catalog:SongCatalog=pad.store.songs) {
     var blocks=LineLayouts()
         private set
     private val settings=pad.store.record(26)
@@ -82,6 +82,29 @@ internal class LyricBook(private val pad:Pad) {
         deviceText=text
         if(choice?.source!="已导入")load()
     }
+    private val preferred get()=settings.sub("lyricVersions")?.optString(fileKey).orEmpty()
+    val hasPreferred get()=fileKey.isNotEmpty()&&preferred.isNotEmpty()
+    private fun token(item:WordEdition)=item.source+"#"+item.remoteId
+    private fun remember(item:WordEdition?){
+        if(fileKey.isEmpty()||pad.store.sandbox)return
+        val entries=settings.sub("lyricVersions")?.changed()?:obj()
+        if(item!=null&&item.remoteId>0)entries.put(fileKey,token(item))
+        else entries.remove(fileKey)
+        while(entries.length()>48)entries.remove(entries.keys().next())
+        settings.set("lyricVersions" to entries)
+    }
+    fun restoreAutomatic(){
+        if(!hasPreferred)return
+        remember(null)
+        pad.deck.select(-1)
+        load()
+    }
+    private suspend fun fetch(item:WordEdition):WordEdition?{
+        val edition=try{catalog.retrieve(item)}
+            catch(e:CancellationException){throw e}
+            catch(_:Exception){null}
+        return edition?.takeIf{it.page!=null||it.instrumental}
+    }
     private fun folder()=File(pad.app.filesDir,"lyrics")
     private fun file()=File(folder(),"$fileKey.lrc")
     private fun load(fresh:Boolean=false){
@@ -110,11 +133,19 @@ internal class LyricBook(private val pad:Pad) {
             if(!permitted||!info.searchable){state=WordsState.Private;return@launch}
             delay(if(fresh)1 else 425)
             if(!automatic||value!=id)return@launch
-            val res=pad.store.songs.lookup(info,refresh=fresh)
+            val saved=preferred
+            val res=catalog.lookup(info,full=saved.isNotEmpty(),refresh=fresh)
+            ensureActive()
             if(!automatic||id!=value)return@launch
-            status(res.best)
-            if(res.best==null&&res.failed)state=WordsState.Offline
+            val pick=res.choices.firstOrNull{saved.isNotEmpty()&&token(it)==saved}?.let{fetch(it)}
+            ensureActive()
+            if(!automatic||id!=value)return@launch
+            status(pick?:res.best)
+            if(choice==null&&res.failed)state=WordsState.Offline
         }
+    }
+    fun retry(){
+        if(state==WordsState.Offline && !pad.store.sandbox)load(fresh=true)
     }
     fun checkSettings(){
         if(pad.store.sandbox||forTrack==null)return
@@ -122,7 +153,7 @@ internal class LyricBook(private val pad:Pad) {
     }
     fun toggle(){
         settings.set("automaticLyrics" to !automatic)
-        pad.store.songs.clear()
+        catalog.clear()
         if(!pad.store.sandbox)load()
     }
     fun translation(){settings.set("translation" to !bilingual)}
@@ -147,7 +178,8 @@ internal class LyricBook(private val pad:Pad) {
         selection?.cancel()
         selection=pad.scope.launch{
             pad.toast("正在查找其他版本")
-            val res=pad.store.songs.lookup(info,full=true,refresh=state==WordsState.Offline)
+            val res=catalog.lookup(info,full=true,refresh=state==WordsState.Offline)
+            ensureActive()
             pad.notice=""
             if(id!=original||!automatic)return@launch
             if(res.choices.isEmpty()){
@@ -160,14 +192,15 @@ internal class LyricBook(private val pad:Pad) {
                 read?.cancel()
                 selection=pad.scope.launch choose@{
                     state=WordsState.Loading
-                    val edition=try{pad.store.songs.retrieve(result)}
-                        catch(e:CancellationException){throw e}
-                        catch(_:Exception){null}
+                    val edition=fetch(result)
+                    ensureActive()
                     if(!automatic||id!=original)return@choose
-                    val valid=edition!=null&&(edition.page!=null||edition.instrumental)
-                    status(if(valid)edition else previous)
-                    if(!valid)pad.toast("这一版暂无歌词")
-                    else {pad.deck.lyrics(true);pad.deck.settings=false}
+                    status(edition?:previous)
+                    if(edition==null)pad.toast("这一版暂无歌词")
+                    else {
+                        if(deviceText==null&&previous?.source!="已导入")remember(edition)
+                        pad.deck.lyrics(true);pad.deck.settings=false
+                    }
                 }
             }
         }

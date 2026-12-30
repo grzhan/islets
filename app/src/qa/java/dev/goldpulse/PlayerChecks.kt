@@ -24,6 +24,9 @@ internal fun playerLooks(app:IsletsApp,out:(String,Face)->Unit){
             d.settings=false
             pad.example()
             show("Sleeve")
+            d.details=true
+            show("Info")
+            d.details=false
             d.setLook(PlayerLook.Vinyl)
             show("Vinyl")
             d.setLook(PlayerLook.Poster)
@@ -64,6 +67,7 @@ internal fun playerLooks(app:IsletsApp,out:(String,Face)->Unit){
                 d.setLook(PlayerLook.Sleeve)
                 d.words.sample(song,lyrics)
                 show(label)
+                d.details=true;show(label+"Info");d.details=false
                 d.lyrics(true)
                 show(label+"Words")
                 d.words.textSize()
@@ -72,6 +76,7 @@ internal fun playerLooks(app:IsletsApp,out:(String,Face)->Unit){
             }
             val verse="[01:30]海上的灯塔刚刚亮起来\n[01:36]We fold the fading light into a paper boat and let it sail away\n"+
                 "[01:36]我们把最后一缕夕阳折成纸船，送它漂向远方\n[01:42]潮汐在足迹间刻下光的形状"
+            d.lyrics(true);d.words.clear();show("NoWords")
             mock(Color.WHITE,"White",verse)
             mock(Color.BLACK,"Black","清晨，我拾起一颗被海浪磨圆的石头，等天色渐亮，海水慢慢退去。\n风吹过桅杆")
             mock(null,"Missing",verse)

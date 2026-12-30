@@ -194,6 +194,7 @@ internal class SessionBridge(private val deck:PlayerDesk){
             if(deck.song==null)updateInfo()
             return
         }
+        if(active!=null)deck.clear()
         detach()
         active=chosen
         application=title(chosen)
@@ -258,7 +259,7 @@ internal class SessionBridge(private val deck:PlayerDesk){
             MediaKey.Next->PlaybackState.ACTION_SKIP_TO_NEXT
             MediaKey.Seek->PlaybackState.ACTION_SEEK_TO
             MediaKey.Toggle->PlaybackState.ACTION_PLAY_PAUSE or
-                if(deck.running)PlaybackState.ACTION_PAUSE else PlaybackState.ACTION_PLAY
+                if(deck.running||deck.pending)PlaybackState.ACTION_PAUSE else PlaybackState.ACTION_PLAY
         }
         return st.actions and flag!=0L
     }
@@ -271,7 +272,7 @@ internal class SessionBridge(private val deck:PlayerDesk){
             when(key){
                 MediaKey.Previous->tc.skipToPrevious()
                 MediaKey.Next->tc.skipToNext()
-                MediaKey.Toggle->if(deck.running)tc.pause() else tc.play()
+                MediaKey.Toggle->if(deck.running||deck.pending)tc.pause() else tc.play()
                 MediaKey.Seek->tc.seekTo(at)
             }
             true

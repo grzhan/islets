@@ -15,8 +15,8 @@ internal fun armProgress(x:Float,y:Float)=
         .coerceIn(0.0,1.0).toFloat()
 
 internal class DeckParts private constructor(context:Context) {
-    private val app=context.applicationContext
-    private fun part(id:Int)=checkNotNull(app.resources.openRawResource(id).use{BitmapFactory.decodeStream(it)})
+    private val resources=context.applicationContext.resources
+    private fun part(id:Int)=checkNotNull(resources.openRawResource(id).use{BitmapFactory.decodeStream(it)})
     val record by lazy {part(R.raw.deck_record)}
     val platter by lazy {part(R.raw.deck_platter)}
     val bearing by lazy {part(R.raw.deck_bearing)}

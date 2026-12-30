@@ -1,4 +1,4 @@
-# 浮岛 4.3 验证方式
+# 浮岛 4.4 验证方式
 
 ## 两个独立的安装包
 
@@ -156,3 +156,21 @@ adb -s $serial shell run-as $qa rm -f files/qa/replay/115_0.request
 文件名中第二个数字是季节或宠物序号。八段示例依次为 `117_2`、`112_0`、`114_0`、`113_0`、`115_0`、`116_0`、`111_0` 和 `118_0`。脚本按编号选择，其他季节和宠物也可按相同方式导出。存在请求文件时，测试再次经过相同模型会覆盖对应的回放。
 
 `tools/check-replay.cjs` 可以直接作为 CommonJS 模块读取。返回的 `data` 每行前四个数字表示按下状态和模拟触点的 XYZ，之后按 `items` 中的关节顺序，每组 11 个数分别是 XYZ 位置、XYZW 四元数、XYZ 缩放和自身可见性。将主模型和触碰效果模型的同名节点设为相应的局部变换即可重放。检查时使用生成这段文件的同一版资源。
+
+## 4.4 播放器
+
+`gradle --offline :app:testDebugUnitTest :app:lintDebug` 覆盖时间戳、版本和歌手匹配、翻译、播放位置、坏文件及 MP3、M4A、FLAC 标签等。执行下列命令前，按文首步骤安装独立测试包。使用已连接的测试设备。
+
+```powershell
+$runner = 'dev.goldpulse.qa/dev.goldpulse.WidgetCheck'
+foreach ($case in 'players','bookChecks','songRaces','media','playerWindow') {
+    adb -s $serial shell am instrument -w -e mode $case -e start 26 -e end 26 $runner
+}
+adb -s $serial shell am instrument -w -e mode playerWindow -e start 1 -e end 1 $runner
+```
+
+- `players` 只使用原创示例，生成深浅主题下的封套、唱机、大图、歌词、版本和设置。额外检查无图、纯黑、纯白、高亮色、双语和长行。截图在测试包内 `files/qa/player*.png`。可选的 `playerFilm` 输出 528 个每秒 24 帧的合成演示画面，不录制系统界面或声音。
+- `bookChecks` 验证两张卡片联动、文件导入和移除、自动补全关闭、时间校准、按会话匹配通知封面和排除私密卡片。只使用测试包生成的文件。
+- `songRaces` 用离线模拟服务刻意调换返回先后顺序，检查旧请求、版本恢复、断网重试和快速关停。`media` 使用生成的静音 WAV 文件验证本地播放、定位和暂停。
+- `playerWindow` 在独立虚拟显示器里向 Compose 注入触摸序列，使用从未设为活动的测试会话，检查控制、拖动取消、唱臂、点句、滑动、版本外观和来源切换。传 `-e start 1` 用 317 dp 模拟小窗，否则使用 480 dp。以上测试不控制用户的实际播放器。
+- `sessionFields` 是可选的真机只读检查。仅在用户允许访问当前播放信息及联网查词时运行。测试通过临时 shell 身份列出会话并立即释放身份，使用测试包默认的歌词补全设置。只记录来源应用、封面尺寸、能力标志和歌词行数等统计量。不要归档用户会话、音乐通知或真实曲目的画面。正常包没有测试入口或临时身份功能。

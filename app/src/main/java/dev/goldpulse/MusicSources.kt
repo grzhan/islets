@@ -29,9 +29,15 @@ internal data class SearchPages(
     val best:WordEdition?, val choices:List<WordEdition>, val failed:Boolean=false
 )
 
-// Title, artist and optionally album & duration are the only search parameters.
+internal interface SongCatalog {
+    fun clear()
+    suspend fun retrieve(edition:WordEdition):WordEdition
+    suspend fun lookup(info:SongInfo,full:Boolean=false,refresh:Boolean=false):SearchPages
+}
+
+// The search sends a song title and artist. Album and duration break ties locally.
 // Keep online text in a small process-local cache. Never store a listening log.
-internal class SongShelf(private val enabled:()->Boolean) {
+internal class SongShelf(private val enabled:()->Boolean):SongCatalog {
     private data class Entry(val until:Long,val pages:SearchPages,val full:Boolean)
     private val cache=linkedMapOf<SongInfo,Entry>()
     private val lock=Mutex()
@@ -41,7 +47,7 @@ internal class SongShelf(private val enabled:()->Boolean) {
     private val empty=SearchPages(null,emptyList())
     private var generation=0
 
-    @Synchronized fun clear() {cache.clear();generation++}
+    @Synchronized override fun clear() {cache.clear();generation++}
     @Synchronized private fun cached(info:SongInfo,full:Boolean):SearchPages? {
         val data=cache[info]?:return null
         if(data.until<=SystemClock.elapsedRealtime() || (full&&!data.full))return null
@@ -94,8 +100,8 @@ internal class SongShelf(private val enabled:()->Boolean) {
         }
     }
 
-    private suspend fun neteaseList(info:SongInfo):List<WordEdition>{
-        val key=SongMatch.base(info.title)+" "+(SongMatch.names(info.artist).firstOrNull()?:info.artist)
+    private suspend fun neteaseList(info:SongInfo,titleOnly:Boolean):List<WordEdition>{
+        val key=SongMatch.base(info.title)+if(titleOnly)"" else " "+(SongMatch.names(info.artist).firstOrNull()?:info.artist)
         val data=request("https://music.163.com/api/search/get/web?s=${enc(key)}&type=1&limit=12&offset=0")
         if(data.isEmpty())return emptyList()
         val doc=JSONObject(data)
@@ -149,12 +155,12 @@ internal class SongShelf(private val enabled:()->Boolean) {
         return (0 until min(20,a.length())).mapNotNull{a.optJSONObject(it)?.let(::libraryEntry)}
     }
 
-    suspend fun retrieve(edition:WordEdition):WordEdition=withContext(Dispatchers.IO){
+    override suspend fun retrieve(edition:WordEdition):WordEdition=withContext(Dispatchers.IO){
         if(edition.source==netease&&edition.page==null&&!edition.instrumental)lock.withLock{neteaseWords(edition)}
         else edition
     }
 
-    suspend fun lookup(info:SongInfo,full:Boolean=false,refresh:Boolean=false):SearchPages=withContext(Dispatchers.IO){
+    override suspend fun lookup(info:SongInfo,full:Boolean,refresh:Boolean):SearchPages=withContext(Dispatchers.IO){
         if(!enabled()||!info.searchable)return@withContext empty
         val epoch=synchronized(this@SongShelf){generation}
         lock.withLock {
@@ -172,7 +178,7 @@ internal class SongShelf(private val enabled:()->Boolean) {
                 currentCoroutineContext().ensureActive()
                 try{
                     if(provider==netease){
-                        val items=neteaseList(info)
+                        val items=neteaseList(info,onlyTitle)
                         collect(items)
                         val candidate=items.maxByOrNull(::rank)
                         if(candidate!=null&&rank(candidate)>0)collect(listOf(neteaseWords(candidate)))
@@ -185,6 +191,7 @@ internal class SongShelf(private val enabled:()->Boolean) {
             if(full||best()?.page?.timed!=true && best()?.instrumental!=true)
                 visit(if(first==lrclib)netease else lrclib)
             if(full && found.values.none{it.source==lrclib&&rank(it)>0})visit(lrclib,true)
+            if(full && found.values.none{it.source==netease&&rank(it)>0})visit(netease,true)
             val chosen=best()
             // Never automatically switch to an unrelated cover or similarly named song.
             // Alternate releases remain available through the explicit version picker.

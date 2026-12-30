@@ -35,21 +35,21 @@ internal fun PlayerPanel.verses()=with(face){
             WordsState.Instrumental->"纯音乐"
             else->"未找到匹配的歌词"
         }
-        val more=when(words.state){
-            WordsState.Loading->"播放和切歌不受影响"
-            WordsState.Instrumental->"轻点这里查看其他版本"
-            WordsState.Disabled->"点此设置，或导入本地歌词"
-            WordsState.Private->"点此导入 LRC 或文本歌词"
-            else->"点此换版本或导入歌词"
-        }
         for(i in -3..3){
             val h=if(words.state==WordsState.Loading)4f+17f*abs(sin(i*1.02+now*.0064)).toFloat() else
                 listOf(5f,13f,22f,10f,20f,13f,5f)[i+3]
             line(240f+i*6.2f,99f-h*.5f,240f+i*6.2f,99f+h*.5f,accent,3.5f)
         }
-        middle(hint,151,22,fg)
-        middle(more,184,16,sub)
-        action("设置歌词",15,64,450,160){deck.settings=true}
+        middle(hint,149,22,fg)
+        if(words.state==WordsState.Loading)middle("播放和切歌不受影响",184,16,sub)
+        else{
+            when(words.state){
+                WordsState.Offline->pill("重试",86,170,150,true){words.retry()}
+                WordsState.Private,WordsState.Disabled->pill("歌词设置",86,170,150){deck.settings=true}
+                else->pill("换版本",86,170,150){words.alternate()}
+            }
+            pill("导入歌词",244,170,150){words.importFile()}
+        }
         return@with
     }
     val view=VerseView(deck,page,pos)

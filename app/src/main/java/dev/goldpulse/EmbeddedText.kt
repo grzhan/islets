@@ -59,6 +59,108 @@ internal object EmbeddedText {
         val actual=if(frame[0].toInt()==1&&frame[from].toInt()==-1&&frame[i].toInt()!=-1)Charsets.UTF_16LE else charset
         return String(frame,i,frame.size-i,actual).trim('\u0000','\ufeff',' ','\n').takeIf{it.isNotBlank()}
     }
+    // ID3v2 SYLT / SLT. Only millisecond timing is unambiguous without
+    // decoding MPEG audio frames. Preserve exact syllable boundaries in LRC.
+    private fun synchronizedText(frame:ByteArray):String?{
+        if(frame.size<13||frame[4].toInt()!=2||frame[5].toInt()!=1)return null
+        var charset=when(frame[0].toInt()){
+            0->Charsets.ISO_8859_1
+            1->Charsets.UTF_16
+            2->Charsets.UTF_16BE
+            3->Charsets.UTF_8
+            else->return null
+        }
+        val step=if(frame[0].toInt() in 1..2)2 else 1
+        var cursor=6
+        fun readString():String{
+            val start=cursor
+            while(cursor+step<=frame.size){
+                if(frame[cursor].toInt()==0&&(step==1||frame[cursor+1].toInt()==0)){
+                    if(frame[0].toInt()==1&&cursor-start>=2){
+                        if(frame[start].toInt()==-1&&frame[start+1].toInt()==-2)charset=Charsets.UTF_16LE
+                        if(frame[start].toInt()==-2&&frame[start+1].toInt()==-1)charset=Charsets.UTF_16BE
+                    }
+                    val text=String(frame,start,cursor-start,charset)
+                    cursor+=step
+                    return text.removePrefix("\ufeff")
+                }
+                cursor+=step
+            }
+            throw IllegalArgumentException("ID3 string terminator")
+        }
+        readString()
+        val result=StringBuilder()
+        var prev= -1
+        var newLine=true
+        var column=0
+        var parts=0
+        while(cursor<frame.size){
+            val part=readString()
+            val ms=be(frame,cursor,8)
+            if(ms<0||ms<prev||ms>=60_000_000||++parts>12000)return null
+            cursor+=4
+            val label=part.trim('\n','\r').replace('\n',' ').replace('\r',' ')
+            if(label.isNotEmpty()){
+                val stamp=(ms/60000).toString()+":"+(ms/1000%60).toString().padStart(2,'0')+"."+(ms%1000).toString().padStart(3,'0')
+                if(newLine||part.firstOrNull()=='\n'||part.firstOrNull()=='\r'||column>=64||ms-prev>=2100){
+                    if(result.isNotEmpty())result.append('\n')
+                    result.append('[').append(stamp).append(']')
+                    column=0
+                }
+                result.append('<').append(stamp).append('>').append(label)
+                column+=label.length
+                if(result.length>SongText.LIMIT)return null
+            }
+            newLine=part.endsWith('\n')||part.endsWith('\r')
+            prev=ms
+        }
+        return result.toString().takeIf{it.isNotEmpty()}
+    }
+
+    // Only follow the iTunes metadata path. Unknown boxes and audio bytes
+    // are skipped within an 8 MiB budget. No arbitrary recursive descent.
+    private fun mp4(input:InputStream,head:ByteArray):String?{
+        val size=be(head,0,8)
+        if(size !in 12..4096||String(input.chunk(4),Charsets.US_ASCII)!="ftyp")return null
+        input.pass(size-8)
+        val allowed=listOf("moov","udta","meta","ilst","©lyr","data")
+        var boxes=0
+        fun readBoxes(budget:Int,level:Int):String?{
+            var left=budget
+            while(left>=8&&++boxes<2048){
+                val header=input.chunk(8)
+                val atom=String(header,4,4,Charsets.ISO_8859_1)
+                val length=be(header,0,8)
+                require(length in 8..left)
+                val body=length-8
+                if(atom==allowed[level]){
+                    when(atom){
+                        "data"->{
+                            require(body in 9..SongText.LIMIT+8)
+                            val kind=be(input.chunk(8),0,8)
+                            val bytes=input.chunk(body-8)
+                            val text=when(kind){
+                                1->bytes.decodeToString(throwOnInvalidSequence=true)
+                                2->String(bytes,Charsets.UTF_16)
+                                else->return null
+                            }
+                            return text.trim(' ','\u0000','\ufeff').takeIf{it.isNotBlank()}
+                        }
+                        "meta"->{
+                            require(body>=4)
+                            input.pass(4)
+                            return readBoxes(body-4,level+1)
+                        }
+                        else->return readBoxes(body,level+1)
+                    }
+                }
+                input.pass(body)
+                left-=length
+            }
+            return null
+        }
+        return readBoxes(MAX-size,0)
+    }
     private fun id3(input:InputStream,head:ByteArray):String? {
         val version=head[3].toInt()
         if(version !in 2..4)return null
@@ -67,19 +169,27 @@ internal object EmbeddedText {
         var left=be(tail,2,7)
         if(left !in 1..MAX)return null
         val size=if(version==2)6 else 10
+        var fallback:String?=null
         repeat(160){
-            if(left<size)return null
+            if(left<size)return fallback
             val bytes=input.chunk(size)
-            if(bytes[0].toInt()==0)return null
+            if(bytes[0].toInt()==0)return fallback
             val tag=String(bytes,0,if(version==2)3 else 4,Charsets.US_ASCII)
             val count=if(version==2)be(bytes,3,8,3) else be(bytes,4,if(version==4)7 else 8)
-            if(count !in 0..left-size)return null
+            if(count !in 0..left-size)return fallback
             left-=size+count
-            if(count in 6..SongText.LIMIT && tag in listOf("ULT","USLT","TXX","TXXX") && (size==6||bytes[9].toInt()==0)){
-                text(input.chunk(count),if(tag.startsWith("U"))4 else 1)?.let{return it}
+            if(count in 6..SongText.LIMIT && tag in listOf("ULT","USLT","TXX","TXXX","SLT","SYLT") && (size==6||bytes[9].toInt()==0)){
+                val frame=input.chunk(count)
+                if(tag.startsWith("S")){
+                    runCatching{synchronizedText(frame)}.getOrNull()?.let{return it}
+                }else if(fallback==null){
+                    val value=text(frame,if(tag.startsWith("U"))4 else 1)
+                    if(value!=null&&SongText.parse(value)?.timed==true)return value
+                    fallback=value
+                }
             }else input.pass(count)
         }
-        return null
+        return fallback
     }
     private fun flac(input:InputStream):String?{
         var budget=MAX
@@ -112,7 +222,7 @@ internal object EmbeddedText {
         when{
             String(head,0,3,Charsets.US_ASCII)=="ID3"->id3(input,head)
             String(head,Charsets.US_ASCII)=="fLaC"->flac(input)
-            else->null
+            else->mp4(input,head)
         }
     }.getOrNull()
 }

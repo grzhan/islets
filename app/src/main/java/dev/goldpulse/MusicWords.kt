@@ -159,9 +159,28 @@ internal object SongMatch {
         val same=names(b.artist).any{fold(it) in singers}
         return same && (first.startsWith(second)||second.startsWith(first))
     }
+    // Some catalogs append a translated title or the name of a film.
+    // Treat this only as a tie-break with matching primary artist, album,
+    // and clock, never as permission to pick a different performance.
+    private val alternate=Regex("""live|remix|mix|cover|instrumental|offvocal|karaoke|demo|acoustic|unplugged|edit|version|short|extended|speedup|spedup|slowed|remaster|rework|radio|symphonic|piano|clean|explicit|concert|reprise|reverb|nightcore|伴奏|现场|現場|翻唱|翻录|不插电|混音|纯音|純音|片段|加速|降调|慢速|变速|清唱|合唱|独唱|原唱|剪辑|重制|录音|卡拉|钢琴|演唱会|演唱會|ライブ|カバー|カラオケ|インスト|버전|라이브|版|^ver|ver$|^dj|^part\d|^\d+$""")
+    private fun caption(a:SongInfo,b:SongInfo,first:String,second:String):Boolean{
+        val small=if(first.length<second.length)first else second
+        val big=if(first.length<second.length)second else first
+        if(small.length<2||!big.startsWith(small))return false
+        val suffix=big.drop(small.length)
+        if(suffix.length<2||alternate.containsMatchIn(suffix))return false
+        val raw=base(if(first.length<second.length)b.title else a.title)
+        val splitAt=raw.indices.firstOrNull{i->
+            !raw[i].isLetterOrDigit() && fold(raw.take(i))==small
+        }
+        return splitAt!=null&&raw.drop(splitAt).any{it in "([（【《〈［「—–-/／:：·『~～"} ||
+            small.last().code<256 && suffix.first().code>=0x2e80 ||
+            small.last().code>=0x2e80 && suffix.first().code<256
+    }
     fun score(a:SongInfo,b:SongInfo):Int {
         val title=fold(base(a.title))
-        if(title.isEmpty()||title!=fold(base(b.title)))return 0
+        val target=fold(base(b.title))
+        if(title.isEmpty()||target.isEmpty())return 0
         val artist=fold(a.artist)
         val album=fold(a.album)
         val sameAlbum=album.isNotEmpty()&&album==fold(b.album)
@@ -171,6 +190,10 @@ internal object SongMatch {
         val gap=abs(a.length-b.length)
         val known=a.length>0&&b.length>0
         if(!shared || known && gap>5500 || !known && !full && !sameAlbum)return 0
+        if(title!=target){
+            if(!full||!sameAlbum||!known||gap>1500L||!caption(a,b,title,target))return 0
+            return 72
+        }
         return (if(full)48 else 34)+(if(sameAlbum)12 else 0)+
             (if(!known)0 else if(gap<1200)20 else if(gap<3300)14 else 8)+
             (if(fold(a.title)==fold(b.title))16 else 9)

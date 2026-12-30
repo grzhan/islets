@@ -72,6 +72,21 @@ internal suspend fun verifyPlayer(app:IsletsApp,dir:File,compact:Boolean){
     var revision by mutableIntStateOf(0)
     val card=Card("w26",pad.item.title,WW,WH)
     var frames=0
+    // A dozing headset may hold the virtual display compositor. In addition
+    // to counting presented buffers, verify the actual scaled Compose view.
+    fun renderCheck(page:String){
+        val image=Bitmap.createBitmap(root.width,root.height,Bitmap.Config.ARGB_8888)
+        try{
+            root.draw(Canvas(image))
+            val palette=mutableSetOf<Int>()
+            for(row in 16..331 step 7)for(column in 24..455 step 8){
+                palette+=image.getPixel(40+column*width/240,40+row*width/240)
+            }
+            log.appendText("view $page colors="+palette.size+"\n")
+            check(palette.size>=50){"unpainted $page"}
+            File(dir,"view"+width+page+".png").outputStream().use{image.compress(Bitmap.CompressFormat.PNG,100,it)}
+        }finally{image.recycle()}
+    }
     suspend fun finger(x:Float,y:Float,X:Float=x,Y:Float=y,cancel:Boolean=false){
         val at=SystemClock.uptimeMillis()
         fun ev(type:Int,h:Float) {
@@ -116,6 +131,9 @@ internal suspend fun verifyPlayer(app:IsletsApp,dir:File,compact:Boolean){
         presentation.show()
         delay(510)
         log.appendText("Compose display ${root.width}x${root.height} frames=$frames\n")
+        renderCheck("Sleeve")
+        finger(296f,108f);check(d.details){"details"}
+        finger(390f,319f);check(!d.inSettings){"close details"}
         finger(240f,311f);check(playing&&d.running){"play"}
         finger(240f,311f);check(!playing&&!d.running){"pause"}
         finger(335f,311f);check(taps==1&&d.song?.title=="第二曲"&&!d.hasCover){"next"}
@@ -126,12 +144,16 @@ internal suspend fun verifyPlayer(app:IsletsApp,dir:File,compact:Boolean){
         finger(154f,245f,90f,244f,true)
         check(seeks==1&&d.scrubbing==null){"cancelled seek $seeks"}
         finger(321f,33f);check(d.look==PlayerLook.Vinyl){"vinyl"}
+        renderCheck("Vinyl")
+        finger(98f,147f);check(d.look==PlayerLook.Poster)
+        finger(176f,162f);check(d.look==PlayerLook.Vinyl)
         val target=Math.toRadians(armAngle(.355f).toDouble())
         finger(176f,177f,ARM_X-ARM_LENGTH*sin(target).toFloat(),ARM_Y+ARM_LENGTH*cos(target).toFloat())
         check(seeks==2&&abs(position-71000)<3000){"tonearm $seeks $position"}
         log.appendText("one seek per drag, cancel, arm=$position OK\n")
         position=71000L;send();delay(282)
         finger(49f,311f);check(d.reading)
+        renderCheck("Lyrics")
         finger(132f,193f,cancel=true)
         check(seeks==2){"cancelled verse committed"}
         finger(132f,193f)
@@ -173,7 +195,7 @@ internal suspend fun verifyPlayer(app:IsletsApp,dir:File,compact:Boolean){
         finger(410f,143f);check(!edition.automatic)
         finger(227f,317f);check(!d.inSettings)
         check(!source.isActive&&!other.isActive)
-        log.appendText("disabled skip/seek, switch, stale callbacks ignored, clear OK\nPASS\n")
+        log.appendText("disabled skip/seek, switch, stale callbacks ignored, clear OK frames=$frames\nPASS\n")
     }finally{
         reader.setOnImageAvailableListener(null,null)
         d.bridge.stop();pad.close()

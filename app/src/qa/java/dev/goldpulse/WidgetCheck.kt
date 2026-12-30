@@ -45,6 +45,7 @@ class WidgetCheck:android.app.Instrumentation() {
                     "playerWindow"->verifyPlayer(app,folder,start==1)
                     "bookChecks"->bookChecks(app,folder)
                     "playerFilm"->playerFilm(app,folder)
+                    "songRaces"->songRaces(app,folder)
                     "sound"->soundChecks(app,folder)
                     "scenes"->sceneChecks(app,folder,start,palette)
                     "renderBench"->sceneChecks(app,folder,start,palette,true)

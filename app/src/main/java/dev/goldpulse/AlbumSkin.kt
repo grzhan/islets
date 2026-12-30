@@ -122,7 +122,8 @@ internal class AlbumSkin private constructor(
                     else->null
                 }
             }.getOrNull()
-            return runCatching{make(redirected?:direct,song)}.getOrElse{make(null,song)}
+            val best=listOfNotNull(direct,redirected).maxByOrNull{min(it.width,it.height)}
+            return runCatching{make(best,song)}.getOrElse{make(null,song)}
         }
     }
 }

@@ -64,7 +64,7 @@ internal class PlayerPanel(val face:Face){
                 g.drawBitmap(cover,Rect(half,y,half+size,y+size*3/4),RectF(0f,0f,480f,360f),Paint(Paint.FILTER_BITMAP_FLAG))
             }else controls.image(0f,-60f,480f,0f)
             satin(0f,0f,480f,360f,0f,0f,0f,0f,359f,
-                intArrayOf(col("AE060711"),col("16060711"),col("51060711"),col("C2080912"),col("F10A0A10")),
+                intArrayOf(col("CE060711"),col("18060711"),col("51060711"),col("C2080912"),col("F10A0A10")),
                 floatArrayOf(0f,.238f,.374f,.678f,1f))
             glow(21f,199f,249f,col("96070810"))
         }
@@ -142,6 +142,7 @@ internal class PlayerPanel(val face:Face){
         backdrop()
         when{
             deck.versions.isNotEmpty()->versionPanel()
+            deck.details->trackPanel()
             deck.inSettings->musicSettings()
             else->{
                 source()
@@ -206,7 +207,7 @@ internal class PlayerPanel(val face:Face){
             fitText(names.rows[1].label,x.toFloat(),117f,w.toFloat(),names.size,fg,715)
         }else label(name,x,110,w,26,fg,720)
         label(artist,x+1,if(names==null)139 else 143,w,18,sub,560)
-        action("查看歌曲信息",234,67,232,84){details()}
+        action("查看歌曲信息",234,67,232,84){deck.details=true}
         val book=words.page
         val current=book?.indexAt(pos+words.adjustment)?:-1
         val verse=book?.lines?.getOrNull(current)
@@ -237,14 +238,7 @@ internal class PlayerPanel(val face:Face){
         val suffix=song?.album?.takeIf{it.isNotEmpty()&&it!=title}?.let{"   ·   $it"}.orEmpty()
         label(artist+suffix,27,208,425,18,sub,530)
         action("返回唱片",14,59,452,169){
-            deck.setLook(if(deck.remote)PlayerLook.Sleeve else PlayerLook.Vinyl)
-        }
-    }
-    private fun details()=with(face){
-        val lines=listOfNotNull(artist,song?.album?.ifBlank{null},deck.source,
-            words.choice?.let{it.source+" · "+it.label})
-        pad.ask(title,lines.distinct().joinToString("\n"),if(deck.remote)"打开应用" else "选音乐"){
-            if(deck.remote)deck.bridge.openApp()else deck.choose()
+            deck.closePoster()
         }
     }
     private fun timeline()=with(face){

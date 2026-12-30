@@ -56,6 +56,22 @@ class MusicWordsTest {
         assertFalse(t.copy(artist="").searchable)
         assertFalse(t.copy(duration=0).searchable)
     }
+    @Test fun albumAndClockCanConfirmASecondLanguageTitle(){
+        val a=SongInfo("远方","歌者","录音室",220000L)
+        val b=a.copy(title="远方（Far Away）",duration=221270L)
+        assertTrue(SongMatch.score(a,b)>0)
+        assertTrue(SongMatch.score(b,a)>0)
+        assertTrue(SongMatch.score(a,a)>SongMatch.score(a,b))
+        assertEquals(0,SongMatch.score(a,b.copy(album="别的专辑")))
+        assertEquals(0,SongMatch.score(a,b.copy(duration=222100)))
+        assertEquals(0,SongMatch.score(a,b.copy(artist="别的歌手")))
+        for(s in listOf("现场版","Original Mix","Live","remix","Live in 2024","Remastered","Instrumental","伴奏","Off Vocal","カラオケ")){
+            assertEquals(s,0,SongMatch.score(a,a.copy(title="远方 ($s)")))
+        }
+        assertEquals(0,SongMatch.score(a,a.copy(title="远方的灯塔")))
+        assertTrue(SongMatch.related(a,a.copy(title="远方 - 现场版")))
+        assertFalse(SongMatch.related(a,a.copy(title="故乡")))
+    }
     @Test fun elapsedPlaybackNeverUsesWallTime(){
         assertEquals(8000L,playhead(3000,2000,2f,true,30000,4500))
         assertEquals(3000L,playhead(3000,2000,2f,false,30000,4500))

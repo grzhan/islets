@@ -20,6 +20,7 @@ internal class PlayerDesk(val pad:Pad) {
     val demo get()=pad.store.sandbox
     val look get()=PlayerLook.entries[d.n("musicLook",if(remote)0 else 1).coerceIn(0,2)]
     var settings by mutableStateOf(false)
+    var details by mutableStateOf(false)
     val reading get()=d.b("lyricsOpen")
     var versions by mutableStateOf(emptyList<WordEdition>())
         private set
@@ -70,7 +71,7 @@ internal class PlayerDesk(val pad:Pad) {
     val length get()=if(!remote)v.l("len").coerceAtLeast(0L) else song?.length?:0L
     val canSeek get()=length>0 && (demo||!remote||bridge.supports(MediaKey.Seek))
     val inLyrics get()=reading&&song!=null
-    val inSettings get()=settings
+    val inSettings get()=settings||details
     val canDrag get()=canSeek&&!inSettings&&versions.isEmpty()
     val hasCover get()=skin?.image!=null
     val loaded get()=song!=null
@@ -118,7 +119,7 @@ internal class PlayerDesk(val pad:Pad) {
         titleRows=null;captionRows=null
         identity="";lastArt=null
         provisional=null;expectUntil=0L
-        scrubbing=null;settings=false;versions=emptyList();applyEdition=null
+        scrubbing=null;settings=false;details=false;versions=emptyList();applyEdition=null
         artwork?.cancel();words.clear()
         skin=null;song=null
     }
@@ -192,9 +193,11 @@ internal class PlayerDesk(val pad:Pad) {
     }
     fun setLook(style:PlayerLook){
         if(look!=style)animateIn()
+        if(style==PlayerLook.Poster&&look!=style)d.set("underPoster" to look.ordinal)
         d.set("musicLook" to style.ordinal)
         lyrics(false);settings=false
     }
+    fun closePoster(){setLook(PlayerLook.entries[d.n("underPoster",if(remote)0 else 1).coerceIn(0,1)])}
     fun lyrics(show:Boolean=!reading){
         if(reading!=show)d.set("lyricsOpen" to show)
         words.follow()

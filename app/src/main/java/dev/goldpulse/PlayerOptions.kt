@@ -10,7 +10,7 @@ private fun PlayerPanel.back(caption:String,text:String,go:()->Unit)=with(face){
     label(caption,75,33,300,20,fg,700)
     label(text,75,54,365,14,sub,520)
 }
-private fun PlayerPanel.pill(text:String,x:Int,y:Int,w:Int,on:Boolean=false,h:Int=43,tap:()->Unit)=with(face){
+internal fun PlayerPanel.pill(text:String,x:Int,y:Int,w:Int,on:Boolean=false,h:Int=43,tap:()->Unit)=with(face){
     box(x,y,w,h,if(on)fg else subtle,h/2)
     middle(text,y+h/2+6,16,if(on){if(dark)col("202126") else Color.WHITE}else fg,w-14,x+w/2,605)
     action(text,x,y,w,h,tap)
@@ -58,13 +58,14 @@ internal fun PlayerPanel.musicSettings()=with(face){
 internal fun PlayerPanel.versionPanel()=with(face){
     val list=deck.versions
     val count=(list.size+3)/4
-    back("选择歌词版本","核对歌手、专辑和时长  ·  当前 "+duration(whole)){deck.select(-1)}
     val page=deck.sheet.coerceIn(0,count-1)
+    val pages=if(count>1)"  ·  "+(page+1)+" / "+count else ""
+    back("选择歌词版本","核对歌手、专辑和时长  ·  当前 "+duration(whole)+pages){deck.select(-1)}
     for(j in 0..3){
         val index=page*4+j
         val item=list.getOrNull(index)?:break
         val y=70+j*54
-        val hit=item==words.choice
+        val hit=words.choice?.let{it.source==item.source&&it.remoteId==item.remoteId}==true
         box(20,y,440,50,if(hit)fade(accent,38)else subtle,15)
         label(item.song.title+"  ·  "+item.song.artist,32,y+21,310,16,fg,630)
         label(item.source+"  /  "+item.song.album,32,y+41,316,14,sub)
@@ -74,7 +75,39 @@ internal fun PlayerPanel.versionPanel()=with(face){
     }
     if(count>1){
         pill("上一页",20,297,122){deck.sheet=(page+count-1)%count}
-        middle("${page+1} / $count",325,17,fg,159)
+        if(words.hasPreferred)pill("恢复自动",149,297,182){words.restoreAutomatic()}
+        else middle("${page+1} / $count",325,17,fg,159)
         pill("下一页",338,297,122){deck.sheet=(page+1)%count}
+    }else if(words.hasPreferred){
+        pill("恢复自动",20,297,216){words.restoreAutomatic()}
+        pill("取消",244,297,216){deck.select(-1)}
     }else pill("取消",20,297,440){deck.select(-1)}
+}
+
+internal fun PlayerPanel.trackPanel()=with(face){
+    val source=deck.source
+    val time=if(whole>0)"   ·   "+duration(whole) else ""
+    back("歌曲信息",source+time){deck.details=false}
+    controls.jacket(29f,77f,148f,-2.6f)
+    val name=splitSongLine(title,258f,23f,710,3,17f)
+    val credits=splitSongLine(artist,256f,17.5f,552,2,15f)
+    val top=150f-(name.height+credits.height+14f)*.5f
+    for((j,row)in name.rows.withIndex()){
+        fitText(row.label,198f,top+name.size*.85f+name.step*j,258f,name.size,fg,710)
+    }
+    val y=top+name.height+14f+credits.size*.85f
+    for((j,row)in credits.rows.withIndex()){
+        fitText(row.label,199f,y+credits.step*j,256f,credits.size,sub,552)
+    }
+    val album=song?.album.orEmpty().ifBlank{"暂无专辑信息"}
+    label("专辑",27,256,55,15,sub,540)
+    label(album,86,256,370,16,fg,604)
+    label("歌词",27,281,55,15,sub,540)
+    label(words.choice?.let{it.source+"  ·  "+it.label}?:if(words.state==WordsState.Loading)"正在查找" else "暂无歌词",
+        86,281,370,16,fg,604)
+    pill(if(deck.remote)"打开应用" else "选择音乐",21,299,142){
+        if(deck.remote)deck.bridge.openApp()else deck.choose()
+    }
+    pill("查看歌词",169,299,142){deck.details=false;deck.lyrics(true)}
+    pill("返回播放",317,299,142,true){deck.details=false}
 }
