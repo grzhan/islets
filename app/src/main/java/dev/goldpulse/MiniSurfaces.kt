@@ -29,6 +29,11 @@ internal class MiniSurfaces(
     private val scale=model.scaleVector.x
     private val hits=mutableMapOf<Long,TouchZone>()
     val count get()=hits.size
+    private val fruit=ArrayList<Entity>()
+    fun branchPoint(index:Int):Tip {
+        val center=fruit[index].convertPositionTo(Vector3.ZERO,root)
+        return Tip(center.x,center.y,center.z)
+    }
 
     private fun sphere(r:Float,x:Float=0f,y:Float=0f,z:Float=0f):ShapeResource {
         val ball=ShapeResource.createSphere(r)
@@ -42,6 +47,7 @@ internal class MiniSurfaces(
         node.components.set(CollisionComponent(shapes.toList(),PhysicsMaterialResource(.5f,.4f,.1f)))
         node.components.set(InteractableComponent())
         hits[node.id]=TouchZone(part,index)
+        if(part==Citrus)fruit.add(node)
     }
 
     init {
@@ -59,9 +65,16 @@ internal class MiniSurfaces(
                 val widths=floatArrayOf(.668f,.791f,.797f,.785f,.546f,.471f,.583f,.692f)
                 for(i in widths.indices){
                     val r=widths[i]*(if(variant==3).81f else 1f)
-                    bind("Crown$i",Leaves,i,box(1.81f*r,.475f,1.69f*r,y=.073f))
+                    val pad=if(variant==0)box(1.79f*r,.364f,1.66f*r,y=.139f)
+                        else box(1.81f*r,.475f,1.69f*r,y=.073f)
+                    bind("Crown$i",Leaves,i,pad)
                 }
-                if(variant==0)bind("Butterfly",Leaves,8,sphere(.19f))
+                if(variant==0){
+                    bind("Butterfly",Leaves,8,sphere(.19f))
+                    bind("Basket",Basket,0,box(.455f,.291f,.459f,y=.132f),
+                        box(.374f,.185f,.16f,y=.349f,z=-.203f))
+                    repeat(CitrusHarvest.FRUIT){bind("Citrus$it",Citrus,it,sphere(.132f))}
+                }
                 if(variant==3)bind("WinterBody",Leaves,8,sphere(.296f,y=.19f))
             }
             114->{
@@ -172,7 +185,7 @@ internal class MiniSurfaces(
                 val r=sqrt(p.x*p.x+p.z*p.z)
                 if(r>.1f)Tip(p.x/r,0f,p.z/r) else null
             }
-            Earth,Moon,Planet->{
+            Earth,Moon,Planet,Citrus->{
                 val center=if(node==null || node===root)Vector3.ZERO else node.convertPositionTo(Vector3.ZERO,root)
                 val x=p.x-center.x;val y=p.y-center.y;val z=p.z-center.z
                 val r=sqrt(x*x+y*y+z*z)

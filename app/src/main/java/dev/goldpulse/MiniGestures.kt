@@ -59,6 +59,7 @@ internal fun MiniatureSession.sample(pointer:Long,entity:Entity?,view:Vector3,ti
     val target=map.zone(entity,p)?:return false
     if(!touch.begin(pointer,target,p,time,id==116 && d.b("focus"),map.normal(entity,target,p)))return false
     touching=true
+    if(target.part==Citrus)harvest?.take(target.index,map.branchPoint(target.index))
     if(target.part==Planet && !d.b("focus") && d.n("planet")!=target.index)
         d.set("planet" to target.index)
     if(target.part==Belly && d.b("asleep"))d.set("asleep" to false)
@@ -67,8 +68,16 @@ internal fun MiniatureSession.sample(pointer:Long,entity:Entity?,view:Vector3,ti
 }
 
 internal fun MiniatureSession.letGo(pointer:Long,time:Long){
-    if(!ready || closed || !touch.end(pointer,time))return
+    if(!ready || closed || !touch.owns(pointer))return
+    val tap=touch.end(pointer,time)
+    if(touch.zone.part==Citrus){
+        harvest?.drop(touch)
+        draw(clock)
+        return
+    }
+    if(!tap)return
     when(touch.zone.part){
+        Basket->regrow()
         Skewer->turnToast()
         Glass->if(playing)mainAction(2)
         Pond->if(playing)mainAction()
@@ -88,7 +97,8 @@ internal fun MiniatureSession.letGo(pointer:Long,time:Long){
 internal fun MiniatureSession.cancelContact(){
     val resetPose=touching && !playing && ready && !closed
     touch.cancel()
-    touching=false
+    harvest?.cancel()
+    touching=harvest?.running==true
     if(resetPose)draw(clock) else effects?.draw(this)
 }
 
@@ -99,7 +109,14 @@ internal fun MiniatureSession.handHint()=when(id){
         else->"拖烤串 · 点翻面"
     }
     112->"划动引鱼 · 点喂 · 按住贝壳"
-    113->"拂枝 · 点池浇水"
+    113->when{
+        variant!=0->"拂枝 · 点池浇水"
+        growing->"新果正在枝头长出"
+        picking->"拖动金桔 · 松手入篮"
+        yieldCount==6->"满篮了 · 点篮再摘"
+        yieldCount>0->"摘金桔 · 点篮还原"
+        else->"摘金桔 · 点池浇水"
+    }
     114->"拨地球或月球"
     115->"拂云 · 引灯 · 推船"
     116->if(d.b("focus"))"拨动 · 点按返回" else "拨轨道 · 点星球"

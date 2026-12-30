@@ -192,7 +192,7 @@ internal class MiniEffects(private val rig:Entity,private val layer:Entity,priva
         val f=(h.age-i*delay)/duration
         val loop=f.toInt()
         val u=f-loop
-        if(f<0f || h.release>u*duration+.294f || part==Skewer || part==Puffin || part==Pond || part==Beacon || part==Vane || flurry){
+        if(f<0f || h.release>u*duration+.294f || part==Citrus || part==Basket || part==Skewer || part==Puffin || part==Pond || part==Beacon || part==Vane || flurry){
             q.on=false
             return
         }

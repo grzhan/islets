@@ -67,7 +67,31 @@ internal suspend fun probeMiniature(toy:MiniatureSession,log:(String)->Unit){
         112->{test("rig",0f,1.57f,0f);test("rig",1f,-1f,.33f,Vector3(-1f,0f,0f))}
         113->{
             test("rig",.53f,.39f,.77f)
-            repeat(8){test("Crown$it",0f,.076f,0f)}
+            // Aim just above the summer fruit rather than firing through it.
+            repeat(8){i->
+                if(toy.variant==0)test("Crown$i",if(i==5).193f else 0f,.198f,0f)
+                else test("Crown$i",0f,.076f,0f)
+            }
+            if(toy.variant==0){
+                test("Basket",0f,.084f,.015f)
+                // Cast from several directions outside the whole canopy.
+                // Count a fruit only if the SDK reports it as the first hit.
+                for(i in 0 until CitrusHarvest.FRUIT){
+                    val name="Citrus$i"
+                    val p=checkNotNull(root.findEntity(name)).convertPositionTo(Vector3.ZERO,root)
+                    val directions=listOf(Vector3(0f,0f,-1f),Vector3(0f,0f,1f),
+                        Vector3(1f,0f,0f),Vector3(-1f,0f,0f),Vector3(0f,1f,0f),
+                        Vector3(0f,-1f,0f),Vector3(-.8f,.6f,0f),Vector3(.8f,.6f,0f),
+                        Vector3(0f,.6f,-.8f),Vector3(0f,.6f,.8f))
+                    val from=directions.firstOrNull{direction->
+                        val a=Vector3(p.x-direction.x*4.98f,p.y-direction.y*4.98f,p.z-direction.z*4.98f)
+                        val first=scene.rayCast(a,direction,9.96f,CollisionCastHitMode.NEAREST,group,root)
+                            .results.firstOrNull()
+                        first?.entity?.getName()==name
+                    }
+                    cast(name,p,from?:directions[0])
+                }
+            }
         }
         114->{test("rig",0f,0f,0f);test("MoonBall",0f,0f,0f)}
         115->{test("rig",0f,2.052f,0f);test("WeatherVane",0f,.174f,0f)}

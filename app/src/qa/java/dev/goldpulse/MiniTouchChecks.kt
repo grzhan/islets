@@ -38,6 +38,7 @@ internal suspend fun verifyContacts(toy:MiniatureSession,log:(String)->Unit) {
         repeat(steps){
             now+=24L
             toy.touch.step(.024f,now)
+            toy.harvest?.step(toy.touch,.024f)
             toy.draw(31f)
         }
     }
@@ -66,6 +67,8 @@ internal suspend fun verifyContacts(toy:MiniatureSession,log:(String)->Unit) {
         check(toy.touch.moved!=tap)
         val effect=when(part){
             Skewer->"Skewer"
+            Citrus->"Harvest"+checkNotNull(toy.harvest?.held).slot
+            Basket->"Basket"
             Puffin->"Puffin"
             Planet,Moon,Earth,Pond->"TouchWave0"
             Beacon->"Glint"
@@ -181,6 +184,46 @@ internal suspend fun verifyContacts(toy:MiniatureSession,log:(String)->Unit) {
             val before=pose("Crown0").eulerAngles
             stroke("Crown0",Leaves,Tip(1.11f,1.368f,.81f),.332f){
                 check(before!=pose("Crown0").eulerAngles)
+            }
+            if(toy.variant==0){
+                val crop=checkNotNull(toy.harvest)
+                val list=listOf(0,6,19,28,15,18)
+                for((j,i) in list.withIndex()){
+                    val p=map.branchPoint(i)
+                    check(visible("Citrus$i") && visible("Rind$i") && !visible("Harvest$j"))
+                    val tap=j!=0
+                    stroke("Citrus$i",Citrus,Tip(p.x,p.y,p.z+.105f),
+                        if(tap)0f else -.618f,if(tap)0f else .271f,tap){
+                        check(crop.held?.source==i && toy.picking && !visible("Rind$i"))
+                        check(visible("Citrus$i") && visible("Harvest$j"))
+                        if(!tap)check(pose("Harvest$j").position.x<p.x-.514f)
+                    }
+                    check(!visible("Citrus$i") && !toy.picking)
+                }
+                advance(86)
+                check(crop.count==6 && toy.yieldCount==6 && crop.visit==1f)
+                check(abs(pose("Butterfly").position.y-.841f)<.012f)
+                for(f in crop.fruit){
+                    val t=pose("Harvest${f.slot}").position
+                    check(f.target.distance(Tip(t.x,t.y,t.z))<.005f)
+                }
+                stroke("Basket",Basket,Tip(-.104f,.673f,1.132f),tap=true)
+                check(crop.returning)
+                advance(53)
+                check(crop.count==0 && !crop.returning && toy.yieldCount==0)
+                list.forEach {i->check(visible("Citrus$i") && visible("Rind$i"))}
+                check(crop.fruit.none{visible("Harvest${it.slot}")})
+                val v=map.view(map.branchPoint(0))
+                check(toy.sample(51L,entity("Citrus0"),v,now,true))
+                check(toy.picking)
+                toy.cancelContact()
+                check(visible("Rind0") && visible("Citrus0") && !visible("Harvest0"))
+                repeat(8){toy.pickOne()}
+                advance(83)
+                check(toy.yieldCount==6 && crop.held==null)
+                toy.pickOne()
+                advance(62)
+                check(crop.count==0 && toy.yieldCount==0 && !crop.running)
             }
             check(!visible("Rain"))
             toy.playing=true

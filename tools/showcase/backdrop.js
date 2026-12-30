@@ -124,6 +124,7 @@
     if(!vol)return s;
     if(id===111&&s.roast)campPreview(s);
     if(id===118&&s.puffin)islandPreview(s);
+    if(id===113&&initial.season===0)orchardPreview(s);
     const shades=colors[id];
     if(id===113&&initial.season===3)shades.splice(0,4,0x667c92,0xd9e1e9,0xafbfd0,0x637487);
     const ink=hex=>new T.Color(hex).convertLinearToSRGB();

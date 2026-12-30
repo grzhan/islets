@@ -46,6 +46,30 @@ function verify(season){
    for(let i=0;i<2;i++)assert(Math.abs(find('PoolWave'+i).position.y-.503)<.016)
  }
  if(!season){
+   const basket=find('Basket');
+   assert.deepEqual(basket.position.toArray(),[-.102,.506,.932]);
+   assert.equal(data.nodes.filter(n=>/^Citrus\d+$/.test(n.name)).length,32);
+   for(let i=0;i<32;i++){
+     const orange=find('Citrus'+i);
+     assert(/^Crown[0-7]$/.test(orange.parent.name));
+     assert.equal(find('Rind'+i).parent,orange);
+     assert(nodes.get('Citrus'+i).children.some(k=>data.nodes[k].name==='Rind'+i))
+   }
+   const spots=[];
+   for(let i=0;i<6;i++){
+     const o=find('Harvest'+i);
+     assert(!o.visible&&o.parent===basket.parent);
+     const a=i*Math.PI*.4,b=basket.position;
+     const offset=o.position.clone().sub(b);
+     const center=i===5?[0,.221,0]:[.136*Math.sin(a),.127,.136*Math.cos(a)];
+     assert(offset.distanceTo(new T.Vector3(...center))<1e-5);
+     for(const p of spots)assert(p.distanceTo(offset)>.156);
+     spots.push(offset)
+   }
+   for(let i=0;i<17;i++){
+     const x=find('Line'+i).position.clone().sub(basket.position);
+     assert(Math.hypot(x.x,x.z)>.32,'rain crosses basket '+i)
+   }
    pose(9.49);const body=find('Butterfly');
    const landed=body.position.clone();
    pose(9.996);assert(landed.distanceTo(body.position)<.00001);

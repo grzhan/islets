@@ -30,6 +30,7 @@ for(const [id,scene] of order){
 const code=Object.fromEntries([...scripts].map(key=>[key,utf(scenes+key+'.js')]));
 code.backdrop=utf('tools/showcase/backdrop.js');
 code.islandPreview=utf('tools/showcase/island.js');
+code.orchardPreview=utf('tools/showcase/orchard.js');
 const stars=JSON.parse(utf(assets+'stars.json'));
 const nameSource=utf('app/src/main/java/dev/goldpulse/TimeSky.kt').split('val starNames=mapOf(')[1].split(')')[0];
 const names=Object.fromEntries([...nameSource.matchAll(/"(\w+)" to "([^"]+)"/g)].map(([,n,x])=>[n,x+'座']));

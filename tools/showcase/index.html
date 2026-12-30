@@ -236,7 +236,7 @@ const defaults={
 const handCues={
  111:'扫过火苗带起火星，拿起烤串，轻点翻面。',
  112:'沿玻璃划动引鱼，轻点投喂。按住贝壳看珍珠，和寄居蟹打招呼。',
- 113:'轻拂枝叶，点水池浇水。',
+ 113:'拂枝、点池浇水。夏天还能摘金桔，满篮会招来凤蝶。',
  114:'拨动地球或月球，松手滑转。',
  115:'拂云唤雨雪，沿瓶身引光，触碰海面推船。',
  116:'拨动轨道，轻点一颗星看特写。',
@@ -248,7 +248,7 @@ const tips={
  74:'轻点水面撒鱼食，拖动看看礁石后面的鱼。',110:'拖动画面改变视角，轻点引银龙鱼游过来。',
  82:'拖动看看伙伴的尾巴，轻点逗它开心。',109:'轻点浇水，看看树冠上的新芽和铜钱。',
  36:'轻点月海或环形山放大，再点一次回到全貌。',37:'拖动环顾。开启星名后可点亮星查看方位和高度，点空白处重新对准星座。',
- 112:'拖动绕着鱼缸看，轻点投喂。',113:'拖动赏枝叶，轻点洒水。冬梅枝头住着一只绣眼鸟。',
+ 112:'拖动绕着鱼缸看，轻点投喂。',113:'拖动赏枝叶，轻点洒水。切到夏绿可摘金桔，冬梅枝头住着一只绣眼鸟。',
  114:'拖动调整视角，轻点向东转 45°。',115:'拖动看海湾和灯塔，轻点切换瓶里的天气。',
  116:'轻点切换天体，选「近看」观察表面与卫星。',117:'拖动看看伙伴的背面，轻点陪它玩。',
  118:'拖动海鹦或风车，按住瀑布看彩虹。点小屋切换昼夜。'
@@ -428,6 +428,7 @@ function controls(){
      menu('花盆',['翡翠青','暖瓷白','朱砂红','霁蓝'],s.pot,pot=>state({pot}));
      slider('新芽',s.growth,0,6,growth=>send({growth}),n=>'新芽 '+n+'/6')
    }else group('季节',[['春樱',2],['夏绿',0],['秋枫',1],['冬梅',3]],s.season,season=>state({season},true));
+   if(id===113)$('#hint').textContent=s.season===0?'轻点或拖动金桔，松手入篮。集齐六颗招来凤蝶，点竹篮再摘一篮。':tips[113];
    button(id===109?'浇水':'洒水',gesture,true,'water')
  }else if(id===36){
    lunarControls()
@@ -466,7 +467,7 @@ function loadFrame(){
  const volume=id>110;
  const canvasData=id===36?moon:id===37?sky:id===114||id===116?{...orbits,terrain:moon.terrain}:{};
  window.model={id,volume,initial:{...s},start:id===115&&s.thunder?5.55:1.74,demo:true,gpu:!volume&&!software,...canvasData};
- const source=['three.min','kit',scene,...(volume?(id===118?['islandPreview','backdrop']:['backdrop']):['gpu',scene+'.gpu']),'viewer'].map(n=>code[n]).join('\n;\n');
+ const source=['three.min','kit',scene,...(volume?(id===118?['islandPreview','backdrop']:id===113?['orchardPreview','backdrop']:['backdrop']):['gpu',scene+'.gpu']),'viewer'].map(n=>code[n]).join('\n;\n');
  $('#poster').src=thumb;$('#poster').hidden=false;
  stage.setAttribute('aria-busy','true');stage.classList.toggle('wide',[74,75,110].includes(id));
  $('.error').hidden=true;$('.load').hidden=false;$('#backend').textContent='';

@@ -618,6 +618,9 @@ scenes[109]=scenes[113]=function(k){
    return [.549+.810*x+.58643*z,.701-.58643*x+.810*z]
  }
  const level=.503;
+ const orchard=volume&&season===0;
+ const bed=(x,z)=>Math.hypot(x+.102,z-.932);
+ const clearBed=(x,z,r)=>orchard&&bed(x,z)<.192+r;
  function ground(x,z){
    const r=sqrt(x*x+z*z)/rim;
    const hill=volume?.111*pow(.5+.5*sin(4.7*x-1.39*z),1.77)*(.75+.25*cos(6.2*z)):.047;
@@ -627,7 +630,8 @@ scenes[109]=scenes[113]=function(k){
    const soil=mound+(.037*(field(x*16,z*16)-.5)+.019*(field(x*36,z*36)-.5))*fade(1,.862,r);
    const rimHeight=max(soil,level+.038+.012*sin(27*x-14*z));
    const lip=soil+(rimHeight-soil)*fade(1.43,1.071,pool)*fade(1.,.979,r);
-   return level-.068+fade(.856,1.082,pool)*(lip-level+.068)
+   const height=level-.068+fade(.856,1.082,pool)*(lip-level+.068);
+   return orchard?height+(.512-height)*fade(.242,.186,bed(x,z)):height
  }
  const nu=volume?181:96,nv=volume?64:32;
  const top=patch(base,nu,nv,(u,v)=>{
@@ -763,10 +767,13 @@ scenes[109]=scenes[113]=function(k){
    const a=i*2.399,r=rim*(.53+.387*rnd());
    const x=r*sin(a),z=r*cos(a),h=ground(x,z)-.003;
    if(volume&&reserved(x,z,.048))continue;
+   // Draw the same sequence of samples so the canopy never changes when
+   // the ground cover is clipped back to make room for the basket.
    const l=(volume?.049:.033)+.067*rnd();
+   const under=clearBed(x,z,.66*l);
    for(let j=0;j<5;j++){
      const b=j*2.513+a,rise=.348+.9*rnd(),w=.007+.013*rnd();
-     patch(base,4,2,(u,v)=>{
+     if(!under)patch(base,4,2,(u,v)=>{
        const d=l*u*.668,off=w*dip(u)*(2*v-1);
        return [x+d*sin(b)+off*cos(b),h+u*l*(1.32-.467*u)*rise-.273*abs(off),z+d*cos(b)-off*sin(b),rgb(0x325420,0xdae268,u*.815)]
      },0xffffff)
@@ -867,7 +874,7 @@ scenes[109]=scenes[113]=function(k){
    for(let i=0;i<(winter?82:243);i++){
      const a=2.399963*i,r=.389+.827*sqrt(speck(i,221));
      const x=r*sin(a),z=r*cos(a),h=ground(x,z);
-     if(reserved(x,z,.016))continue;
+     if(reserved(x,z,.016)||clearBed(x,z,.03))continue;
      const w=.013+.029*speck(183,i),n=4+i%5;
      const surface=group(base,'',x,h+(winter?.028:-.011),z);
      for(let j=0;j<n;j++){
@@ -926,7 +933,8 @@ scenes[109]=scenes[113]=function(k){
      }
    }
    // Small wildflowers growing in cracks in the moss.
-   if(!winter)for(const [x,z] of [[-.372,1.001],[-.302,.978],[-.274,1.057],[.79,-.74],[.711,.138]]){
+   const daisies=orchard?[[-.469,1.039],[-.413,1.001],[-.369,1.109]]:[[-.372,1.001],[-.302,.978],[-.274,1.057]];
+   if(!winter)for(const [x,z] of [...daisies,[.79,-.74],[.711,.138]]){
      const y=ground(x,z);
      const h=.073+.057*rnd();
      stick(base,[x,y,z],[x+.025,y+h,z],.005,.002,0x548931,0,5);
@@ -1427,33 +1435,128 @@ scenes[109]=scenes[113]=function(k){
      core.scale.set(.123,.123,.086)
    }
 
-   function citrus(g,x,y,z,r){
-     const p=group(g,'',x,y,z);
-     p.rotation.z=.136*sin(19*x+3*z);
-     const body=patch(p,36,21,(u,v)=>{
+   // The named pivot is the centre of the orange. A fruit on a twig and a
+   // loose fruit use the same mould, so the dimple and calyx travel together.
+   let oranges=0;
+   function citrus(g,name,x,y,z,r,loose=false){
+     const pivot=group(g,name,x,y,z);
+     // During a drag the skin swaps to the loose model. Keep the hit target
+     // alive until PICO sends lift/cancel for that same direct pointer.
+     const p=group(pivot,loose?'':name.replace('Citrus','Rind'));
+     p.rotation.z=.133*sin(19*x+3*z);
+     const nx=loose?52:36,ny=loose?32:21;
+     const body=patch(p,nx,ny,(u,v)=>{
        const a=tau*u,cap=cos(PI*v),cheek=dip(v,.873);
-       const l=cheek*r*(.994+.013*cos(9*a+v*4.51));
-       const t=.091+.716*v+.071*sin(9*a+v)+.083*sin(5*a-6.81*v);
-       const h=-.531-.92*cap+Math.sign(cap)*.146*pow(abs(cap),11);
-       const c=rgb(0xb33808,0xffac10,t);
-       c.lerp(color(0xffce33),.187*cheek);
+       const l=cheek*r*(.994+.017*cos(9*a+v*4.51)+.009*sin(3*a+v));
+       const t=.069+.792*v+.069*sin(9*a+v)+.073*sin(5*a-6.81*v);
+       const h=-.92*cap+Math.sign(cap)*(.156+.037*cos(9*a)*cheek)*pow(abs(cap),11);
+       const c=rgb(0xaa3306,0xffa707,t);
+       c.lerp(color(0xffd740),.26*cheek);
+       c.lerp(color(0x8c3705),.468*pow(abs(cap),44));
        return [l*sin(a),r*h,l*cos(a),c]
      },0xffffff,5);
-     smoothJoin(body,36,21,true,true);
-     k.etch(body,3,(u,v,x,y)=>{
+     smoothJoin(body,nx,ny,true,true);
+     k.etch(body,loose?4:3,(u,v,x,y)=>{
        const spot=speck(x,y);
-       return 1+.173*(spot-.493)-.276*fade(.893,1.,spot)+.095*fade(.831,1.,speck(x+1,y))
+       const pores=(.082*(spot-.493)-.318*fade(.91,1.,spot)+.163*fade(.946,1.,speck(x+1,y-1)));
+       return 1+pores*dip(v,.31)+.032*cos(22*u+9*v)+.037*sin(41*v-36*u)
      });
-     const cap=group(p,'',0,r*.265,0);
+     const cap=group(p,'',0,r*.77,0);
      for(let j=0;j<6;j++){
        const leaf=group(cap);leaf.rotation.y=tau*j/6;
-       patch(leaf,5,3,(u,v)=>[r*.094*(2*v-1)*dip(u),r*(.121*dip(u)+.011*v-.027*u),r*.352*u,
-         rgb(0x293e10,0x669528,.134+.477*u+.362*dip(v))],0xffffff)
+       patch(leaf,6,4,(u,v)=>[r*.107*(2*v-1)*dip(u),r*(.108*dip(u)+.042*v-.019*u),r*.417*u,
+         rgb(0x293e10,0x81a332,.142+.435*u+.362*dip(v))],0xffffff)
      }
-     stick(p,[0,0,0],[0,.391*r,0],.005,.004,0x4e6d1f,0,6);
-     const leaf=oval(p,.012,r*.362,.003,.022,.006,.052,0x316219,0,11);
-     leaf.rotation.y=1.38;leaf.rotation.x=.217
+     stick(p,[0,r*.774,0],[0,1.194*r,0],.006,.0036,0x4d661c,0,7);
+     oval(p,0,-.777*r,0,.097*r,.041*r,.098*r,0x92360d,0,8);
+     const blade=group(p,'',0,1.003*r,0);
+     blade.rotation.y=loose?1.137:.598+3.21*sin(7*x-15*z);
+     patch(blade,15,6,(u,v)=>{
+       const b=(2*v-1),w=dip(u,.762);
+       const mid=.086*sin(PI*u)+.17*u-.218*u*u;
+       const h=mid+.092*w*abs(b)+.078*w*b*sin(4*u);
+       const c=rgb(0x17442a,0x76a321,.079+.293*w+.271*v+.149*u);
+       c.lerp(color(0xb5d342),.617*fade(.191,.013,abs(b)));
+       return [b*r*.333*w,h*r,r*1.244*u,c]
+     },0xffffff);
+     return pivot
    }
+
+   function harvestBasket(){
+     // Alternating split bamboo over vertical stakes. A continuous dark
+     // lining inside catches the gaps between the lacquered cords.
+     const basket=group(garden,'Basket',-.102,.506,.932);
+     const umber=0x64301b,amber=0xe6a850;
+     const bowl=(a,h,e=0)=>point(a,.174+.048*pow(h,.701)+e,h*.154);
+     const inside=patch(basket,144,21,(u,v)=>{
+       const a=u*tau,w=.002*cos(7*v*PI)*cos(a*15);
+       const c=rgb(0x4d2814,0xd3964c,.11+v*.415+.213*sin(7*tau*v)+w*101+.057*cos(30*a));
+       return [...bowl(a,v,-.012+w),c]
+     },0xffffff);smoothJoin(inside,144,21,true);
+     patch(basket,80,30,(u,v)=>{
+       const a=u*tau,dist=v*.172;
+       const [x,y,z]=point(a,dist,.036);
+       const hop=cos(137*(x-z))*cos(137*(x+z));
+       return [x,y+.002*hop,z,rgb(0x662d16,0xdf9a50,.415+.327*hop+.062*cos(71*x))]
+     },0xffffff);
+     oval(basket,0,.012,0,.176,.023,.176,0x85501f,0,36);
+     for(let i=0;i<30;i++){
+       const t=i*tau/30;
+       patch(basket,4,25,(u,v)=>{
+         const a=t+.139*(u-.5);
+         const b=.005*cos(v*PI*7+PI*i);
+         return [...bowl(a,v,b),rgb(0x80431b,0xf6c765,.357+.349*dip(u)+.139*cos(4*t)+46*b)]
+       },0xffffff)
+     }
+     for(let i=0;i<7;i++){
+       const warp=patch(basket,180,5,(u,v)=>{
+         const a=tau*u;
+         const h=(i+.065+.921*v)/7;
+         const w=.0063*cos(15*a+PI*i);
+         const shade=.336+.271*dip(v)+.063*cos(a*3+i)+39*w;
+         const c=i===5?rgb(0x07312e,0x45998a,shade):rgb(umber,amber,shade);
+         return [...bowl(a,h,.005+w),c]
+       },0xffffff);smoothJoin(warp,180,5,true)
+     }
+     for(const upper of [0,1])for(const d of [-1,1]){
+       const cord=patch(basket,192,8,(u,v)=>{
+         const a=tau*u,t=a*29,s=tau*v;
+         const r=(upper?.222:.177)+.0052*d*cos(t)+.0074*cos(s);
+         const c=rgb(0x87461d,0xffce6f,.524+.173*sin(3*a)+.244*sin(s)+.074*cos(9*a));
+         return [...point(a,r,(upper?.151:.014)+.0052*d*sin(t)+.0074*sin(s)),c]
+       },0xffffff);smoothJoin(cord,192,8,true);smoothJoin(cord,192,8,false)
+     }
+     // The bail leans away from the viewer, leaving the fruit accessible.
+     const arc=(u,e=0)=>[-.207*cos(u*PI),.147+.274*dip(u,.849),-.091-.151*dip(u)+e];
+     for(let i=-1;i<=1;i++)sweep(basket,Array.from({length:19},(_,j)=>arc(j/18,.008*i)),
+       (u,a)=>.0082+.0007*cos(22*tau*u+2*a),
+       (u,a)=>rgb(0x673316,0xf7be59,.619+.198*cos(a)+.154*cos(i*1.7+112*u)),0,52,7);
+     sweep(basket,Array.from({length:15},(_,i)=>arc(.368+.264*i/14)),
+       u=>.0187+.0018*cos(17*u*tau),(u,a)=>rgb(0x143d33,0x499681,.48+.223*sin(a)+.23*cos(u*17*tau)),0,85,10);
+     for(const d of [-1,1]){
+       const x=d*.201;
+       for(let i=0;i<4;i++)oval(basket,x,.124+.011*i,-.091,.024,.009,.022,i===2?0xdba13c:0x7d3819,0,12);
+       oval(basket,x+.013*d,.138,-.107,.013,.014,.014,0xd9983d,4,12)
+     }
+     // Small knotted cord and celadon bead on the near edge.
+     for(const d of [-1,1]){
+       sweep(basket,[[0,.164,.216],[.035*d,.186,.227],[.057*d,.162,.225],[.041*d,.142,.231],[0,.162,.232]],
+         .006,0xc33b1a,0,19,7);
+       sweep(basket,[[0,.156,.224],[d*.013,.124,.219],[d*.019,.086,.216],[d*.029,.04+d*.01,.204]],
+         u=>.0056+.005*u,0xbd3014,0,13,8)
+     }
+     oval(basket,0,.156,.231,.019,.018,.016,0xf5b842,4,12);
+     oval(basket,0,.11,.231,.023,.024,.017,0x27836a,5,16);
+     oval(basket,0,.09,.229,.016,.008,.013,0xf5b842,4,11);
+     for(let i=0;i<6;i++){
+       const a=tau*i/5;
+       const [x,y,z]=i===5?[0,.221,0]:point(a,.136,.127);
+       const orange=citrus(garden,'Harvest'+i,x-.102,y+.506,z+.932,.078,true);
+       orange.rotation.y=a;
+       orange.visible=false
+     }
+   }
+   if(season===0)harvestBasket();
 
    function leaf(g,a,l,w,light,pitch,twist){
      const p=group(g);p.rotation.set(pitch,a,twist,'YXZ');
@@ -1779,9 +1882,13 @@ scenes[109]=scenes[113]=function(k){
              bud.rotation.z=a
            }
          }else if(!maple&&n===3&&(j+i)%2===0){
-           const off=point(a,.11,-.044);
+           // Send the inner fruit into the light between pads 1 and 4.
+           // Its original position was buried under two overlapping crowns.
+           const off=i===4&&j===0?[.171,-.093,-.176]:point(a,.11,-.044);
            stick(fork,[0,0,0],off,.007,.004,0x4b691e,0,6);
-           citrus(fork,...off,.061+.026*rnd())
+           const r=.061+.026*rnd();
+           const center=off.map((d,n)=>origin[n]+d-(n===1?.531*r:0));
+           citrus(g,'Citrus'+oranges++,...center,r)
          }
        }
      }
@@ -2042,8 +2149,8 @@ scenes[109]=scenes[113]=function(k){
    let x=.964*sin(a),z=.841*cos(a);
    if(volume&&i===8){x=.539;z=.761}
    if(volume&&i===5){x=.394;z=.808}
-   if(volume&&i===0){x=.051;z=1.017}
-   if(volume&&i===13){x=-.153;z=1.038}
+   if(volume&&i===0){x=orchard?.286:.051;z=orchard?.916:1.017}
+   if(volume&&i===13){x=orchard?-.299:-.153;z=orchard?.529:1.038}
    if(volume&&i===10){x=-.779;z=.753}
    let y=0;
    if(volume){

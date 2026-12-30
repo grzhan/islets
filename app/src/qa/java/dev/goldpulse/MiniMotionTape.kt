@@ -38,7 +38,7 @@ internal fun motionTape(toy:MiniatureSession,log:(String)->Unit){
     toy.eventTime=-99f
     val h=toy.touch
     val fps=30
-    val seconds=when(id){112,115->8;111->15;118->14;else->6}
+    val seconds=when(id){112,115->8;111->15;113->if(toy.variant==0)15 else 6;118->14;else->6}
     val n=seconds*fps
     val start=when(id){
         112->1.67f
@@ -89,8 +89,26 @@ internal fun motionTape(toy:MiniatureSession,log:(String)->Unit){
                     draw(3.03f,3.2f,""){Tip(1.612f,1.526f,2.043f)}
                 }
                 113->{
-                    draw(.51f,1.71f,"Crown4"){u->Tip(-.981f+.922f*u,2.119f+.071f*sin(u*3.14f),1.321f)}
-                    draw(2.811f,2.976f,""){Tip(.57f,.479f,.764f)}
+                    if(toy.variant==0){
+                        fun pick(i:Int,a:Float,b:Float,dx:Float=0f,dy:Float=0f,dz:Float=0f){
+                            draw(a,b,"Citrus$i"){u->
+                                val q=map.branchPoint(i)
+                                Tip(q.x+dx*u,q.y+dy*u,q.z+.119f+u*dz)
+                            }
+                        }
+                        pick(0,.64f,2.17f,-.861f,-.197f,.433f)
+                        pick(6,3.11f,3.236f)
+                        pick(19,3.626f,3.762f)
+                        pick(28,4.319f,4.458f)
+                        pick(15,4.931f,5.079f)
+                        pick(18,5.694f,6.733f,.136f,-.731f,.139f)
+                        if(j==280)check(toy.yieldCount==6 && toy.harvest?.visit==1f)
+                        draw(10.218f,10.37f,"Basket"){Tip(-.102f,.62f,1.153f)}
+                        draw(11.657f,11.889f,""){Tip(.57f,.479f,.764f)}
+                    }else{
+                        draw(.51f,1.71f,"Crown4"){u->Tip(-.981f+.922f*u,2.119f+.071f*sin(u*3.14f),1.321f)}
+                        draw(2.811f,2.976f,""){Tip(.57f,.479f,.764f)}
+                    }
                 }
                 114->{
                     draw(.537f,1.367f,""){u->
@@ -148,6 +166,7 @@ internal fun motionTape(toy:MiniatureSession,log:(String)->Unit){
                 toy.playing=false
             }
             h.step(1f/fps,now)
+            toy.harvest?.step(h,1f/fps)
             toy.draw(toy.clock)
             out.writeFloat(if(point!=null)1f else 0f)
             out.writeFloat(h.point.x);out.writeFloat(h.point.y);out.writeFloat(h.point.z)

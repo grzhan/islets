@@ -152,6 +152,29 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
     var touch=MiniTouch(1f)
     var touching by mutableStateOf(false)
     var birdState by mutableIntStateOf(0)
+    var harvest:CitrusHarvest?=null
+    var yieldCount by mutableIntStateOf(0)
+    var picking by mutableStateOf(false)
+    var growing by mutableStateOf(false)
+    // A three-character action keeps neighbouring buttons still as the
+    // basket fills. Also reachable for a seated user outside arm's reach.
+    fun pickOne(){
+        val crop=harvest?:return
+        val map=surfaces?:return
+        if(!ready || closed || touch.pressed || crop.returning)return
+        if(crop.count==CitrusHarvest.CAPACITY){regrow();return}
+        val i=intArrayOf(0,6,19,28,15,18).firstOrNull{crop.occupant(it)==null}?:return
+        if(crop.take(i,map.branchPoint(i))){
+            crop.drop()
+            touching=true
+            draw(clock)
+        }
+    }
+    fun regrow(){
+        harvest?.restore()
+        if(harvest?.running==true)touching=true
+        draw(clock)
+    }
     var fireToast by mutableStateOf<CampToast?>(null)
     var toastStage by mutableIntStateOf(1)
     fun toggleToast(){
@@ -218,7 +241,8 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
         previousTick=ms
         if(touching){
             touch.step(seconds,ms)
-            touching=touch.running
+            harvest?.step(touch,seconds)
+            touching=touch.running || harvest?.running==true
         }
         if(playing)clock+=seconds*(if(speed==2)2.43f else if(speed==0).44f else 1f)
         draw(clock)
@@ -237,7 +261,7 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
         request=null
         val outgoing=rig
         cancelContact()
-        surfaces=null;effects=null
+        surfaces=null;effects=null;harvest=null;yieldCount=0;picking=false;growing=false
         ready=false;rig=null;motion=null;attachment=null;previousTick=0;variantLoaded=-1
         // SpatialView detaches children on disposal but only weakly
         // tracks them afterwards. These GLBs are never reused by another
@@ -323,6 +347,7 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
             val contacts=MiniSurfaces(content,next,id,variant)
             effects=accents
             touch=MiniTouch(factor)
+            harvest=if(id==113 && variant==0)CitrusHarvest() else null
             surfaces=contacts
             content.addEntity(next)
             detached=null // Release attached models in drop(), including on variant changes.
@@ -418,7 +443,7 @@ private fun MiniatureSession.title():String=when(id){
         3->"该翻面啦"
         else->"两面烤好了"
     }
-    113->listOf("夏绿","秋枫","春樱","冬梅")[variant]
+    113->if(variant==0)"夏绿 · 金桔 $yieldCount/6" else listOf("夏绿","秋枫","春樱","冬梅")[variant]
     115->{
         val day=app.daily
         val w=day.weather
@@ -473,6 +498,7 @@ private fun ToyControls(toy:MiniatureSession,close:()->Unit){
                     113->{
                         Control("换季"){toy.nextVariant()}
                         Control("洒水"){toy.mainAction()}
+                        if(toy.variant==0)Control(if(toy.yieldCount==6)"再一篮" else "摘一颗"){toy.pickOne()}
                     }
                     114->{
                         Control("转动"){toy.mainAction()}

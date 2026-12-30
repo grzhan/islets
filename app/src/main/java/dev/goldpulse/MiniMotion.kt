@@ -211,10 +211,49 @@ internal class MiniMotion(private val root:Entity) {
         }
     }
 
+    // Keep pointer capture on the entry joint during the drag. Once
+    // released, switch off its collider too. Empty branches then pass
+    // the touch through to leaves and the fruit behind them.
+    private val growingCitrus=BooleanArray(CitrusHarvest.FRUIT)
+    private fun orchard(toy:MiniatureSession,crop:CitrusHarvest){
+        if(!crop.dirty)return
+        crop.dirty=false
+        toy.yieldCount=crop.count
+        toy.picking=crop.held!=null
+        toy.growing=crop.returning
+        for(i in growingCitrus.indices){
+            val f=crop.occupant(i)
+            val growing=f!=null && f.growth>.01f
+            val onTree=f==null || growing
+            show("Citrus$i",onTree || f===crop.held)
+            show("Rind$i",onTree)
+            if(growing || growingCitrus[i])size("Citrus$i",f?.growth?:1f)
+            growingCitrus[i]=growing
+        }
+        for(f in crop.fruit){
+            val name="Harvest${f.slot}"
+            val visible=f.source>=0 && f.scale>.009f
+            show(name,visible)
+            if(visible){
+                at(name,f.x,f.y,f.z)
+                rotate(name,f.pitch,f.yaw,f.tilt)
+                size(name,f.scale)
+            }
+        }
+        val tilt=crop.rock.coerceIn(-1.3f,1.3f)
+        rotate("Basket",x=.927f*tilt,z=2.617f*tilt)
+    }
+
     private fun bonsai(toy:MiniatureSession,t:Float,age:Float) {
         val variant=toy.variant
         val hand=toy.touch
-        val brush=if(hand.zone.part==TouchPart.Leaves)hand.amount else 0f
+        val crop=toy.harvest
+        if(crop!=null)orchard(toy,crop)
+        val brush=when(hand.zone.part){
+            TouchPart.Leaves->hand.amount
+            TouchPart.Citrus->.361f*hand.amount*(1f-smooth(hand.age/.531f))
+            else->0f
+        }
         val water=if(hand.zone.part==TouchPart.Pond)hand.amount else 0f
         val flutter=max(brush,water)
         val ripple=sin(hand.release*14f)
@@ -260,17 +299,24 @@ internal class MiniMotion(private val root:Entity) {
             val a=TAU*phase/15f
             val alarm=max(smooth(age/.324f)*smooth((3.37f-age)/1.004f),flutter)
             val rest=smooth((phase-7.31f)/1.777f)*smooth((12.917f-phase)/1.804f)*(1-alarm)
+            val visit=smooth(crop?.visit?:0f)*(1f-alarm)
             val free=1-rest
             val x=.886f*sin(2*a+.084f)+.134f*sin(5*a)
             val y=1.171f+.238f*cos(3*a+.39f)+.071f*sin(7*a)+.039f*sin(8.42f*t)+.263f*alarm
             val z=1.143f+.139f*sin(3*a+.164f)
-            at("Butterfly",.727f*rest+x*free,.643f*rest+y*free,.702f*rest+z*free)
-            rotate("Butterfly",x=(-.151f+.096f*sin(2.8f*t))*free*DEG,
-                y=(1.411f*cos(2*a)*free+3.426f*rest)*DEG,z=.238f*sin(2*a+.167f)*free*DEG)
+            val lift=.194f*visit*(1f-visit)*4f
+            at("Butterfly",(.727f*rest+x*free)*(1-visit)+CitrusHarvest.X*visit,
+                (.643f*rest+y*free)*(1-visit)+.841f*visit+lift,
+                (.702f*rest+z*free)*(1-visit)+.956f*visit)
+            val settled=smooth((visit-.754f)/.246f)
+            rotate("Butterfly",x=(-.151f+.096f*sin(2.8f*t))*free*(1-visit)*DEG,
+                y=((1.411f*cos(2*a)*free+3.426f*rest)*(1-visit)+.396f*visit)*DEG,
+                z=.238f*sin(2*a+.167f)*free*(1-visit)*DEG)
             val flap=((.433f+.721f*sin(24.33f*t+.151f*sin(5.227f*t)))*free+rest*(.928f+.166f*sin(3.621f*t)))*DEG
-            rotate("WingL",z=-flap)
-            rotate("WingR",z=flap)
-            size("Nectar",1f,.186f+.779f*rest*rest,1f)
+            val fold=flap*(1-settled)+(47.3f+17.78f*sin(4.22f*t))*settled
+            rotate("WingL",z=-fold)
+            rotate("WingR",z=fold)
+            size("Nectar",1f,.186f+.779f*rest*rest*(1-visit),1f)
 
         }else repeat(6){i->
             val rate=if(winter).083f+.006f*i else .147f+.01f*(i%3)
