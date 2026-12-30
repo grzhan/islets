@@ -162,3 +162,31 @@ for(let i=0;i<700;i++){
 }
 console.log('Inside the miniature',waterBox.min.toArray(),waterBox.max.toArray());
 assert(waterBox.min.x> -4.45&&waterBox.max.x<4.45&&waterBox.min.z> -1.975&&waterBox.max.z<1.975&&waterBox.max.y<2.034);
+
+// Vary the population, feeding side and camera together. Compute each
+// grain's position relative to the live fish, including mid-turn poses.
+const biteTimes=[3.314,2.889,2.441,4.182,3.751,2.081,2.669,3.515,4.354];
+let eaten=0;
+for(const [group,count] of [[mini,5],...[3,4,5,6,7,8,9].map(k=>[tank,k])]){
+ group.state.count=count;
+ for(const where of [.095,.47,.872]){
+   const start=150+eaten;
+   group.view.yaw=where-.5;
+   group.view.time=start;
+   group.draw(start,.04,start);
+   group.tap(where,.55);
+   const beats=group.water.crumbs.map((p,i)=>({p,i,time:biteTimes[i%count]+Math.floor(i/count)*.673}));
+   for(const {p,i,time} of beats.sort((a,b)=>a.time-b.time)){
+     const now=start+time;
+     group.view.time=now;
+     group.draw(now,.04,now);
+     const {g,jaw,tipY}=group.water.fish[i%count];
+     assert(jaw.rotation.z<-.292&&p.visible,'Missed a feeding beat');
+     const mouth=new T.Vector3(.503,tipY+.026*jaw.rotation.z,0);
+     const target=g.worldToLocal(p.getWorldPosition(new T.Vector3()));
+     assert(target.distanceTo(mouth)<.002,[count,where,i,time,target.toArray(),mouth.toArray()].join(' '));
+     eaten++
+   }
+ }
+}
+console.log(eaten,'grains reached open mouths');

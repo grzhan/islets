@@ -35,6 +35,23 @@ for(let t=0;t<15;t+=.17){
  plot(root.getObjectByName('Pearl'),9);
  plot(root.getObjectByName('Hermit'),10)
 }
+// The hand can bend kelp beyond the idle swaying range.
+if(process.argv.some(q=>q.startsWith('--poses='))){
+ // Sweep the whole hand-opened pearl display.
+ for(let j=0;j<=40;j++){
+   const s=j/40;
+   root.getObjectByName('Valve').rotation.x=-.395-.839*s;
+   root.getObjectByName('Pearl').position.set(0,.041+.241*s,.374+.062*s);
+   root.updateMatrixWorld();
+   plot(root.getObjectByName('Valve'),8);
+   plot(root.getObjectByName('Pearl'),9)
+ }
+ for(let j=-17;j<=17;j++){
+   for(const w of s.water.weeds)w.rotation.z=.00855*j;
+   root.updateMatrixWorld();
+   s.water.weeds.forEach((o,i)=>plot(o,i+2))
+ }
+}
 const probes=F.map(({g})=>{
  const out=[];
  g.traverse(m=>{
@@ -55,8 +72,28 @@ const hits={},pairs={},outOfBounds={};
 const inverse=F.map(()=>new T.Matrix4());
 const parents=['Reef',...s.water.weeds.map(o=>o.name),'Valve','Pearl','Hermit'];
 const peaks={};
+const file=process.argv.find(x=>x.startsWith('--poses='));
+const poses=file&&fs.readFileSync(file.slice(8));
+let cursor=0;
+function read(){const x=poses.readFloatBE(cursor);cursor+=4;return x}
+function sampleNative(){
+ for(const f of F){
+   f.g.position.set(read(),read(),read());
+   f.g.rotation.set(0,read(),read(),'YXZ');
+   f.caudal.rotation.y=read();
+   const wave=read();
+   f.jaw.rotation.z=-read();
+   for(const {side,hand} of f.hands){
+     hand.rotation.y=side*(.17453+Math.sin(wave*.731+.442*side)*.22689);
+     hand.rotation.z=.10472*Math.cos(wave*.74)
+   }
+ }
+ root.updateMatrixWorld()
+}
 function frame(t,action){
- draw(t);frames++;
+ if(poses)sampleNative();
+ else draw(t);
+ frames++;
  F.forEach(({g},i)=>inverse[i].copy(g.matrixWorld).invert());
  for(let i=0;i<F.length;i++){
   const probe={},key=i+action;
@@ -92,6 +129,10 @@ function frame(t,action){
  }
 }
 const thorough=process.argv.includes('--long');
+if(poses){
+ assert(poses.length>0&&poses.length%(4*(1+8*5))===0,'Expected five native fish per record');
+ while(cursor<poses.length)frame(read(),'touch')
+}else{
 for(let j=0;j<(thorough?5420:1540);j++)frame(20+j*.078,'idle');
 for(let j=0;j<(thorough?260:21);j++){
  const t=thorough?510+j*7.193:150+j*8.17;s.view.time=t;s.tap(.5,.5);
@@ -116,6 +157,7 @@ for(let i=0;i<=650;i++){
 }
 console.log('Most travel per frame',jump,turn);
 assert(jump<.214&&turn<.249,'Feeding broke continuity');
+}
 const show=o=>JSON.stringify(o,(k,v)=>v?.toFixed?+v.toFixed(3):v);
 console.log(frames,probes.map(a=>a.reduce((t,[_,b])=>t+b.length/3,0)));
 console.log('Walls',show(outOfBounds));

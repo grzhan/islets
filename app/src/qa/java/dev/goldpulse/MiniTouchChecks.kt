@@ -87,16 +87,58 @@ internal suspend fun verifyContacts(toy:MiniatureSession,log:(String)->Unit) {
             check(heat==d.n("heat",1))
         }
         112->{
+            val hermit=pose("Hermit").position.x
+            val resting=pose("Pincer0").eulerAngles.roll
+            val stalk=pose("Stalk0").eulerAngles
+            stroke("",Glass,Tip(.72f,-1.531f,2.02f),.24f){
+                advance(11)
+                check(pose("Pearl").position.y>.184f)
+                check(abs(pose("Pincer0").eulerAngles.roll-resting)<.2f)
+                check(pose("Stalk0").eulerAngles==stalk || abs(pose("Stalk0").eulerAngles.roll)<.1f)
+                contactPose(toy,Glass,"Nacre")
+            }
+            stroke("",Glass,Tip(hermit-.28f,-1.475f,2.02f),.393f){
+                advance(12)
+                check(pose("Pearl").position.y<.05f)
+                check(abs(pose("Pincer0").eulerAngles.roll-resting)>1.5f && pose("Stalk0").eulerAngles!=stalk)
+                contactPose(toy,Glass,"Claws")
+            }
             val start=pose("Swimmer1").position
             stroke("",Glass,Tip(.27f,-.18f,2.02f),.71f){
                 check(pose("Swimmer1").position!=start)
+            }
+            stroke("",Glass,Tip(2.67f,.092f,2.02f),.964f){
+                // A sustained drag still moves the curious fish while the
+                // automatic school animation is paused.
+                repeat(10){
+                    val v=map.view(Tip(3.64f+.037f*it,.18f,2.02f))
+                    check(toy.sample(22L,rig,v,now+18L,false))
+                    advance(9)
+                }
+                contactPose(toy,Glass,"Chase")
+                check(pose("Swimmer0").position.x>2.15f){"The right pane is out of reach"}
             }
             check(!visible("Feed2"))
             toy.playing=true
             stroke("",Glass,Tip(.68f,1.266f,2.02f),tap=true)
             check(visible("Feed2") && abs(checkNotNull(toy.feedAt)-.68f)<.002f)
             check(abs(pose("Feed2").position.x-.68f)<.2f)
+            stroke("",Glass,Tip(-3.672f,1.465f,2.02f),tap=true)
+            check(abs(pose("Feed2").position.x+3.672f)<.2f)
             toy.playing=false
+            val zero=Vector3(0f,0f,0f)
+            for((i,f) in ReefSchool().fish.withIndex().sortedBy { it.value.biteAt }){
+                toy.draw(31f+f.biteAt)
+                val food=entity("Feed$i").convertPositionTo(zero,entity("Swimmer$i"))
+                val gape=pose("Bite$i").eulerAngles.roll
+                check(visible("Feed$i") && gape< -15f){"$i closed $gape"}
+                check(abs(food.x-.503f)<.003f && abs(food.z)<.003f && abs(food.y-f.lip)<.014f){
+                    "Lost grain $i at $food"
+                }
+                contactPose(toy,Glass,"Bite$i")
+            }
+            toy.draw(35.5f)
+            check(!visible("Feed3"))
         }
         113->{
             val before=pose("Crown0").eulerAngles
@@ -222,7 +264,7 @@ internal suspend fun verifyContacts(toy:MiniatureSession,log:(String)->Unit) {
 
 // Only named, synthetic transforms in the model's own coordinates. The rig
 // root and every system or view transform are intentionally excluded.
-private fun contactPose(toy:MiniatureSession,part:TouchPart) {
+private fun contactPose(toy:MiniatureSession,part:TouchPart,label:String=part.name) {
     val table=JSONObject()
     fun capture(node:Entity){
         val key=node.getName()
@@ -242,5 +284,5 @@ private fun contactPose(toy:MiniatureSession,part:TouchPart) {
     for(node in checkNotNull(toy.rig).getChildren())capture(node)
     val folder=File(toy.app.filesDir,"qa/contact").apply{mkdirs()}
     val index=if(toy.id==116)toy.d.n("planet") else toy.variant
-    File(folder,"${toy.id}_${index}_$part.json").writeText(table.toString())
+    File(folder,"${toy.id}_${index}_$label.json").writeText(table.toString())
 }

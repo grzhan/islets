@@ -191,12 +191,26 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
    return (volume?-1.816:-1.934)+(ridge+bank)*(volume?.493:1)+.013*cos(8.16*x+sin(z*8.14))
  }
  const sand=volume?new T.MeshPhongMaterial({map:mapTile(1024,512,bedMap),shininess:5,specular:0x080909,side:T.DoubleSide}):0xffffff;
- patch(aquarium,volume?83:118,volume?38:54,(u,v)=>{
-   const x=(u-.5)*span*2,z=(.5-v)*depth*2,h=floor(x,z)+rnd()*.018;
-   const tint=.37+.13*sin(2.66*x+cos(z*3))+.056*cos(x*6.+z*3.)+.345*rnd();
+ patch(aquarium,volume?83:156,volume?38:87,(u,v,i,j)=>{
+   // Continue the regularly spaced bed in front of the camera. Only
+   // the distant outer cells grow in size. They use an independent seed
+   // so switching between layouts does not move the surrounding coral.
+   const inside=volume||i>=19&&i<=137&&j>=33;
+   const U=volume?u:(i-19)/118,V=volume?v:(j-33)/54;
+   const extend=d=>d*.209+23*pow(max(0,(d-12)/20),3);
+   const border=max(19-i,i-137,0);
+   const x=volume||U>=0&&U<=1?(U-.5)*span*2:Math.sign(U-.5)*(span+.224*border+20*pow(border/19,5));
+   const z=V>=0?(.5-V)*depth*2:depth+extend(33-j);
+   const far=volume?0:ramp(3.16,12.181,max(z,.78*abs(x)));
+   const grain=inside?rnd():.5+.5*sin(321*i+j*13.113);
+   const fleck=inside?rnd():.5+.5*cos(9.27*j+31.578*i);
+   const h=floor(x,z)+grain*.018;
+   const tint=.37+.13*sin(2.66*x+cos(z*3))+.056*cos(x*6.+z*3.)+.345*fleck;
    const c=rgb(sandA,sandB,tint).multiplyScalar(.43+.41*ramp(4.19,.4,abs(x))+.076*sin(2.8*z));
+   if(far>0)c.lerp(color(themes[mode][1]),.893*far);
    return [x,h,z,volume?0xffffff:c]
  },sand);
+
  if(volume){
    for(const d of [-1,1])for(const along of [false,true]){
      patch(aquarium,along?83:38,4,(u,v)=>{
@@ -212,7 +226,8 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
      vec2 p=vUv*vec2(53.,26.);
      float t=uT*.54;
      float s=sin(p.x+.93*cos(p.y+t))+sin(p.y-.8*sin(p.x+t))+cos(p.x*.72+p.y*.7+t);
-     float f=exp(-4.*abs(s-.73))*.149;
+     float edge=smoothstep(0.,.14,min(min(vUv.x,1.-vUv.x),min(vUv.y,1.-vUv.y)));
+     float f=exp(-4.*abs(s-.73))*.149*edge;
      gl_FragColor=vec4(.47,.98,.98,f);
    }`,uniforms,{transparent:true,blending:T.AdditiveBlending,depthWrite:false});
    ripple.position.y=-1.701;ripple.rotation.x=-PI*.5
@@ -284,12 +299,19 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
        const Y=l*u-(style===1?.283:.111)*u**4+.042*left*curve+.007*sin(angle*2.61);
        const tint=rgb(shade,c,.08+.89*pow(u,.798));
        tint.lerp(color(0xc7ffb3),.099*(1-abs(left))**3+.049*abs(left)**5);
-       return [volume?clamp(X,-4.146-x,4.146-x):X,Y,volume?clamp(Z,-1.887-z,1.887-z):Z,tint]
+       if(!volume)return [X,Y,Z,tint];
+       // Leave space for an extra 4.88 degrees of motion from the current.
+       // The upper tips curve along the glass instead of punching through.
+       const reach=.146*max(0,Y)+.021;
+       const inside=h<2?3.027+reach:h===2?2.678+reach:0;
+       const bound=4.368-reach;
+       const offset=Math.sign(x)*clamp(Math.sign(x)*(x+X),inside,bound)-x;
+       return [offset,Y,clamp(Z,-1.887-z,1.887-z),tint]
      },0xffffff,5)
    }
  }
  const stands=volume?
-  [[-3.693,-1.038,3.216],[3.657,-.808,2.942],[2.798,-1.218,2.135],[-2.323,-1.17,1.85],[-3.677,.612,1.163,1],[3.522,.692,1.224,1]]:
+  [[-3.728,-1.371,3.164],[3.657,-1.208,2.942],[3.014,-1.512,2.044],[-2.463,-1.46,1.85],[-3.677,.612,1.163,1],[3.522,.692,1.224,1]]:
   [[-3.78,-1.269,2.671],[3.717,-1.074,2.574],[-2.98,-1.406,2.054],[2.876,-1.572,1.997],
    [-1.472,-1.541,1.391,1],[1.436,-1.694,1.577,1],[-3.941,.585,1.431,1],[3.573,.793,1.476,1],
    [-4.638,-2.96,2.19],[4.711,-3.32,2.642],[-.428,-2.576,1.101],[2.097,-2.47,1.112],
@@ -699,10 +721,16 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
      }
      const eye=[side*.105,.369,.249];
      const joint=[side*.081,.241,.178];
-     stick(body,joint,eye,.043,.031,sand,1,11);
-     oval(body,...eye,.051,.056,.052,0x24172a,1,13);
-     oval(body,eye[0]-.014,.392,.291,.016,.017,.012,0xfffded,2,8);
-     oval(body,eye[0]+.012,.389,.296,.006,.006,.005,0xfffded,2,6);
+     // Independent eye-stalks let the little scavenger watch a fingertip.
+     const stalk=group(body,'Stalk'+i,...joint);
+     const end=eye.map((x,k)=>x-joint[k]);
+     stick(stalk,[0,0,0],end,.043,.031,sand,1,13);
+     oval(stalk,...end,.052,.057,.053,0x24172a,1,17);
+     oval(stalk,end[0],.13,.108,.037,.041,.021,0xa45929,1,17);
+     oval(stalk,end[0],.131,.115,.031,.037,.018,0x190e22,1,17);
+     oval(stalk,end[0]-.014,.147,.13,.013,.014,.008,0xfffded,2,9);
+     oval(stalk,end[0]+.012,.119,.134,.006,.006,.005,0xfffded,2,7);
+
      sweep(body,[[.054*side,.214,.215],[.104*side,.272,.318],[.231*side,.291,.329],[.286*side,.331,.305]],
        u=>.011*(1-.847*u),cream,0,11,5);
      const p=group(body,'Claw'+i,side*.166,.134,.174);
@@ -712,8 +740,11 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
      oval(p,side*.114,.061,.162,.097,.086,.088,orange,1,14);
      for(const j of [-1,1]){
        const a=side*.119+j*.028,sz=j===side?.063:.041;
-       sweep(p,[[a,.084,.179],[a+j*.043,.129,.209],[a+j*.029,.188,.218],[a,.206,.204]],
-         u=>sz*pow(1-u,.644),u=>rgb(orange,0xffedaa,u*u),1,12,9)
+       const tooth=j===side?p:group(p,'Pincer'+i,a,.084,.179);
+       const arc=[[a,.084,.179],[a+j*.043,.129,.209],[a+j*.029,.188,.218],[a,.206,.204]];
+       sweep(tooth,arc.map(pt=>pt.map((x,k)=>tooth===p?x:x-arc[0][k])),
+         u=>sz*pow(1-u,.644),u=>rgb(orange,0xffedaa,u*u),1,17,11)
+
      }
      for(let j=-1;j<2;j++)oval(p,side*.113+j*.042,.052,.248-j*j*.017,.012,.011,.012,sand,1,6)
    }
@@ -1039,10 +1070,69 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
        },0xffffff,up?2:0,!up)
      }
    }
+   // Cut a continuous slot along the midline of the snout. The lips, lower
+   // half of the face and inside of the mouth turn together about one hinge.
+   const hinge=clown?.938:neon?.927:tang?.927:angel?.938:.945;
+   const throat=slice(hinge)[0],tipY=slice(1)[0];
+   function lipLevel(u){
+     const t=clamp((u-hinge)/(1-hinge));
+     return throat+(tipY-throat)*t-.0027*sin(t*PI)
+   }
+   function upperJaw(u,theta,base){
+     const p=hull(u,theta);
+     const s=sin(theta);
+     if(u<=hinge-.015)return [...p,base];
+     const [c]=slice(u),cut=ramp(hinge-.012,hinge+.004,u);
+     if(s>=0){
+       p[1]+=cut*(lipLevel(u)+.0016-c)*pow(1-s,2);
+       return [...p,base]
+     }
+     p[1]+=cut*(lipLevel(u)+.0016-.0009*s-p[1]);
+     const shade=rgb(base,0x421423,ramp(hinge-.023,hinge+.014,u)*ramp(-.047,-.282,s));
+     return [...p,shade]
+   }
+   const lipColor=clown?0xfa8343:neon?0x81a7ce:butterfly?0xf8ae49:tang?0x5871c5:0xffebaa;
+   function muzzle(){
+     jaw=group(g,'Bite'+n,hinge-.5,throat,0);
+     const I=volume?36:14,J=volume?44:18;
+     const skin=clown?0xff6812:tang?0x0e51e8:neon?0xf5ccb8:angel?0xffebaa:0xffce44;
+     const chin=patch(jaw,I,J,(u,v)=>{
+       const start=hinge-.034;
+       const t=start+(1-start)*sin(PI*u/2),q=tau*v,s=sin(q);
+       const [c,r,d]=slice(t);
+       const rounded=ramp(start,hinge+.004,t);
+       const zScale=.839+.16*rounded;
+       const height=c+(lipLevel(t)-c)*rounded;
+       const y=height-throat+min(0,s)*(c-height+r*zScale)-.00143*rounded-.0037*max(0,s);
+       const jawTint=rgb(skin,0xffe5b6,.012+.136*s*s);
+       jawTint.multiplyScalar(.76+.24*abs(cos(q)));
+       jawTint.lerp(color(0x6b222d),ramp(-.029,.123,s));
+       return [t-hinge,y,d*cos(q)*zScale,jawTint]
+     },0xffffff,1);
+     smoothJoin(chin,I,J,false);
+     const end=slice(1)[0],scale=neon?.737:1;
+     for(const side of [-1,1]){
+       const p=i=>hinge+(1-hinge)*sin(PI*i*.5);
+       const pts=Array.from({length:17},(_,k)=>{
+         const t=p(k/16),[,,d]=slice(t);
+         return [t-.5,lipLevel(t)+.0024,d*side]
+       });
+       const margin=pts.map(([x,y,z])=>[x-hinge+.5,y-.0045-throat,z]);
+       const count=volume?27:11;
+       sweep(g,pts,u=>scale*(.0011+.0042*sqrt(u)),u=>rgb(edge,lipColor,ramp(.104,.75,u)),1,count,7);
+       sweep(jaw,margin,u=>scale*(.0011+.004*sqrt(u)),u=>rgb(edge,0xffbf8a,ramp(.134,.903,u)),1,count,7);
+       sweep(jaw,margin.map(([x,y,z])=>[x,y+.0027,z]),u=>.0024*scale*pow(sin(u*PI),.49),0x471824,0,count,6)
+     }
+     const w=neon?.013:angel?.02:.018;
+     oval(g,.499,end+.0038,0,.0082*scale,.0041*scale,w,lipColor,1,volume?17:9);
+     oval(jaw,1-hinge,end-.0033-throat,0,.0083*scale,.0054*scale,w,rgb(lipColor,0xffefcd,.344),1,volume?17:9);
+     oval(jaw,(1-hinge)*.477,lipLevel(.5*(1+hinge))-throat-.005,0,(1-hinge)*.393,.0044,slice((1+hinge)*.5)[2]*.614,0xbc5158,0,volume?15:9)
+   }
    function meshBody(){
+
      let body;
      if(neon||tang){
-       const I=neon?51:74;
+       const I=volume?(neon?104:132):(neon?59:84);
        const stations=Array.from({length:I+1},(_,i)=>{
          const keys=flank(i/I),knots=[];
          for(let j=0;j<keys.length-1;j++){
@@ -1056,17 +1146,16 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
        body=patch(g,I,2*half,(u,v,i,j)=>{
          const [q,c]=stations[i][j<half?j:2*half-j];
          const phi=j<=half?q:PI-q;
-         const [x,y,z]=hull(u,phi);
-         return [x,y,z,rgb(c,0xcaffff,.122*ramp(-.671,-1.,sin(phi)))]
+         return upperJaw(u,phi,rgb(c,0xcaffff,.122*ramp(-.671,-1.,sin(phi))))
        },0xffffff,11);
        smoothJoin(body,I,half*2,false)
      }else{
-       const J=dragon?44:36;
+       const J=dragon?44:volume?64:36;
        const angular=Array.from({length:J+1},(_,j)=>pigment(sin(tau*j/J)));
        const samples=[],intervals=angular[0].length-1;
        for(let i=0;i<intervals;i++){
          const span=Math.max(...angular.map(p=>p[i+1][0]-p[i][0]));
-         const count=Math.ceil((dragon?82:52)*span);
+         const count=Math.ceil((dragon?82:volume?99:64)*span);
          for(let j=0;j<count;j++)samples.push([i,j/count])
        }
        samples.push([intervals-1,1]);
@@ -1075,7 +1164,8 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
          const [l,q]=samples[i],stops=angular[j];
          const [u0,c]=stops[l],[u1,d]=stops[l+1],u=u0+(u1-u0)*q;
          const angle=tau*v,side=cos(angle),y=sin(angle);
-         return [...(dragon?headSkin(u,angle):hull(u,angle)),bands(u,y,side,rgb(c,d,q))]
+         const bodyColor=bands(u,y,side,rgb(c,d,q));
+         return dragon?[...headSkin(u,angle),bodyColor]:upperJaw(u,angle,bodyColor)
        },0xffffff,dragon?6:11);
        smoothJoin(body,I,J,false)
      }
@@ -1096,17 +1186,65 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
      c.lerp(color(dragon?0xffccae:0xfff8dd),gloss);
      return c.lerp(color(dragon?0xf59f87:0xffeec4),ramp(.927,1,t)*.86)
    }
+   const raysAtTail=dragon?22:angel?15:neon?11:butterfly?13:14;
    function fan(u,v){
      const h=2*v-1,k=sin(v*PI);
      const bx=dragon?.075+.087*sqrt(max(0,1-h*h)):clown?.131+.108*sqrt(max(0,1-h*h)):butterfly?.179+.041*k:angel?.137+.062*(1-k):.098+.128*(1-k);
      const wide=dragon?.092:neon?.124:angel?.229:clown?.148:.16;
      const slope=wide*(dragon?1:.926+.071*cos(h*5.34));
      const tip=sin(PI*v*2)*(dragon?.003:.013);
-     return [(dragon?tailJoint:0)+(.015*(1-u)-u*bx),h*(H*.188*(1-u)+pow(u,.779)*slope)+tip*u,
-       (.009*sin(PI*v*1.73)+.0031*cos(v*tau*(dragon?22:12)))*u]
+     const rib=cos(v*tau*raysAtTail);
+     const pleat=dragon?0:(.0046*pow(max(0,k),.79)*rib+.0026*cos(9*v+1.47))*u**3;
+     const x=(dragon?tailJoint:0)+(.015*(1-u)-u*bx)-pleat;
+     const y=h*(H*.188*(1-u)+pow(u,.779)*slope)+tip*u;
+     const z=(.009*sin(PI*v*1.73)+.0031*rib)*u;
+     return [x,y,z]
    }
-   const edges=dragon?88:44;
-   patch(dragon?g:caudal,dragon?21:15,edges,(u,v)=>[...fan(u,v),rayTint(u,v,dragon?22:10)],0xffffff,5);
+   const edges=dragon?88:volume?raysAtTail*7:raysAtTail*3;
+   const tailWeb=patch(dragon?g:caudal,dragon?21:volume?37:15,edges,(u,v)=>{
+     const c=rayTint(u,v,raysAtTail);
+     if(!dragon){
+       const root=rgb(a,edge,neon?.072:.361);
+       c.lerp(root,.62*ramp(.385,.006,u));
+       c.lerp(color(0xffefbb),.39*ramp(.811,1,abs(2*v-1))*ramp(.271,.883,u))
+     }
+     return [...fan(u,v),c]
+   },0xffffff,5);
+   if(!dragon){
+     // Tapered caudal peduncle. Two staggered tiers of rays spread out
+     // from the muscular root, with small notches in the trailing edge.
+     const [cy,ry,rz]=slice(.032);
+     const tendon=patch(caudal,volume?28:14,volume?32:14,(u,v)=>{
+       const a=v*tau,crease=cos(9*a+.435*sin(5.3*u));
+       const round=sqrt(max(0,1-u**3));
+       const x=.038-.155*u+.034*sin(a)**2*ramp(.317,1,u);
+       const y=cy*(1-u)+ry*sin(a)*round*(.759+.154*u+.003*crease);
+       const z=rz*cos(a)*round*(.063+.944*(1-u)**1.42);
+       const shade=.861+.079*crease-.092*u;
+       const pigment=rgb(tailTint,edge,(butterfly?.911:.114)*ramp(.982,.19,u));
+       pigment.multiplyScalar(shade);
+       return [x,y,z,pigment]
+     },0xffffff,1,true);
+     smoothJoin(tendon,volume?28:14,volume?32:14,false);
+     if(volume){
+       k.etch(tailWeb,3,(u,v)=>{
+         const h=v*raysAtTail*tau;
+         return .931+.17*pow(.5+.5*cos(h),3)+.064*cos(2*h)*ramp(.48,.99,u)
+       });
+       for(let j=0;j<=raysAtTail;j++){
+         const v=j/raysAtTail;
+         const spine=Array.from({length:16},(_,l)=>fan(.034+l*.063,v));
+         const end=j===0||j===raysAtTail;
+         sweep(caudal,spine,u=>(end?.00277:.00181)*(.123+.877*(1-u)**.67),
+           u=>rgb(rayTint(u,v,raysAtTail),0xfff4d1,.151+.249*pow(1-u,4)),5,17,6);
+         if(!end){
+           const fork=Array.from({length:8},(_,l)=>fan(.56+.058*l,v-.038*l/raysAtTail));
+           sweep(caudal,fork,u=>.00118*(1-.93*u),rgb(tailTint,0xffedde,.391),5,9,5)
+         }
+       }
+     }
+   }
+
    for(const side of [-1,1]){
      const start=dragon?.036:neon?(side>0?.463:.212):tang?(side>0?.171:.267):.124;
      const end=dragon?(side>0?.523:.654):neon?(side>0?.711:.54):angel?.754:tang?.816:.735;
@@ -1187,24 +1325,69 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
      const dzdy=(lateral(U,Y+e)[2]-lateral(U,Y-e)[2])/(2*e);
      eye.quaternion.setFromUnitVectors(vec(0,0,1),vec(-dzdx,-dzdy,side).normalize());
      const irisColor=dragon?0xb68b5c:angel?0xff923e:clown?0xffc155:tang?0xc6aaff:neon?0x41eded:0xffe293;
-     oval(eye,0,0,0,er*1.19,er*1.19,er*.341,dragon?0x594941:0x08122a,0,dragon?36:18);
-     const detail=dragon?80:31;
-     const iris=patch(eye,detail,6,(u,v)=>{
-       const a=tau*u,r=er*(.633+.444*v);
-       const brightness=(.71-.373*sin(a))*(.893+.151*sin(a*(dragon?29:13)));
-       const c=rgb(dragon?0x6d5434:0x481e2e,irisColor,brightness);
-       c.lerp(color(0xffffd2),.171*pow(.5+.5*cos(a*(dragon?23:12)),4)*sin(PI*v));
-       return [r*cos(a),r*sin(a),er*(.528-v*v*.264),c]
-     },0xffffff,dragon?6:1,true);
-     smoothJoin(iris,detail,6);
-     const pupil=patch(eye,dragon?40:22,9,(u,v)=>{
-       const a=u*tau,b=v*PI*.539,r=er*(dragon?.739:.771)*sin(b);
-       const c=rgb(0x030819,0x244768,.793*pow(max(0,-sin(a)*sin(b)),5));
-       return [r*cos(a),r*sin(a),er*(.439+.319*cos(b)),c]
-     },0xffffff,1,true);
-     smoothJoin(pupil,dragon?40:22,9);
-     oval(eye,-.227*er,.268*er,.737*er,.174*er,.147*er,.047*er,0xffffff,2,10);
-     oval(eye,.223*er,.351*er,.716*er,.063*er,.076*er,.029*er,0xdeffff,2,8);
+     if(!dragon){
+       // Keep the glint above the optical axis on either side of the head.
+       const normal=vec(-dzdx,-dzdy,side).normalize();
+       const right=vec().crossVectors(vec(0,1,0),normal).normalize();
+       const up=vec().crossVectors(normal,right).normalize();
+       eye.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(right,up,normal));
+       const nx=volume?82:29,ny=volume?31:16;
+       const shadow=neon?0x0e3250:angel?0x6a2943:tang?0x39205e:0x783a18;
+       const rim=tang?0x101947:neon?0x091932:0x171729;
+       const lens=patch(eye,nx,ny,(u,v)=>{
+         const angle=tau*u,q=v*2.243,r=sin(q),x=r*cos(angle),y=r*sin(angle);
+         const grain=.119*sin(27*angle+4*r)+.053*cos(39*angle)+.096*cos(13*angle-2.5*r);
+         const pigment=.524-.321*y+.118*x+grain;
+         const ink=rgb(0x030919,0x223552,ramp(.52,-.914,y)*.74);
+         const ref=.064*pow(max(0,1-2.46*((x+.114)**2+(y-.328)**2)),2);
+         ink.lerp(color(0xc1f7ff),ref);
+         const iris=rgb(shadow,irisColor,pigment);
+         const band=ramp(.59,.677,r)*ramp(.973,.879,r);
+         const c=rgb(ink,iris,band);
+         const sparkle=ramp(.64,.722,r)*ramp(.814,.733,r);
+         c.lerp(color(0xffefb2),sparkle*(.391-.239*y+grain));
+         c.lerp(color(rim),ramp(.885,.947,r));
+         const edge=ramp(.951,.989,r);
+         c.lerp(color(irisColor),edge*.217*(1.05-.961*y));
+         return [er*1.155*x,er*1.159*y,er*(.036+.564*cos(q)+.093*Math.exp(-3.27*r*r)),c]
+       },0xffffff,1,true);
+       smoothJoin(lens,nx,ny);
+       if(volume)k.etch(lens,2,(u,v)=>{
+         const q=tau*u,r=sin(v*2.243);
+         return 1+.186*cos(43*q+1.763*sin(6*q)+5*r)*ramp(.612,.74,r)*ramp(.944,.811,r)
+       });
+       function fleck(x,y,w,h,c){
+         const Z=(x,y)=>er*(.047+.564*sqrt(max(0,1-x*x-y*y))+.093*Math.exp(-3.27*(x*x+y*y)));
+         const n=volume?24:11,m=volume?5:3;
+         const glint=patch(eye,n,m,(u,v)=>{
+           const a=tau*u,Y=y+h*v*sin(a),X=x+w*v*cos(a)+.427*(Y-y);
+           return [er*1.155*X,er*1.159*Y,Z(X,Y)+er*.024*(1-v*v),c]
+         },0xffffff,2,true);
+         smoothJoin(glint,n,m)
+       }
+       fleck(-.249,.263,.131,.108,0xfffff5);
+       fleck(.199,.351,.049,.057,0xe8faff);
+       if(volume)fleck(.273,-.351,.032,.028,0x9ad9f2);
+     }else{
+       oval(eye,0,0,0,er*1.19,er*1.19,er*.341,dragon?0x594941:0x08122a,0,dragon?36:18);
+       const detail=dragon?80:31;
+       const iris=patch(eye,detail,6,(u,v)=>{
+         const a=tau*u,r=er*(.633+.444*v);
+         const brightness=(.71-.373*sin(a))*(.893+.151*sin(a*(dragon?29:13)));
+         const c=rgb(dragon?0x6d5434:0x481e2e,irisColor,brightness);
+         c.lerp(color(0xffffd2),.171*pow(.5+.5*cos(a*(dragon?23:12)),4)*sin(PI*v));
+         return [r*cos(a),r*sin(a),er*(.528-v*v*.264),c]
+       },0xffffff,dragon?6:1,true);
+       smoothJoin(iris,detail,6);
+       const pupil=patch(eye,dragon?40:22,9,(u,v)=>{
+         const a=u*tau,b=v*PI*.539,r=er*(dragon?.739:.771)*sin(b);
+         const c=rgb(0x030819,0x244768,.793*pow(max(0,-sin(a)*sin(b)),5));
+         return [r*cos(a),r*sin(a),er*(.439+.319*cos(b)),c]
+       },0xffffff,1,true);
+       smoothJoin(pupil,dragon?40:22,9);
+       oval(eye,-.227*er,.268*er,.737*er,.174*er,.147*er,.047*er,0xffffff,2,10);
+       oval(eye,.223*er,.351*er,.716*er,.063*er,.076*er,.029*er,0xdeffff,2,8);
+     }
 
      if(angel)sweep(g,[[.107,-.232,.039*side],[.007,-.431,.061*side],[-.299,-.594,.074*side]],
        t=>.0082*(1-t*.939),0xfff1c5,1,16,6);
@@ -1331,11 +1514,6 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
          }
        }
      }else{
-       const y=neon?.005:angel?-.012:-.009;
-       const lips=[lateral(.998,y,side,.002),lateral(.977,y-.009,side,.002),lateral(.953,y-.005,side,.002)];
-       sweep(g,lips,t=>.0047*(1-.673*t),edge,0,9,6);
-       const chin=[[.95,y-.015],[.974,y-.019],[.991,y-.012]];
-       sweep(g,chin.map(([t,h])=>lateral(t,h,side,.002)),u=>.006*pow(sin(PI*u),.456),rgb(a,0xffdec1,.41),1,9,7);
        const spot=lateral(.931,neon?.024:.031,side,.0019);
        oval(g,...spot,.006,.004,.004,rgb(a,0x201721,.743),0,7);
        // An undercut and a narrow highlight trace the trailing lip of
@@ -1371,17 +1549,25 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
    }
    const tip=hull(1,0);
    const snout=dragon?0xc3a58e:tang?0x2644ab:neon?0x467caf:rgb(a,0xed8853,.411);
-   oval(g,tip[0]-(dragon?.002:.006),tip[1]+(dragon?0:.002),0,dragon?.0047:.017,dragon?.0028:.01,dragon?.011:.021,snout,1,dragon?16:13);
+   if(dragon)oval(g,tip[0]-.002,tip[1],0,.0047,.0028,.011,snout,1,16);
+   else muzzle();
    if(!dragon){
      const c=clown?a:butterfly?edge:tang?0xffca15:neon?0x2590d8:0xffeead;
      const root=patch(g,28,9,(u,v)=>{
        const a=u*tau;
        const b=hull(.038*v,a),r=.037*(1-v)**2;
-       return [b[0]-r,b[1]*(.674+.326*v),b[2]*(.031+.969*v),rgb(c,tailTint,.476*(1-v))]
+       const cap=sqrt(max(0,1-(1-v)**3));
+       return [b[0]-r,b[1]*cap,b[2]*cap,rgb(c,tailTint,.582*(1-v))]
      },0xffffff,1,true);
      smoothJoin(root,28,9);
-     const close=patch(g,20,5,(u,v)=>{const a=u*tau;const p=hull(1,a);return [.5+.002*sin(v*PI/2),tip[1]+(p[1]-tip[1])*(1-v),p[2]*(1-v)]},snout,1);
-     smoothJoin(close,20,5)
+     for(const lower of [true,false]){
+       const obj=lower?jaw:g;
+       patch(obj,21,5,(u,v)=>{
+         const [end,r,d]=slice(1),angle=(lower?-1:1)*u*PI;
+         return [(lower?1-hinge:.5)+.003*sin(v*PI/2),
+           end+r*sin(angle)*(1-v)-(lower?throat:0),d*cos(angle)*(1-v)]
+       },snout,1,lower)
+     }
    }
 
    if(dragon){
@@ -1401,7 +1587,7 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
    const size=dragon?4.89:[1.21,.947,.937,.828,1.162,.779,.954,.772,.812][n];
    g.scale.setScalar(size);
    const spine=dragon?new Float32Array(20):null;
-   return {g,caudal,size,hands,tailJoint,motion:new T.Vector4(),type,spine,jaw,gills,barbels,skin:(u,z)=>alongSpine(spine,u,z)}
+   return {g,caudal,size,hands,tailJoint,tipY,motion:new T.Vector4(),type,spine,jaw,gills,barbels,skin:(u,z)=>alongSpine(spine,u,z)}
  }
  const count=dragon?1:volume?5:9;
  for(let i=0;i<count;i++)fish.push(swimmer(i));
@@ -1737,12 +1923,8 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
        hand.rotation.y=side*(.17453+sin(wave*.731+.442*side)*.22689);
        hand.rotation.z=.10472*cos(wave*.74)
      }
-     const p=crumbs[i];
-     p.visible=grains<3.711+i*.154;
-     if(p.visible){
-       p.position.set(x0+.184*cos(i*1.72+grains*.777),1.923-grains*(.391+i*.016),zBite+.098*sin(i*1.98));
-       p.scale.setScalar(clamp((3.711+i*.154-grains)*6,.01,1))
-     }
+     takeFood(f,i,grains,0,x0,yBite,zBite,t);
+
    }
    for(const [i,p] of weeds.entries())p.rotation.z=.05952*sin(t+i*.38);
    for(const [i,{p}] of bubbles.entries()){
@@ -1778,6 +1960,28 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
      grain.scale.setScalar(max(.001,(.611+.086*pulse)*ramp(-.047,.021,remain)))
    }
  }
+ // Offset the five eating beats so neighbouring fish do not snap
+ // shut together. Additional panel grains return to the same live jaw.
+ const deadlines=[3.314,2.889,2.441,4.182,3.751,2.081,2.669,3.515,4.354];
+ function takeFood(f,i,age,repeat,x0,y0,z0,t){
+   const target=deadlines[i]+repeat*.673,left=target-age;
+   const pulse=smooth((.258-abs(left))/.223);
+   const breath=.5+.5*sin(t*(3.611+.182*i)+1.58*i);
+   const g=.017+.062*breath+(.329+.031*(i%2))*pulse;
+   f.jaw.rotation.z=repeat===0?-g:min(-g,f.jaw.rotation.z);
+   const rank=i+(volume?0:repeat*clamp(s.count||5,3,9));
+   const p=crumbs[rank],scale=smooth((left+.094)/.286);
+   p.visible=age>=0&&scale>.0001;
+   if(!p.visible)return;
+   const x=x0+(volume?.113:.08+.049*sqrt(rank))*cos(rank*1.72+age*.777);
+   const y=1.923+(y0+.297-1.923)*age/target;
+   const z=z0+.098*sin(rank*1.98);
+   const pull=smooth((.673-left)/.656);
+   muzzle.set(.503,f.tipY+.026*f.jaw.rotation.z,0).multiplyScalar(f.size)
+     .applyQuaternion(f.g.quaternion).add(f.g.position);
+   p.position.set(x,y,z).lerp(muzzle,pull);
+   p.scale.setScalar(scale)
+ }
  function animate(t,dt){
    if(!started){flow=t;rig()}
    flow+=dt*(s.slow?.43:1);started=true;
@@ -1786,12 +1990,8 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
    if(volume)return tankMotion(t,el);
    tide(flow,el);
    const hunt=ramp(0,.269,el)*ramp(6.71,4.068,el);
-   if(!dragon)for(let i=0;i<crumbs.length;i++){
-     const p=crumbs[i];p.visible=el>=0&&el<3.29+i*.143;
-     if(!p.visible)continue;
-     p.position.set(feedX+.097*cos(i*1.77+el*.86)*sqrt(i),1.96-el*(.421+.017*i)+.049*i,.36+.174*sin(i*1.98));
-     p.scale.setScalar(clamp((3.29+i*.143-el)*6))
-   }
+
+
    const n=dragon?1:clamp(s.count||5,3,9);
    for(let i=0;i<fish.length;i++){
      const f=fish[i];f.g.visible=i<n;
@@ -1799,7 +1999,13 @@ scenes[74]=scenes[110]=scenes[112]=function(k){
      f.dt=dt;path(i,f,hunt,el)
    }
    if(dragon)swallow(fish[0],el);
-   else separate(n,hunt,dt);
+   else{
+     separate(n,hunt,dt);
+     for(let j=0;j<crumbs.length;j++){
+       const i=j%n;
+       takeFood(fish[i],i,el,Math.floor(j/n),feedX,.197+.397*cos(2.43*i),.036+.766*cos(i*2.43),flow)
+     }
+   }
 
    for(let j=0;j<weeds.length;j++)weeds[j].rotation.z=.075*sin(flow*1.01+j*.383);
    for(let i=0;i<bubbles.length;i++){

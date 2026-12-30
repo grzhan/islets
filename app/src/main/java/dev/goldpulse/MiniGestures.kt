@@ -93,7 +93,7 @@ internal fun MiniatureSession.cancelContact(){
 
 internal fun MiniatureSession.handHint()=when(id){
     111->"拂过火焰带起火星"
-    112->"划水引鱼 · 点喂"
+    112->"划动引鱼 · 点喂 · 按住贝壳"
     113->"拂枝 · 点池浇水"
     114->"拨地球或月球"
     115->"拂云 · 碰海面"

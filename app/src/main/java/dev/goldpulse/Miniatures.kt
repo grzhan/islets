@@ -184,7 +184,7 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
     fun mainAction(kind:Int=0) {
         if(!ready)return
         if(id in 111..113 || id==117)playing=true
-        if(id==112)feedAt=if(kind==2)touch.point.x.coerceIn(-.85f,.85f) else null
+        if(id==112)feedAt=if(kind==2)touch.point.x.coerceIn(-4.03f,4.03f) else null
         eventKind=kind
         eventTime=clock
         when(id) {

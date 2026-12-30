@@ -103,7 +103,10 @@ internal class MiniEffects(private val rig:Entity,private val layer:Entity,priva
         val part=h.zone.part
         for(i in waves.indices){
             val q=waves[i]
-            if(part !in RIPPLES){q.on=false;continue}
+            // Let the gesture read, then clear the view of the pearl and
+            // the hermit's face. The upper pane keeps the full ripple trail.
+            val low=part==Glass && h.point.y<-.81f
+            if(part !in RIPPLES || low && (i!=0 || h.age>.313f)){q.on=false;continue}
             val speed=if(part==Glass)1.29f else 1.47f
             val t=h.age*speed-i*.29f
             val u=t-floor(t)
@@ -123,7 +126,7 @@ internal class MiniEffects(private val rig:Entity,private val layer:Entity,priva
                     val sx=4.54f-abs(p.x)
                     val sy=2.21f-abs(p.y+.058f)
                     val sz=2.043f-abs(p.z)
-                    val k=if(i==0).569f else .427f
+                    val k=if(low).283f else if(i==0).569f else .427f
                     when{
                         sy<min(sx,sz)->q.draw(p.x,if(p.y>0)2.189f else -2.347f,p.z,
                             r*min(k,min(sx,sz).coerceAtLeast(.071f)),90f)
@@ -179,11 +182,12 @@ internal class MiniEffects(private val rig:Entity,private val layer:Entity,priva
                 q.draw(x,y,z,.068f*v*speed,12.1f*sin(a),83f*cos(4*u),-37f*q.vx+21.77f*sin(a+5*u))
             }
             112->{
-                val x=p.x.coerceIn(-3.946f,3.946f)+.192f*cos(a+4.28f*u)
+                val low=p.y<-.81f
+                val x=p.x.coerceIn(-3.946f,3.946f)+.192f*cos(a+4.28f*u)+if(low).292f*side else 0f
                 val z=p.z.coerceIn(-1.624f,1.624f)+.121f*sin(a+2.98f*u)
-                val base=p.y.coerceIn(-1.512f,1.352f)
+                val base=p.y.coerceIn(-1.512f,1.352f)+if(low).254f else 0f
                 val y=base+min(1.98f-base,.712f+speed)*u
-                q.draw(x,y,z,(.048f+.061f*speed)*v,roll=11f*cos(u*6.1f+a))
+                q.draw(x,y,z,(.048f+.061f*speed)*v*(if(low).424f else 1f),roll=11f*cos(u*6.1f+a))
             }
             113->{
                 val height=p.y.coerceIn(.837f,3.249f)
