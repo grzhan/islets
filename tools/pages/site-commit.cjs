@@ -14,7 +14,7 @@ function tree(lines) {
   return git(['mktree'], lines.join('\n') + '\n')
 }
 const source = git(['rev-parse', '--verify', 'HEAD'])
-const media = tree(entries(source + ':docs/media', ['banner.png', 'weather.webp', 'gold.webp']))
+const media = tree(entries(source + ':docs/media', ['banner.png', 'weather.webp', 'gold.webp', 'group.webp']))
 const root = tree([
   ...entries(source + ':docs', ['.nojekyll', 'index.html', 'site']),
   ...entries(source, ['LICENSE', 'NOTICE']),

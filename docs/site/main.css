@@ -160,12 +160,16 @@ select {border:1px solid var(--line);border-radius:10px;background:var(--paper);
 .endnote .link {flex-shrink:0}
 #top {position:fixed;right:22px;bottom:24px;box-shadow:0 4px 20px #08234326;background:var(--paper);border:1px solid var(--line);z-index:3;width:45px;height:45px}
 #top svg {transform:rotate(180deg)}
-#install {background:var(--pale);padding:64px 0}
-.how {display:grid;grid-template-columns:1fr 1.15fr;gap:40px;align-items:center}
+#install {display:flex;min-height:calc(100svh - var(--top) - 82px);background:radial-gradient(ellipse at 20% 48%,var(--wash),transparent 65%),var(--pale);padding:65px 0}
+.how {display:grid;grid-template-columns:1fr 1fr;gap:clamp(45px,7vw,116px);align-items:center}
+.how figure {margin:0}
+.workspace {max-width:492px;aspect-ratio:560/460;margin:auto;border-radius:26px;overflow:hidden;box-shadow:0 24px 54px -14px #21435d48}
+.workspace img {width:100%;height:auto}
+.how figcaption {color:var(--muted);text-align:center;font-size:14px;margin-top:24px}
 .how p {color:var(--muted);margin-top:6px}
 .how .btn {margin-top:24px}
 .how .btn svg {width:17px}
-.how ol {list-style:none;padding:0;counter-reset:steps}
+.how ol {list-style:none;padding:0;counter-reset:steps;margin-top:31px}
 .how li {counter-increment:steps;position:relative;padding-left:52px}
 .how li+li {margin-top:22px}
 .how li::before {content:counter(steps);position:absolute;left:0;top:0;border-radius:50%;width:36px;line-height:36px;text-align:center;color:var(--blue);font-weight:700;background:var(--wash)}
@@ -260,7 +264,7 @@ footer div {flex-wrap:wrap;gap:15px 25px;color:var(--muted);font-size:14px}
   .details h2 {font-size:25px}
   #desc,#tip {font-size:14px}
   .instructions {margin-top:16px;padding-top:16px}
-  .how {grid-template-columns:1fr 1.25fr}
+  .how {grid-template-columns:1fr 1.25fr;gap:36px}
 }
 @media(max-width:760px){
   :root {--top:58px}
@@ -312,7 +316,11 @@ footer div {flex-wrap:wrap;gap:15px 25px;color:var(--muted);font-size:14px}
   .preview-badge {font-size:11px;padding:4px 7px;top:7px;left:7px}
   .preview-badge svg {width:13px;height:13px}
   .endnote {flex-direction:column;text-align:center;font-size:13px;margin-top:28px}
-  .how {grid-template-columns:1fr;gap:25px}
+  .how {grid-template-columns:1fr;gap:34px}
+  .how figure {order:2}
+  .how figcaption {font-size:13px;margin-top:16px}
+  .how ol {margin-top:22px}
+  .workspace {max-width:398px;border-radius:18px}
   .how .btn {min-height:43px;font-size:14px;margin-top:16px}
   #install {padding:36px 0}
   .how li {padding-left:45px}
@@ -353,4 +361,6 @@ footer div {flex-wrap:wrap;gap:15px 25px;color:var(--muted);font-size:14px}
 @media(prefers-reduced-motion:reduce){
   :root {scroll-behavior:auto}
   *,*::before,*::after {animation:none!important;transition:none!important}
+  .workspace img {display:none}
+  .workspace {background:url(cards/1.webp) 6% 10%,url(cards/26.webp) 94% 10%,url(cards/2.webp) 6% 90%,url(cards/11.webp) 94% 90%,#264463;background-repeat:no-repeat;background-size:46% auto}
 }

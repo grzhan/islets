@@ -1,19 +1,19 @@
 ![浮岛 Islets · 为 PICO Space Pro 打造的空间组件](docs/media/banner.png)
 
-**浮岛**让你在 PICO 共享空间里布置自己的工作区。把待办贴在投屏左侧，把播放器放在手边，休息时伸手逗逗桌上的小猫。4.4.1 版内置 **117 个组件**，也支持头显上已安装应用提供的 Android 小组件。
+**浮岛**让你在 PICO 共享空间里布置自己的工作区。把待办贴在投屏左侧，把播放器放在手边，休息时伸手逗逗桌上的小猫。无需头显，打开网页就能预览 **117 个组件**。在头显上，还可以添加已安装应用提供的 Android 小组件。
 
-[安装](#安装)　·　[使用指南](docs/guide.md)　·　[定制开发](#定制开发)　·　[Apache 2.0](LICENSE)
+[在线组件库](https://grzhan.github.io/islets/)　·　[安装](#安装)　·　[使用指南](docs/guide.md)　·　[定制开发](#定制开发)　·　[Apache 2.0](LICENSE)
 
 ## 亮点组件
 
 | [黄金价格](docs/markets.md#切换收藏与查价) · `#105` | [天气](docs/weather.md) · `#101` |
 | :---: | :---: |
-| ![COMEX 黄金期货日内走势、涨跌幅与报价延迟示例](docs/media/gold.webp) | ![上海天际线、体感温度和五天预报示例](docs/media/weather.webp) |
+| [![COMEX 黄金期货日内走势、涨跌幅与报价延迟示例](docs/media/gold.webp)](https://grzhan.github.io/islets/#widget-105) | [![上海天际线、体感温度和五天预报示例](docs/media/weather.webp)](https://grzhan.github.io/islets/#widget-101) |
 | 「大宗商品」默认显示 COMEX 黄金期货。拖动曲线查价，在 1 小时、日内、近一周和近一月之间切换。报价有延迟。 | 左右滑动切换收藏的城市，查看当地时间、体感温度和五天预报。窗外的城市天际线也会随昼夜和晴雨变化。 |
 
 | [发财树](docs/3d.md#平面组件) · `#109` | [世界时钟](docs/markets.md#102--世界时钟) · `#102` |
 | :---: | :---: |
-| ![发财树的金莲、青花、金鱼和山月四款花盆轮播](docs/media/money-tree.webp) | ![世界时钟的海上日月、青瓷、星轨和点阵表盘轮播](docs/media/world-clock.webp) |
+| [![发财树的金莲、青花、金鱼和山月四款花盆轮播](docs/media/money-tree.webp)](https://grzhan.github.io/islets/#widget-109) | [![世界时钟的海上日月、青瓷、星轨和点阵表盘轮播](docs/media/world-clock.webp)](https://grzhan.github.io/islets/#widget-102) |
 | 转动花盆，轻点小树浇水。每天第一次浇水会长出一颗新芽，最多六颗。点「换花盆」试试四种釉色和纹样。 | 左右滑动切换九款表盘。「海上日月」里的海湾会随当地时间变色。点城市栏可离线搜索，时钟自动适应夏令时。 |
 
 | [分组工作区](docs/guide.md#分组模式) | [正在播放与黑胶唱机](docs/player.md) |
@@ -25,9 +25,9 @@
 
 在组件库搜索 `3D`，可以找到 [7 张实时三维卡片和 8 个独立空间摆件](docs/3d.md)。卡片能嵌进工作区，摆件则可以单独摆在桌上，绕到背后看，伸手和它互动。
 
-[![桌面宠物、悬浮小岛和瓶中天气的模拟触碰回放](docs/media/hero.webp)](docs/3d.md)
+[![桌面宠物、悬浮小岛和瓶中天气的模拟触碰回放](docs/media/hero.webp)](https://grzhan.github.io/islets/#3d)
 
-*模拟触碰回放，左起为桌面宠物（117）、悬浮小岛（118）和瓶中天气（115）。*
+*点击动图进入 [3D 体验](https://grzhan.github.io/islets/#3d)，也可以直接打开[桌面宠物](https://grzhan.github.io/islets/#widget-117)、[悬浮小岛](https://grzhan.github.io/islets/#widget-118)或[瓶中天气](https://grzhan.github.io/islets/#widget-115)。*
 
 摸摸柑橘猫的头，等它眯起眼睛。按住小岛的瀑布，看水雾里浮出彩虹。轻拂瓶子里的云层，给灯塔下的海湾带来一场雨。
 
@@ -126,6 +126,8 @@ WidgetSpec(122,"计数器","点按累计次数，随时归零",5,"离线","count
 ```
 
 [真机测试与图册生成](docs/testing.md)使用独立的 `dev.goldpulse.qa` 包。它与普通调试包共用 APK 输出路径，安装前注意核对包名。
+
+网页组件库可以离线运行。[下载离线版](https://github.com/grzhan/islets/archive/refs/heads/gh-pages.zip)，完整解压后打开 `index.html`。已有源码可以直接打开 [docs/index.html](docs/index.html)。更新组件后，运行 `node tools/build-pages.cjs` 重新生成清单和 3D 资源，详见[网页组件库维护指南](tools/pages/README.md)。
 
 ## 数据与许可
 

@@ -71,8 +71,14 @@ async function check() {
     assert.equal(await count(), 1)
     assert.equal(await page.inputValue('#q'), '黄金价格')
     await click('#clear')
-    await search('3D')
-    assert.equal(await count(), cards.filter(c => c.scene).length)
+    for (const term of ['3D', '3d组件', '三维']) {
+      await search(term)
+      assert.equal(await count(), cards.filter(c => c.scene).length, term)
+    }
+    await search('AI')
+    assert.equal(await count(), cards.filter(c => c.title.startsWith('AI')).length)
+    await search('天气组件')
+    assert.equal(await page.locator('.tile').first().getAttribute('data-id'), '101')
     await search('没有匹配的组件名称')
     assert(await page.isVisible('#empty'))
     await click('#empty [data-reset]')
