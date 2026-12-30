@@ -14,6 +14,7 @@ class WidgetCheck:android.app.Instrumentation() {
         val context=targetContext
         check(context.packageName.endsWith(".qa"))
         val app=context.applicationContext as IsletsApp
+        app.miniatures.audio.master=0f
         val start=args.getString("start")?.toInt()?:1
         val end=args.getString("end")?.toInt()?:10
         val dark=args.getString("dark")=="true"
@@ -39,6 +40,7 @@ class WidgetCheck:android.app.Instrumentation() {
                 check(widgets.count{it.requirement=="电脑配合"}==3)
                 if(mode in listOf("internet","hosts","pc","tapelive","marketbackup","overview"))delay(1400)
                 when(mode) {
+                    "sound"->soundChecks(app,folder)
                     "scenes"->sceneChecks(app,folder,start,palette)
                     "renderBench"->sceneChecks(app,folder,start,palette,true)
                     "miniPrepare"->miniPrepare(app,start,end,dark)

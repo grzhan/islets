@@ -80,6 +80,7 @@ internal class MiniSurfaces(
             114->{
                 bind("",Earth,0,sphere(1.263f))
                 bind("MoonBall",Moon,0,sphere(.249f))
+                bind("Airframe",Aircraft,0,box(.386f,.154f,.162f),box(.16f,.132f,.482f,.045f,.023f))
             }
             115->{
                 bind("",Bottle,0,box(1.694f,.39f,1.694f,y=.199f),
@@ -180,7 +181,7 @@ internal class MiniSurfaces(
                 }
             }
             Pond->Tip(0f,1f,0f)
-            Belly,Sails,Skewer,Puffin->Tip(0f,0f,1f)
+            Belly,Sails,Skewer,Puffin,Aircraft->Tip(0f,0f,1f)
             Water,Beacon,Bottle->{
                 val r=sqrt(p.x*p.x+p.z*p.z)
                 if(r>.1f)Tip(p.x/r,0f,p.z/r) else null

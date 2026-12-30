@@ -3,6 +3,7 @@ package dev.goldpulse
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.ecs.TransformComponent
 import com.pico.spatial.core.math.EulerAngles
+import com.pico.spatial.core.math.Quat
 import com.pico.spatial.core.math.Vector3
 import kotlin.math.*
 
@@ -504,10 +505,80 @@ internal class MiniMotion(private val root:Entity) {
         lastTurn=t
         return (150f+aim+turnError+t*3.163f)%360f
     }
+    private var chart=-1
+    private fun airPost(toy:MiniatureSession,t:Float,angle:Float){
+        val route=toy.flight?:return
+        route.angle=angle
+        route.step(t,toy.touch)
+        val stage=route.stage
+        if(stage==4 && toy.flightStage==3)toy.foley.arrive()
+        toy.flightStage=stage
+        toy.distance=route.kilometers
+        if(chart!=route.version){
+            chart=route.version
+            show("AirRoute",stage>=2)
+            show("AirArc",stage>=3)
+            show("AirTrack",stage>=3)
+            show("AirEnd",stage>=3)
+            if(stage>=2){
+                val q=route.frame()
+                joint("AirRoute")?.setQuaternion(Quat(q[0],q[1],q[2],q[3]))
+                rotate("AirEnd",z=-DEG*route.span)
+            }
+            val count=if(stage>=3)(route.span*18).roundToInt().coerceIn(2,32) else 0
+            for(i in 0..31){
+                val name="Leg$i"
+                show(name,i<count)
+                if(i>=count)continue
+                val a=route.span*(i+1)/(count+1)
+                at(name,1.286f*sin(a),1.286f*cos(a),0f)
+                rotate(name,z=-a*DEG)
+            }
+        }
+        if(stage>=2){
+            val ripple=1.091f+.298f*sin(4.317f*t)
+            size("AirFromRipple",ripple)
+            if(stage>=3)size("AirToRipple",2.16f-ripple)
+        }
+        if(stage<3){
+            at("Dial",0f,-1.568f,0f)
+            return
+        }
+        // Lower the dial near the south side so the undercarriage never
+        // grazes the moving compass hands. It remains inside the volume.
+        val point=route.point(route.progress)
+        val east=cos(angle/DEG)*point.x+sin(angle/DEG)*point.z
+        val south=sin(.4091f)*east-cos(.4091f)*point.y
+        at("Dial",0f,-1.568f-.193f*smooth((south-.826f)/.113f),0f)
+        val phase=route.progress*route.span
+        rotate("AirArc",z=-DEG*phase)
+        at("Airframe",0f,route.height,0f)
+        rotate("Airframe",y=route.yaw,z=route.pitch)
+        rotate("Bank",x=route.bank)
+        rotate("Propeller",x=route.shaft)
+        rotate("Pilot",x=6.1f*sin(t*3f),y=-route.bank*1.81f,z=3.7f*cos(4.2f*t))
+        rotate("Silk",y=6f*sin(9f*t),z=8f*sin(16f*t))
+        for(i in 0..10){
+            val d=.199f+i*.039f
+            val a=phase-(if(route.yaw<90f)d else -d)
+            val spread=route.lift*(1f-i*.087f)
+            val on=a in 0f..route.span && spread>.086f
+            val name="Wake$i"
+            show(name,on)
+            if(on){
+                val r=route.height-.013f+.008f*sin(5.47f*t-i)
+                at(name,r*sin(a),r*cos(a),0f)
+                rotate(name,z=-a*DEG)
+                size(name,spread,spread,1f+.016f*i)
+            }
+        }
+    }
+
     private fun planet(toy:MiniatureSession,t:Float) {
         val phase=toy.d.n("light").coerceIn(0,2)
         val angle=(longitude(toy,t)+toy.touch.globe.angle)%360f
         rotate("Globe",y=angle)
+        airPost(toy,t,angle)
         rotate("Clouds",y=(angle+(if(phase==0).654f*sin(.183f*t) else 1.062f*t))%360f)
         val orbit=(t*.177f*DEG+toy.touch.moon.angle)%360f
         rotate("LunarOrbit",y=orbit)

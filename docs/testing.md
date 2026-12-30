@@ -131,7 +131,7 @@ foreach ($span in @(@(111,113),@(114,116),@(117,118))) {
 
 ### 手势回放
 
-[MiniMotionTape.kt](../app/src/qa/java/dev/goldpulse/MiniMotionTape.kt) 只在独立测试包中编译。默认关闭。它在测试模型上执行固定脚本，保存每秒 30 帧的模型变换与模拟指尖位置。文件不含头显视野、房间画面、真实手部数据或窗口的世界坐标。
+[MiniMotionTape.kt](../app/src/qa/java/dev/goldpulse/MiniMotionTape.kt) 只在独立测试包中编译。默认关闭。它在测试模型上执行固定脚本，保存每秒 30 帧的模型变换、模拟指尖位置和同时合成的触碰音效。文件不含头显视野、房间画面、真实手部数据或窗口的世界坐标。
 
 以瓶中天气为例，在前面定义的测试环境中运行以下命令。用 PowerShell 7.4 或更新版本执行二进制重定向。
 
@@ -143,12 +143,16 @@ Invoke-IsletsSceneCheck miniPrepare 115 115 $true
 Invoke-IsletsSceneCheck mini 115 115 $true
 $trace=Join-Path $env:TEMP '115_0.bin'
 adb -s $serial exec-out run-as $qa cat files/qa/replay/115_0.bin > $trace
-node tools/check-replay.cjs $trace
+$sound=Join-Path $env:TEMP '115_0.s16'
+adb -s $serial exec-out run-as $qa cat files/qa/replay/115_0.s16 > $sound
+node tools/check-replay.cjs --sound $trace
 adb -s $serial shell run-as $qa rm -f files/qa/replay/115_0.request
 ```
 
+相邻的 `.s16` 是 24 kHz 双声道、有符号 16 位小端交错 PCM，每帧动画对应 800 对样本。只含合成的互动音效，不录制系统输出。传入 `--sound` 会检查长度、峰值，以及每个按下事件后的 120 毫秒内是否有响应。另可执行 `Invoke-IsletsSceneCheck sound 1 1 $false` 检查音乐与音效输出，测试结果在 `files/qa/sound.txt`，详见[摆件声音](miniature-audio.md)。
+
 用 `node tools/check-motion.cjs 111_0.bin` 检查模型与触碰特效的运动范围。可一次传入多个同版回放文件。脚本读取安装包所用的 GLB，按每帧的位置、旋转和缩放检查实际顶点与立体窗口六个面的间距。输出值以窗口最短边为单位。若修改摆件的适配尺寸，同步更新脚本中的 `fit`。
 
-文件名中第二个数字是季节或宠物序号。八段示例依次为 `117_2`、`112_0`、`113_2`、`115_0`、`111_0`、`114_0`、`116_0` 和 `118_0`。脚本按编号选择，其他季节和宠物也可按相同方式导出。存在请求文件时，测试再次经过相同模型会覆盖对应的回放。
+文件名中第二个数字是季节或宠物序号。八段示例依次为 `117_2`、`112_0`、`114_0`、`113_0`、`115_0`、`116_0`、`111_0` 和 `118_0`。脚本按编号选择，其他季节和宠物也可按相同方式导出。存在请求文件时，测试再次经过相同模型会覆盖对应的回放。
 
 `tools/check-replay.cjs` 可以直接作为 CommonJS 模块读取。返回的 `data` 每行前四个数字表示按下状态和模拟触点的 XYZ，之后按 `items` 中的关节顺序，每组 11 个数分别是 XYZ 位置、XYZW 四元数、XYZ 缩放和自身可见性。将主模型和触碰效果模型的同名节点设为相应的局部变换即可重放。检查时使用生成这段文件的同一版资源。

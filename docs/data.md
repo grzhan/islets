@@ -49,5 +49,6 @@
 - 图标路径来自 [Lucide](https://lucide.dev/license)，使用版本 0.468.0。QR 编码使用 [ZXing](https://github.com/zxing/zxing) 3.5.3。正则匹配使用 [RE2/J](https://github.com/google/re2j) 1.8。
 - 天体位置计算包含 [Astronomy Engine](https://github.com/cosinekitty/astronomy) 的 Kotlin 实现。星图使用 [d3-celestial](https://github.com/ofrohn/d3-celestial) 的精简数据，地图使用 [Natural Earth](https://www.naturalearthdata.com/) 的简化轮廓。图示适合日常参考。
 - 每日画廊的 30 张图片来自 [The Metropolitan Museum of Art 开放获取计划](https://www.metmuseum.org/about-the-met/policies-and-documents/open-access)，使用 CC0 作品。每件作品的馆藏链接和图片地址保留在 [gallery.json](../app/src/main/assets/gallery.json)，卡片可直接打开馆藏页。中文导览为应用撰写。
+- [空间摆件音频和素材来源](miniature-audio.md)列出随包提供的曲目和采样。播放使用本地资源，不采集麦克风或环境音。
 - 三维场景使用 [Three.js](../app/src/main/assets/licenses/Three.txt)。月面地形、日夜地球及行星表面的来源见 [SpaceMaps.txt](../app/src/main/assets/licenses/SpaceMaps.txt)。仰望星空使用 XHIP 亮星与银河背景，详见 [StarMap.txt](../app/src/main/assets/licenses/StarMap.txt)。这些纹理、几何体和星表均随包提供。
 - 许可文本见 [assets/licenses](../app/src/main/assets/licenses)。网络服务和第三方内容各自适用其原有许可，公开或商业发布前需另行核对使用范围。

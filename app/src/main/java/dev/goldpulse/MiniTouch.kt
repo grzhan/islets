@@ -5,7 +5,7 @@ import kotlin.math.*
 // Coordinates below are in the GLB root's space (Y up, +Z toward the viewer).
 // A hit belongs to the part touched on entry, even while its joint moves.
 internal enum class TouchPart {
-    Coals, Skewer, Glass, Leaves, Pond, Earth, Moon, Bottle, Vane, Beacon, Water, Planet, Pet, Belly, Paw, Tail, Wing, Sails, Falls, Island, Puffin, Citrus, Basket
+    Coals, Skewer, Glass, Leaves, Pond, Earth, Moon, Bottle, Vane, Beacon, Water, Planet, Pet, Belly, Paw, Tail, Wing, Sails, Falls, Island, Puffin, Citrus, Basket, Aircraft
 }
 internal data class TouchZone(val part:TouchPart,val index:Int=0)
 internal data class Tip(val x:Float,val y:Float,val z:Float) {

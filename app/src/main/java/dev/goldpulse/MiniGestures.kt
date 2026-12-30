@@ -59,6 +59,7 @@ internal fun MiniatureSession.sample(pointer:Long,entity:Entity?,view:Vector3,ti
     val target=map.zone(entity,p)?:return false
     if(!touch.begin(pointer,target,p,time,id==116 && d.b("focus"),map.normal(entity,target,p)))return false
     touching=true
+    foley.down(touch,variant)
     if(target.part==Citrus)harvest?.take(target.index,map.branchPoint(target.index))
     if(target.part==Planet && !d.b("focus") && d.n("planet")!=target.index)
         d.set("planet" to target.index)
@@ -70,18 +71,29 @@ internal fun MiniatureSession.sample(pointer:Long,entity:Entity?,view:Vector3,ti
 internal fun MiniatureSession.letGo(pointer:Long,time:Long){
     if(!ready || closed || !touch.owns(pointer))return
     val tap=touch.end(pointer,time)
+    foley.up(touch,tap)
     if(touch.zone.part==Citrus){
         harvest?.drop(touch)
         draw(clock)
         return
     }
+    if(touch.zone.part==Earth && !touch.moved){
+        val route=flight
+        if(route!=null && (route.stage in 1..2 || !tap && touch.age>=.39f)){
+            route.pin(touch.point)
+            if(route.stage==3){foley.depart();playing=true}
+            draw(clock)
+            return
+        }
+    }
     if(!tap)return
     when(touch.zone.part){
         Basket->regrow()
         Skewer->turnToast()
-        Glass->if(playing)mainAction(2)
-        Pond->if(playing)mainAction()
-        Belly->if(playing)mainAction()
+        Glass->if(playing)mainAction(2,true)
+        Pond->if(playing)mainAction(fromHand=true)
+        Belly->if(playing)mainAction(fromHand=true)
+        Aircraft->{flight?.reverse();foley.depart();playing=true}
         Earth->touch.globe.spin(if(touch.point.x<0f)-72f else 72f)
         Moon->touch.moon.spin(173f)
         Sails->touch.wheel.spin(-512f)
@@ -117,7 +129,13 @@ internal fun MiniatureSession.handHint()=when(id){
         yieldCount>0->"摘金桔 · 点篮还原"
         else->"摘金桔 · 点池浇水"
     }
-    114->"拨地球或月球"
+    114->when(flightStage){
+        1->"轻点地球选起点"
+        2->"转动后点选终点"
+        3->"拖飞机 · 点它返航"
+        4->"已抵达 · 点飞机返航"
+        else->"拨地月 · 长按选起点"
+    }
     115->"拂云 · 引灯 · 推船"
     116->if(d.b("focus"))"拨动 · 点按返回" else "拨轨道 · 点星球"
     117->when(variant){

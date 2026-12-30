@@ -36,9 +36,12 @@ internal fun motionTape(toy:MiniatureSession,log:(String)->Unit){
     toy.effects=MiniEffects(rig,checkNotNull(rig.findEntity("TouchLight")),id)
     toy.eventKind=0
     toy.eventTime=-99f
+    val original=toy.foley
+    val desk=toy.app.miniatures.audio
+    val mixer=MiniMixer(TapBank(toy.app.resources.openRawResource(R.raw.mini_taps)))
     val h=toy.touch
     val fps=30
-    val seconds=when(id){112,115->8;111->15;113->if(toy.variant==0)15 else 6;118->14;else->6}
+    val seconds=when(id){112,115->8;111->15;113->if(toy.variant==0)15 else 6;114->16;118->14;else->6}
     val n=seconds*fps
     val start=when(id){
         112->1.67f
@@ -50,7 +53,7 @@ internal fun motionTape(toy:MiniatureSession,log:(String)->Unit){
     val previous=d.n("weather")
     when(id){
         111->d.set("heat" to 1)
-        114->d.set("angle" to 48,"light" to 0,"moon" to true,"clouds" to true)
+        114->d.set("angle" to 254,"light" to 0,"moon" to true,"clouds" to true)
         115->d.set("weather" to 1,"night" to true)
         116->d.set("planet" to 6,"focus" to true)
         117->d.set("asleep" to false)
@@ -59,7 +62,12 @@ internal fun motionTape(toy:MiniatureSession,log:(String)->Unit){
     toy.clock=start
     toy.draw(start)
     val path=File(folder,"$label.bin")
+    val pcm=java.nio.ByteBuffer.allocate(seconds*TAP_HZ*4).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+    val stereo=ShortArray(2*TAP_HZ/fps)
+    toy.foley=MiniFoley(id,mixer::submit)
     var gestures=0
+    var airTouch:Tip?=null
+    try{
     DataOutputStream(path.outputStream().buffered(65536)).use { out->
         out.writeInt(0x49534c31)
         for(x in intArrayOf(id,toy.variant,fps,n,nodes.size))out.writeInt(x)
@@ -111,13 +119,25 @@ internal fun motionTape(toy:MiniatureSession,log:(String)->Unit){
                     }
                 }
                 114->{
-                    draw(.537f,1.367f,""){u->
-                        val x=-.822f+1.61f*u
+                    draw(.51f,1.23f,""){u->
+                        val x=-.414f+.532f*u
                         Tip(x,.105f,sqrt(1.263f*1.263f-.011f-x*x))
                     }
-                    draw(3.361f,4.23f,"MoonBall"){u->
-                        val m=part("MoonBall").convertPositionTo(Vector3.ZERO,rig)
-                        Tip(m.x-.08f+u*.33f,m.y,m.z+.163f)
+                    draw(1.792f,2.512f,""){Tip(-.928f,.312f,.798f)}
+                    draw(3.526f,3.702f,""){Tip(.612f,-.329f,1.054f)}
+                    draw(6.639f,7.83f,"Airframe"){u->
+                        val here=checkNotNull(airTouch)
+                        Tip(here.x-.828f*u,here.y+.361f*u,here.z-.019f*u)
+                    }
+                    if(j==196){
+                        val p=part("Airframe").convertPositionTo(Vector3.ZERO,rig)
+                        airTouch=Tip(p.x,p.y,p.z)
+                        check(toy.flightStage==3)
+                    }
+                    if(j==412)check(toy.flightStage==4){"air stage ${toy.flightStage}, progress ${toy.flight?.progress}"}
+                    draw(13.94f,14.114f,"Airframe"){
+                        val p=part("Airframe").convertPositionTo(Vector3.ZERO,rig)
+                        Tip(p.x,p.y,p.z)
                     }
                 }
                 115->{
@@ -168,6 +188,9 @@ internal fun motionTape(toy:MiniatureSession,log:(String)->Unit){
             h.step(1f/fps,now)
             toy.harvest?.step(h,1f/fps)
             toy.draw(toy.clock)
+            toy.foley.step(h,1f/fps,toy.yieldCount,if(toy.fireToast==null)0 else toy.toastStage,toy.birdState)
+            mixer.render(stereo,.671f)
+            for(value in stereo)pcm.putShort(value)
             out.writeFloat(if(point!=null)1f else 0f)
             out.writeFloat(h.point.x);out.writeFloat(h.point.y);out.writeFloat(h.point.z)
             for((entity,t) in joints){
@@ -179,6 +202,9 @@ internal fun motionTape(toy:MiniatureSession,log:(String)->Unit){
             }
         }
     }
+    check(stereo.isNotEmpty() && pcm.position()==pcm.capacity() && desk.master==0f)
+    File(folder,"$label.s16").writeBytes(pcm.array())
+    }finally{toy.foley=original}
     check(!h.pressed)
     toy.cancelContact()
     toy.eventTime=-60f

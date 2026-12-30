@@ -45,7 +45,7 @@ internal class MiniEffects(private val rig:Entity,private val layer:Entity,priva
     @Suppress("DEPRECATION")
     fun draw(toy:MiniatureSession){
         val hand=toy.touch
-        val active=hand.release<1.96f
+        val active=hand.release<1.96f && hand.zone.part!=Aircraft
         if(!active){
             if(showing)layer.enabled=false
             showing=false

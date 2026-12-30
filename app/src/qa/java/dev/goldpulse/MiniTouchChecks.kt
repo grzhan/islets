@@ -67,6 +67,7 @@ internal suspend fun verifyContacts(toy:MiniatureSession,log:(String)->Unit) {
         check(toy.touch.moved!=tap)
         val effect=when(part){
             Skewer->"Skewer"
+            Aircraft->"Airframe"
             Citrus->"Harvest"+checkNotNull(toy.harvest?.held).slot
             Basket->"Basket"
             Puffin->"Puffin"
@@ -243,6 +244,37 @@ internal suspend fun verifyContacts(toy:MiniatureSession,log:(String)->Unit) {
             stroke("MoonBall",Moon,Tip(1.74f,-.1f,0f),dy=.091f,tap=false)
             stroke("MoonBall",Moon,Tip(1.74f,-.1f,0f),tap=true)
             check(toy.touch.moon.rate>20f)
+            val post=checkNotNull(toy.flight)
+            check(toy.flightStage==0 && !visible("AirRoute"))
+            val from=Tip(-.76f,.127f,1.001f)
+            val dest=Tip(.694f,-.217f,1.031f)
+            check(toy.sample(5L,rig,map.view(from),now,true))
+            advance(25)
+            toy.letGo(5L,now)
+            check(toy.flightStage==2 && visible("AirRoute") && !visible("AirArc"))
+            fun direction(name:String,expected:Tip){
+                val p=entity(name).convertPositionTo(Vector3.ZERO,rig)
+                val n=kotlin.math.sqrt(p.x*p.x+p.y*p.y+p.z*p.z)
+                val m=expected.distance(Tip(0f,0f,0f))
+                check(Tip(p.x/n,p.y/n,p.z/n).distance(Tip(expected.x/m,expected.y/m,expected.z/m))<.001f){"Air pin $name $p $expected"}
+            }
+            direction("AirFrom",from)
+            stroke("",Earth,dest,tap=true)
+            toy.playing=false
+            check(toy.flightStage==3 && visible("AirArc") && toy.distance in 6900..10000)
+            direction("AirTo",dest)
+            val f=entity("Airframe").convertPositionTo(Vector3.ZERO,rig)
+            stroke("Airframe",Aircraft,Tip(f.x,f.y,f.z),.593f,-.217f){
+                check(post.progress>.193f)
+            }
+            repeat(137){toy.draw(31f+it*.1f)}
+            check(post.stage==4)
+            val p=entity("Airframe").convertPositionTo(Vector3.ZERO,rig)
+            stroke("Airframe",Aircraft,Tip(p.x,p.y,p.z),tap=true)
+            toy.playing=false
+            check(post.stage==3)
+            toy.routeMode()
+            check(post.stage==0 && !visible("AirRoute"))
         }
         115->{
             d.set("weather" to 1)

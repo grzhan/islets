@@ -141,6 +141,42 @@ const heights=ePart('FullDay').geometry.attributes.position;
 let peak=0;
 for(let j=0;j<heights.count;j++)peak=Math.max(peak,coord.fromBufferAttribute(heights,j).length());
 assert(peak>1.257 && peak<1.262,'Relief must fit under the cloud shell');
+// The plane moves in the empty shell above the clouds and inside
+// the lunar orbit. Touching the transparent halo is harmless. Sweep
+// altitude, heading, bank and propeller phase using the actual meshes.
+{
+ const {plane,bank,rotor,scarf}=e.airPost,pilot=ePart('Pilot');
+ const r=Math.PI/180,moon=ePart('MoonBall');
+ pose(e,57,{moon:true,light:0,clouds:true});
+ const cloud=radius(ePart('CloudLayer'));
+ const center=moon.getWorldPosition(new T.Vector3());
+ const lunarLimit=center.length()-radius(moon,center);
+ let near=Infinity,far=0;
+ assert(cloud>1.262&&lunarLimit<1.54);
+ for(let i=0;i<=192;i++){
+   const f=i/192,wave=Math.sin(2*Math.PI*f);
+   const lift=Math.pow(Math.max(0,Math.sin(Math.PI*f)),.663);
+   plane.position.y=1.351+.028*lift;
+   bank.rotation.x=r*4.9*lift*wave;
+   rotor.rotation.x=i*3.717;
+   pilot.rotation.set(.107*Math.sin(.51*i),-1.81*bank.rotation.x,.065*Math.cos(.714*i));
+   scarf.rotation.set(0,.105*Math.sin(1.53*i),.14*Math.sin(2.72*i));
+   for(const dir of [1,-1,0]){
+     plane.rotation.set(0,dir===1?0:dir===-1?Math.PI:i*2.513,r*(9.84*(1-lift)+(dir===-1?-2:2)*wave),'YXZ');
+     plane.updateWorldMatrix(true,true);
+     plane.traverse(m=>{
+       if(!m.isMesh)return;
+       const vertex=m.geometry.attributes.position;
+       for(let k=0;k<vertex.count;k++){
+         const d=coord.fromBufferAttribute(vertex,k).applyMatrix4(m.matrixWorld).length();
+         near=Math.min(near,d);far=Math.max(far,d)
+       }
+     })
+   }
+ }
+ assert(near>cloud && far<lunarLimit,'Biplane must clear the clouds and Moon');
+ console.log('579 biplane poses, cloud gap',(near-cloud).toFixed(5),'lunar gap',(lunarLimit-far).toFixed(5))
+}
 const materials=new Set();
 e.root.traverse(o=>{
  if(!o.isMesh)return;

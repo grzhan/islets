@@ -41,6 +41,7 @@ private const val BAR_3D="actions"
 // object-level preferences are persisted by Islets, separately from rails.
 internal class Miniatures(val app:IsletsApp) {
     private val prefs=app.getSharedPreferences("miniatures",0)
+    val audio=MiniAudio(app,prefs)
     var opened by mutableStateOf(prefs.getStringSet("open",emptySet()).orEmpty().mapNotNull {it.toIntOrNull()?.takeIf{n->n in 111..118}}.toSet())
         private set
     private val hosts=mutableMapOf<Int,WeakReference<MiniatureActivity>>()
@@ -127,6 +128,7 @@ internal class ModelRequest(val variant:Int) {
 internal class MiniatureSession(val app:IsletsApp,val id:Int) {
     private var request:ModelRequest?=null
     val d=app.workshop.record(id)
+    var foley=MiniFoley(id){app.miniatures.audio.emit(this,it)}
     var status by mutableStateOf("准备中")
     var reload by mutableIntStateOf(0)
     var ready by mutableStateOf(false)
@@ -152,6 +154,13 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
     var touch=MiniTouch(1f)
     var touching by mutableStateOf(false)
     var birdState by mutableIntStateOf(0)
+    val flight=if(id==114)AirPost() else null
+    var flightStage by mutableIntStateOf(0)
+    var distance by mutableIntStateOf(0)
+    fun routeMode(){
+        flight?.switch()
+        draw(clock)
+    }
     var harvest:CitrusHarvest?=null
     var yieldCount by mutableIntStateOf(0)
     var picking by mutableStateOf(false)
@@ -184,6 +193,7 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
     }
     fun turnToast(){
         val toast=fireToast?:return
+        foley.flip()
         if(toast.ready){
             cancelContact()
             fireToast=CampToast()
@@ -220,7 +230,7 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
             117->d.set("species" to ((variant+1)%5),"asleep" to false)
         }
     }
-    fun mainAction(kind:Int=0) {
+    fun mainAction(kind:Int=0,fromHand:Boolean=false) {
         if(!ready)return
         if(id in 111..113 || id==117)playing=true
         if(id==112)feedAt=if(kind==2)touch.point.x.coerceIn(-4.03f,4.03f) else null
@@ -234,6 +244,7 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
             117->if(d.b("asleep"))d.set("asleep" to false)
             118->d.toggle("night")
         }
+        if(!fromHand)foley.action(if(id==116)d.n("planet") else 0)
         if(!playing)draw(clock)
     }
     fun tick(ms:Long) {
@@ -246,6 +257,7 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
         }
         if(playing)clock+=seconds*(if(speed==2)2.43f else if(speed==0).44f else 1f)
         draw(clock)
+        foley.step(touch,seconds,yieldCount,if(fireToast==null)0 else toastStage,birdState)
     }
     fun draw(t:Float) {
         val driver=motion?:return
@@ -386,6 +398,7 @@ internal fun MiniatureWindow(app:IsletsApp,id:Int,modifier:Modifier){
         }
         onDispose {
             if(toys.sessions[id]===session)toys.sessions.remove(id)
+            toys.audio.participate(session,false,false)
             session.closed=true
             if(session.sound?.v?.b("playing")==true)session.sound.sound(false)
             session.sound?.close()
@@ -411,6 +424,9 @@ internal fun MiniatureWindow(app:IsletsApp,id:Int,modifier:Modifier){
     }
     val visible=toys.active(id)
     val ticking=session.playing || session.touching
+    val audible=visible && session.ready && !session.closed
+    val advancing=session.playing
+    SideEffect{toys.audio.participate(session,audible,advancing)}
     LaunchedEffect(session,visible,session.ready,ticking,variant){
         if(!visible)session.cancelContact()
         if(!visible && session.sound?.v?.b("playing")==true)session.sound.sound(false)
@@ -444,6 +460,12 @@ private fun MiniatureSession.title():String=when(id){
         else->"两面烤好了"
     }
     113->if(variant==0)"夏绿 · 金桔 $yieldCount/6" else listOf("夏绿","秋枫","春樱","冬梅")[variant]
+    114->when(flightStage){
+        1->"选择起点"
+        2->"选择终点"
+        3,4->"约 $distance 公里"
+        else->spec(id).title
+    }
     115->{
         val day=app.daily
         val w=day.weather
@@ -474,8 +496,20 @@ private fun ToyControls(toy:MiniatureSession,close:()->Unit){
     val dark=toy.app.colors.dark
     val panel=if(dark)Color(0xed222528) else Color(0xedf4f5f7)
     val ink=if(dark)Color.White else Color(0xff26282b)
+    var editingSound by remember { mutableStateOf(false) }
+    val bus=toy.app.miniatures.audio
     Row(Modifier.clip(RoundedCornerShape(36.dp)).background(panel).padding(6.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
+        if(editingSound && toy.ready){
+            Control("返回"){editingSound=false}
+            Column(Modifier.padding(horizontal=5.dp)){
+                BasicText("摆件声音",style=TextStyle(color=ink,fontSize=16.sp,fontWeight=FontWeight.SemiBold))
+                BasicText("所有摆件共用",style=TextStyle(color=ink.copy(alpha=.72f),fontSize=12.sp))
+            }
+            SoundAdjust(bus,toy,true,ink)
+            SoundAdjust(bus,toy,false,ink)
+            return@Row
+        }
         if(!toy.compact || !toy.ready){
             Column(Modifier.widthIn(max=132.dp).padding(horizontal=8.dp)){
                 BasicText(toy.status.ifEmpty{toy.title()},
@@ -492,7 +526,7 @@ private fun ToyControls(toy:MiniatureSession,close:()->Unit){
                         Control(if(toy.fireToast==null)"烤棉花糖" else "收串"){toy.toggleToast()}
                         if(toy.fireToast!=null)Control(if(toy.toastStage==4)"新一串" else "翻面"){toy.turnToast()}
                         val pad=checkNotNull(toy.sound)
-                        Control(if(pad.v.b("playing"))"静音" else "柴火声"){pad.sound(!pad.v.b("playing"))}
+                        Control(if(pad.v.b("playing"))"停柴火声" else "柴火声"){pad.sound(!pad.v.b("playing"))}
                     }
                     112->Control("投喂"){toy.mainAction()}
                     113->{
@@ -502,6 +536,7 @@ private fun ToyControls(toy:MiniatureSession,close:()->Unit){
                     }
                     114->{
                         Control("转动"){toy.mainAction()}
+                        Control(if(toy.flightStage==0)"航线" else "清除"){toy.routeMode()}
                         Control(listOf("晨昏","白昼","夜景")[d.n("light").coerceIn(0,2)]+" ›"){
                             d.cycle("light",3)
                             toy.draw(toy.clock)
@@ -532,6 +567,7 @@ private fun ToyControls(toy:MiniatureSession,close:()->Unit){
                 if(toy.id in listOf(112,116,118))Control(listOf("慢速","常速","快速")[toy.speed]){
                     toy.speed=(toy.speed+1)%3
                 }
+                Control(if(!bus.music && !bus.effects)"已静音" else "声音"){editingSound=true}
                 Control(if(toy.playing)"暂停" else "继续"){toy.playing=!toy.playing}
             }
             Control("收起",close)
@@ -546,4 +582,29 @@ private fun Control(label:String,onClick:()->Unit){
         .clickable(onClick=onClick).height(46.dp).padding(horizontal=13.dp),contentAlignment=Alignment.Center) {
         BasicText(label,style=TextStyle(color=Color.White,fontSize=16.sp,fontWeight=FontWeight.Medium),maxLines=1)
     }
+}
+
+@Composable
+private fun SoundAdjust(bus:MiniAudio,toy:MiniatureSession,bed:Boolean,ink:Color){
+    val n=if(bed)bus.level else bus.fxLevel
+    val on=if(bed)bus.music else bus.effects
+    val state=when{
+        !on->"关"
+        bed && bus.status.isNotEmpty()->bus.status
+        else->"开"
+    }
+    val label=if(bed)"音乐" else "音效"
+    val active=if(toy.app.colors.dark)Color(0xff8fe5d1) else Color(0xff06605c)
+    Control("$label · $state"){
+        if(bed){
+            bus.switchMusic()
+        }else{
+            bus.switchEffects()
+            if(bus.effects)toy.foley.action()
+        }
+    }
+    Control("−"){bus.gain(-1,bed);if(!bed)toy.foley.action()}
+    BasicText("$n/7",style=TextStyle(fontSize=14.sp,fontWeight=FontWeight.Medium,
+        color=if(on)active else ink.copy(alpha=.52f)),maxLines=1)
+    Control("+"){bus.gain(1,bed);if(!bed)toy.foley.action()}
 }

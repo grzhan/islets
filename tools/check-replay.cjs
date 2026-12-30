@@ -42,10 +42,32 @@ function readReplay(file){
  assert(!down&&timeline.length>0,'Incomplete sequence');
  return {id,index,items,fps,frames,data,timeline}
 }
+function checkAudio(file,tape){
+ const src=path.parse(file);
+ const pcm=fs.readFileSync(path.join(src.dir,src.name+'.s16'));
+ const hz=24000,step=4*hz/tape.fps;
+ assert.equal(pcm.length,step*tape.frames,'Audio length differs from motion');
+ function maxSample(start,end){
+   let amp=0;
+   for(let i=start;i<end;i+=2)amp=Math.max(amp,Math.abs(pcm.readInt16LE(i)));
+   return amp
+ }
+ const peak=maxSample(0,pcm.length);
+ assert(peak>90&&peak<32767,'Missing or clipped audio');
+ for(const [frame] of tape.timeline){
+   const start=step*frame;
+   const end=Math.min(pcm.length,start+4*hz*.12);
+   assert(maxSample(start,end)>90,'Quiet after contact at frame '+frame)
+ }
+ console.log(path.basename(file),pcm.length/4,'stereo frames, peak',(20*Math.log10(peak/32768)).toFixed(1),'dBFS')
+}
 if(require.main===module){
- assert(process.argv.length>2,'node tools/check-replay.cjs path/to/115_0.bin [...]');
- for(const file of process.argv.slice(2)){
+ const args=process.argv.slice(2),sound=args[0]==='--sound';
+ if(sound)args.shift();
+ assert(args.length,'node tools/check-replay.cjs [--sound] path/to/115_0.bin [...]');
+ for(const file of args){
    const t=readReplay(file);
+   if(sound)checkAudio(file,t);
    console.log(path.basename(file),t.frames,'frames',t.items.length,'joints',t.timeline.length,'contacts')
  }
 }

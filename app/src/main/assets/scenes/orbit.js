@@ -221,6 +221,215 @@ scenes[114]=scenes[116]=function(k){
    const axis=group(root,'Axis');
    axis.rotation.z=-.4091;
    const globe=group(axis,'Globe'),clouds=group(axis,'Clouds');
+   // Air post. The craft flies along local +X with the planet beneath
+   // its wheels. The route joint maps this frame to a great circle.
+   function airPost(){
+     const route=group(globe,'AirRoute'),track=group(route,'AirTrack');
+     const gate=group(route,'AirEnd'),arc=group(route,'AirArc');
+     const plane=group(arc,'Airframe',0,1.359,0),bank=group(plane,'Bank');
+     const ivory=0xffefc2,brass=0xffb950,red=0xd33625,orange=0xff711b,blue=0x087b82;
+     const pine=0x0a3949,metal=0x26323e,grey=0x6c7582,black=0x1b1b22;
+     const fade=(a,b,x)=>{const u=clamp((x-a)/(b-a));return u*u*(3-2*u)};
+     const bump=(u,p=1)=>pow(sin(PI*clamp(u)),p);
+     const torus=(g,x,y,z,r,t,c,m=1,n=40)=>mesh(g,new T.TorusGeometry(r,t,8,n),c,m,x,y,z);
+     function barrel(g,x,profile,c,m=1,n=44){
+       const o=turn(g,x,0,0,profile,c,m,n);
+       o.rotation.z=-PI/2;
+       return o
+     }
+     // Oval monocoque, split paint at the chine, hand-laid pinstripes.
+     function hull(u){
+       const x=-.205+.343*u;
+       const w=pow(u,.446)*(.013+.043*fade(.04,.663,u))*(1-.166*fade(.756,1,u));
+       const h=w+.0031*bump(u,.46);
+       return [x,.011*(1-u),w,h]
+     }
+     const body=patch(bank,63,56,(u,v)=>{
+       const [x,y,w,h]=hull(u),a=tau*v,z=cos(a),b=sin(a);
+       const line=b+.19-.126*sin(u*6);
+       const upper=rgb(0x005761,0x0ac2b2,.57+.226*cos(6*u)+.103*b);
+       const c=rgb(0x0b354a,upper,fade(-.13,.26,line));
+       c.lerp(color(ivory),fade(.091,.01,abs(line))*.95);
+       c.lerp(color(orange),.872*fade(.091,.022,abs(line+.194)));
+       return [x,y+b*h,w*z,c]
+     },0xffffff,1);smoothJoin(body,63,56,false);
+     k.etch(body,3,(u,v,x,y)=>1+.024*cos(207*v)+.027*cos(117*u)-.061*pow(.5+.5*cos(tau*u*9),19));
+     // Polished radial cowl, valve heads and short brass exhausts.
+     barrel(bank,.124,[[.046,-.014],[.050,-.012],[.052,-.009],[.053,.008],[.052,.028],[.049,.035],[.044,.038],[.039,.038],[.039,.032],[.040,-.014]],red,1,64);
+     barrel(bank,.124,[[.039,.029],[.039,.037],[.041,.039],[.044,.039],[.046,.038],[.049,.035]],brass,3);
+     barrel(bank,.115,[[.05,-.004],[.052,-.002],[.052,.001],[.05,.004]],ivory);
+     barrel(bank,.135,[[0,0],[.046,0],[.045,.006],[0,.006]],metal);
+     for(let i=0;i<9;i++){
+       const g=group(bank,'',.146,0,0);g.rotation.x=tau*i/9;
+       cyl(g,.003,.025,0,.0094,.006,.027,grey,4,9);
+       for(let j=0;j<4;j++)cyl(g,.003,.022+.004*j,0,.009,.009,.0017,black,1,9);
+       stick(g,[.011,.012,-.006],[.011,.034,.002],.0014,.0014,champagne,3,6);
+       oval(g,.011,.034,.002,.003,.003,.003,metal,1,7)
+     }
+     for(const d of [-1,1]){
+       for(let j=0;j<3;j++){
+         const x=.098-.0091*j;
+         sweep(bank,[[x,-.022,.027*d],[x-.004,-.025,.044*d],[x-.013,-.031,.049*d]],
+           u=>.004+.0017*u,0x91462a,1,10,9);
+         oval(bank,x-.013,-.031,.049*d,.002,.004,.003,black,0,7)
+       }
+     }
+     const rotor=group(bank,'Propeller',.174,0,0);
+     barrel(rotor,0,[[0,-.026],[.017,-.025],[.019,-.016],[.017,.012],[.014,.019],[.007,.024],[0,.025]],brass,3,36);
+     for(let i=0;i<2;i++){
+       const blade=group(rotor);blade.rotation.x=PI*i;
+       const m=patch(blade,37,14,(u,v)=>{
+         const a=tau*v,w=.0117*bump(u,.384)+.0036*(1-u),twist=-.636+.708*u;
+         const thick=cos(a)*.0037*bump(u,.48),z=sin(a)*w;
+         let c=rgb(0x30191b,0x98532c,.42+.28*cos(3.997*a+u*4));
+         c.lerp(color(ivory),fade(.789,.807,u));c.lerp(color(red),fade(.893,.902,u));
+         return [thick*cos(twist)+z*sin(twist),.012+.073*u,z*cos(twist)-thick*sin(twist)+.003*sin(u*5),c]
+       },0xffffff,1);smoothJoin(m,37,14,false)
+     }
+     // Rounded, cambered biplane wings. A raised rib every second bay,
+     // a visible hinge gap, staggered tips and a narrow leading-edge cuff.
+     function foil(parent,length,chord,paint,tail=false){
+       const g=group(parent);
+       for(const d of [-1,1]){
+         const n=tail?28:76;
+         const wing=patch(g,n,32,(u,v)=>{
+           const a=tau*v,p=.5*(1-cos(a));
+           const tip=fade(tail?.46:.844,1,u);
+           const span=1-.116*u*u-.176*tip;
+           const shrink=sqrt(max(0,1-tip*tip));
+           const w=chord*span*shrink;
+           const x=w*(.5-p)-u*u*chord*(tail?.183:.089);
+           const z=d*u*length;
+           const rib=.979+.038*pow(.5+.5*cos(tau*9.5*u),6);
+           const y=w*(.014*sin(PI*p)+.069*sin(a)*(1.248-.79*p))*rib+(tail?0:.0093*u*u);
+           const shade=.823+.167*sin(a)-.145*pow(.5+.5*cos(tau*9.5*u),6);
+           const c=rgb(0x963718,paint,shade);
+           c.lerp(color(ivory),fade(.766,.782,u));
+           c.lerp(color(blue),fade(.812,.813,u)*(1-fade(.855,.859,u)));
+           c.lerp(color(red),fade(.879,.889,u));
+           c.lerp(color(champagne),.78*fade(.032,.006,p));
+           c.lerp(color(0x593320),.496*fade(.054,.009,abs(p-.778))*fade(.31,.411,u));
+           return [x,y,z,c]
+         },0xffffff,1,d<0);
+         smoothJoin(wing,n,32,false);
+         k.etch(wing,3,(u,v,x,y)=>1+.016*cos(y*.927)+.024*sin(19*tau*u))
+       }
+       return g
+     }
+     const lower=foil(bank,.217,.107,0xf5a325);
+     lower.position.set(.042,-.024,0);
+     const upper=foil(bank,.243,.113,0xffb228);
+     upper.position.set(.061,.068,0);
+     const stabilizer=foil(bank,.098,.071,0xf99116,true);
+     stabilizer.position.set(-.167,.016,0);
+     // The vertical stabiliser and movable rudder share a swept outline.
+     const fin=patch(bank,27,32,(u,v)=>{
+       const a=tau*v;
+       const r=.032*(1-.37*u)*sqrt(1-pow(u,4));
+       const x=-.161-.015*u+r*cos(a);
+       const c=rgb(red,orange,.43+.5*cos(a));c.lerp(color(ivory),fade(.643,.686,u));
+       c.lerp(color(blue),fade(.826,.867,u));
+       c.lerp(color(pine),.52*fade(.156,.023,abs(cos(a)+.411)));
+       return [x,.011+.067*u,r*.219*sin(a),c]
+     },0xffffff);smoothJoin(fin,27,32,false);
+     for(const d of [-1,1]){
+       const low=(x,z)=>[x,-.019,d*z],high=(x,z)=>[x,.073,d*z];
+       for(const x of [.018,.093]){
+         stick(bank,low(x,.141),high(x+.017,.158),.0032,.003,pine,1,9);
+         stick(bank,[x,.027,d*.033],high(x+.014,.062),.002,.002,metal,1,8);
+         for(const p of [low(x,.141),high(x+.017,.158)])oval(bank,...p,.006,.004,.005,brass,3,8)
+       }
+       stick(bank,low(.018,.141),high(.11,.158),.0008,.0008,ivory,1,5);
+       stick(bank,low(.093,.141),high(.035,.158),.0008,.0008,ivory,1,5);
+       stick(bank,low(.033,.036),high(.035,.158),.0007,.0007,champagne,1,5);
+       stick(bank,high(.035,.041),low(.033,.141),.0007,.0007,champagne,1,5);
+       const lamp=d<0?0xff3428:0x46ffc3;
+       oval(bank,.065,.078,d*.241,.011,.0043,.005,metal,1,10);
+       oval(bank,.068,.079,d*.244,.006,.0046,.004,lamp,2,10);
+       // Small roundel in the yellow fabric echoes the turquoise app mark.
+       const badge=group(upper,'',.001,.0136,d*.155);
+       badge.rotation.x=d<0?-.034:.034;
+       cyl(badge,0,0,0,.019,.019,.0015,ivory,1,28);
+       cyl(badge,0,.0011,0,.0147,.0147,.001,blue,1,26);
+       oval(badge,.005,.0018,-.004,.0056,.001,.0056,0xffcf35,2,11);
+       sweep(badge,[[-.011,.002,.005],[-.007,.002,.001],[.002,.002,.005],[.01,.002,.004]],
+         .0017,ivory,0,11,6);
+       const wheel=[.071,-.069,d*.056];
+       for(const a of [[.101,-.02,.026*d],[.004,-.023,.021*d]])stick(bank,a,wheel,.0029,.0025,grey,3,9);
+       torus(bank,...wheel,.018,.0064,black,0,32);
+       const hub=cyl(bank,...wheel,.014,.014,.009,orange,1,21);hub.rotation.x=PI/2;
+       torus(bank,.071,-.069,d*.061,.011,.0016,brass,3,16);
+       oval(bank,.071,-.069,d*.061,.005,.005,.003,ivory,3,10)
+     }
+     stick(bank,[.071,-.069,-.058],[.071,-.069,.058],.0024,.0024,metal,3,7);
+     stick(bank,[-.174,0,0],[-.194,-.029,0],.0027,.0024,0x77431f,0,8);
+     torus(bank,-.194,-.029,0,.0065,.0026,black,0,14);
+     // Open cockpit, goggles and a trailing silk scarf.
+     const pilot=group(bank,'',-.047,.039,0);
+     const rim=torus(pilot,0,0,0,.023,.003,0x913d1d);
+     rim.rotation.x=PI/2;rim.rotation.y=.238;rim.scale.x=1.414;
+     oval(pilot,0,-.003,0,.03,.009,.022,0x3a1f15,0,19);
+     oval(pilot,-.003,.01,0,.021,.018,.018,red,5,19);
+     const cap=group(pilot,'Pilot',0,.026,0);
+     oval(cap,-.002,0,0,.022,.021,.021,0x7b351a,5,26);
+     oval(cap,.008,-.004,0,.015,.017,.018,0xf4b57a,0,22);
+     oval(cap,.021,-.006,0,.005,.004,.008,0xffcc92,0,13);
+     oval(cap,.025,-.004,0,.003,.003,.004,black,0,10);
+     for(const d of [-1,1]){
+       oval(cap,-.006,.017,.013*d,.009,.008,.008,0x8e3e18,0,16);
+       oval(cap,-.002,-.002,.02*d,.011,.012,.004,0x3c281e,1,14);
+       oval(cap,-.002,0,.022*d,.008,.008,.003,brass,3,15);
+       const glass=group(cap,'',.018,.004,.009*d);
+       glass.rotation.y=-.477*d;
+       oval(glass,0,0,0,.005,.011,.011,brass,3,18);
+       oval(glass,.003,0,0,.005,.009,.009,0x0a3547,3,17);
+       oval(glass,.007,.003,.001*d,.0012,.0027,.0034,0x8adaff,2,9)
+     }
+     const scarf=group(pilot,'Silk',-.016,.014,.004);
+     for(const d of [-1,1]){
+       patch(scarf,32,6,(u,v)=>{
+         const x=-.084*u*(d<0?1:.731);
+         const y=.0047*sin(8*u+1.21*d)+.009*u+.0085*(v-.5)+.0046*d;
+         const z=.014*u*d+.004*cos(5.1*u+.397*v+d);
+         return [x,y,z,rgb(red,0xffb48d,.061+.238*v+.474*fade(.042,.018,abs(.843-u)))]
+       },0xffffff)
+     }
+     const glass=new T.MeshPhongMaterial({color:0x89e2fa,shininess:61,side:T.DoubleSide,transparent:true,opacity:.449,depthWrite:false});
+     glass.userData.finish=3;
+     function screen(u,v){
+       const a=(u-.5)*PI,x=.022*cos(a)*(1-.312*v);
+       return [.027+x-.005*v,.007+.021*v*(.641+.359*cos(a)),.027*sin(a)]
+     }
+     patch(pilot,24,8,screen,glass);
+     sweep(pilot,Array.from({length:13},(_,i)=>screen(i/12,1)),.0011,brass,3,24,7);
+     // Route markings touch the globe. A dot is never stretched through
+     // the planet, including on a polar or nearly antipodal itinerary.
+     function landing(parent,name,tint){
+       const flag=group(parent,name,0,1.284,0);
+       ring(flag,0,0,0,.048,.005,ivory,2,32);
+       ring(flag,0,.002,0,.032,.008,tint,2,26);
+       oval(flag,0,.006,0,.015,.012,.015,champagne,2,12);
+       const echo=group(flag,name+'Ripple');
+       ring(echo,0,.004,0,.065,.0028,tint,2,36);
+       return {flag,echo}
+     }
+     const start=landing(route,'AirFrom',0x45ffe3),end=landing(gate,'AirTo',0xff9f2b);
+     const dots=[];
+     for(let i=0;i<32;i++){
+       const pin=group(track,'Leg'+i,0,1.282,0);
+       oval(pin,0,0,0,.0131,.008,.0095,i%4===0?0xffdd84:0xaafde9,2,10);
+       dots.push(pin)
+     }
+     const contrails=[];
+     for(let i=0;i<11;i++){
+       const trail=group(route,'Wake'+i,0,1.365,0);
+       for(const d of [-1,1])oval(trail,0,0,.159*d,.017,.0081,.0074,0xf6fcff,2,9);
+       contrails.push(trail)
+     }
+     route.visible=false;
+     return {route,track,gate,arc,plane,bank,rotor,scarf,start,end,dots,contrails,compass}
+   }
+   k.airPost=airPost();
    const globeLayer=earthMesh(1.25,360);
    const terrains=[
      globeLayer(globe,'Terra','twilight',[.682,.385,true]),

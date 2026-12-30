@@ -93,7 +93,17 @@ internal suspend fun probeMiniature(toy:MiniatureSession,log:(String)->Unit){
                 }
             }
         }
-        114->{test("rig",0f,0f,0f);test("MoonBall",0f,0f,0f)}
+        114->{
+            test("rig",0f,0f,0f)
+            test("MoonBall",0f,0f,0f)
+            val post=checkNotNull(toy.flight)
+            post.pin(Tip(0f,0f,1.263f));post.pin(Tip(.764f,.035f,1.001f))
+            toy.draw(toy.clock);delay(135)
+            test("Airframe",.052f,.011f,0f)
+            test("Airframe",.038f,0f,.164f)
+            toy.routeMode();delay(131)
+            test("rig",0f,0f,0f)
+        }
         115->{test("rig",0f,2.052f,0f);test("WeatherVane",0f,.174f,0f)}
         116->{
             toy.d.set("focus" to false);toy.draw(toy.clock)
