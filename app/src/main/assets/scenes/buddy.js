@@ -617,30 +617,65 @@ scenes[82]=scenes[117]=function(k){
      }
      sweep(wing,pts.map(([x,y,z])=>[x*i,y,z]),u=>.033-.019*u,shadeSkin,1,17,9)
    }
-   const rs=owl?.151:bunny?.099:.111;
-   const eye=group(on(pupils,x,y,front,-.005),'Iris'+side),eh=rs*(owl?1.155:1.244),ew=rs,ed=.061;
+   // A convex glass button seated in a shallow cup. The radial colour
+   // pattern is attached to the pupil. Highlights follow the curved lens.
+   const rs=owl?.152:bunny?.101:.114;
+   const eye=group(on(pupils,x,y,front,-.006),'Iris'+side);
+   const eh=rs*(owl?1.156:1.218),ew=rs,ed=owl?.074:.061;
    eyes.push(eye);
-   const irisTint=owl?0x9552cd:kitten?0xb96727:drake?0x237472:sprout?0x087e89:0x9f5685;
-   const iris=patch(eye,65,33,(u,v)=>{
-     const a=u*tau,f=-cos(v*PI),r=profile(f),X=r*sin(a),Z=r*cos(a);
-     const radius=sqrt(f*f+X*X);
-     const rim=fade(.974,.862,radius);
-     const ring=fade(.514,.646,radius)*rim;
-     const sparkle=.773+.109*sin(18*a+f*17)+.069*cos(X*51);
-     const sheen=ring*sparkle*fade(-.234,.674,-f);
-     const glint=pow(max(0,1-((X+.315)**2*1.44+(f-.499)**2)*3.18),3)*.059;
-     const shade=rgb(0x1a1028,0x4a2949,fade(.54,1,-f));
-     return [ew*X,eh*f,ed*Z,rgb(shade,irisTint,sheen).lerp(k.color(0xeffbff),glint)]
-   },0xffffff,1);
-   smoothJoin(iris,65,33,true,true);
-   function catchlight(a,b,w,sz,c){
-     const z=ed*sqrt(max(0,1-a*a-b*b));
-     const l=oval(eye,ew*a,eh*b,z+.001,w*ew,sz*eh,.008,c,2,16);
-     l.quaternion.setFromUnitVectors(vec(0,0,1),vec(ed*a/ew,ed*b/eh,z/ed).normalize())
+   const irisTint=[0x089c99,0xb1508b,0xdc7924,0x8151c4,0x119db3][species];
+   const irisLight=[0x7ef6cb,0xffbbac,0xffdc69,0xdda0ff,0x5ef9ef][species];
+   const lens=(u,v)=>{
+     const a=u*tau,r=sin(v*2.139),X=r*cos(a),Y=r*sin(a);
+     const tilt=.026*sin(7*a)+.013*cos(11*a-.53);
+     const iris=fade(.489+tilt,.581+tilt,r)*fade(.921,.848,r);
+     const thread=.071*sin(23.0*a+4.*r)+.096*sin(39.*a+3.61*cos(4.*a)+5.*r)+.041*cos(57.*a-9*r);
+     const halo=.455*fade(.831,.679,r)*fade(.562,.74,r);
+     const strength=.127+.629*fade(.491,-.723,Y)+.174*fade(.102,.891,X)+thread;
+     const inner=rgb(0x130f22,0x39223d,.174+.69*fade(.72,-.547,Y));
+     const limbus=rgb(irisTint,irisLight,.083+.732*halo+.319*thread);
+     const c=rgb(inner,limbus,iris*strength);
+     const pupil=fade(.522,.481,r);
+     c.lerp(k.color(0x160e23),pupil*.777);
+     c.lerp(k.color(0x21162f),.663*fade(.847,.975,r));
+     const azure=pow(max(0,1-2.376*((X+.246)**2+(Y-.519)**2)),3);
+     c.lerp(k.color(0xdef3ff),.079*azure);
+     const rim=fade(.921,.946,r)*fade(.999,.952,r);
+     c.lerp(k.color(irisLight),rim*(.054+.128*fade(.13,-.739,Y)));
+     return [ew*X,eh*Y,ed*cos(2.139*v),c]
+   };
+   const iris=patch(eye,112,51,lens,0xffffff,11,true);
+   smoothJoin(iris,112,51);
+   k.etch(iris,2,(u,v)=>{
+     const a=u*tau,r=sin(v*2.139);
+     const stria=cos(53*a+1.47*sin(4*a+7*r))+.633*cos(74*a+1.271*cos(9*a));
+     return 1+.168*stria*fade(.47,.63,r)*fade(.94,.761,r)
+   });
+   function catchlight(a,b,w,h,c,star=0,slant=0){
+     const m=patch(eye,36,5,(u,v)=>{
+       const q=u*tau,g=v*(1-star*.343*(1-cos(4*q)));
+       const x=w*g*cos(q),y=h*g*sin(q);
+       const X=a+x*cos(slant)-y*sin(slant),Y=b+y*cos(slant)+x*sin(slant);
+       const Z=ed*sqrt(max(.003,1-X*X-Y*Y));
+       return [ew*X,eh*Y,Z+.0021+.0034*(1-v*v),c]
+     },0xffffff,2,true);
+     smoothJoin(m,36,5)
    }
-   catchlight(-.293,.387,.29,.247,0xfffcec);
-   catchlight(.306,-.329,.123,.101,0xf4f7ff);
-   catchlight(.452,.197,.081,.067,0xffefda);
+   catchlight(-.294,.389,.239,.213,0xfffcf3,0,-.486);
+   catchlight(.322,-.281,.104,.096,0xffffff,0);
+   catchlight(.432,.197,.072,.053,0xffefd6,.159);
+   catchlight(-.534,-.227,.034,.039,irisLight);
+   if(owl||sprout||bunny)catchlight(-.163,-.693,.122,.104,0xffeec9,.853,.29);
+   else catchlight(-.163,-.663,.071,.046,0xfff2c8,0,-.273);
+   // The thin ribbon sits on the cornea; it remains a crescent when the
+   // model is rotated in depth, unlike a spot facing the camera.
+   patch(eye,31,3,(u,v)=>{
+     const q=3.813+1.127*u,r=.764+.043*(2*v-1)*shape(u);
+     const X=cos(q)*r,Y=sin(q)*r,Z=ed*sqrt(1-r*r);
+     const c=rgb(irisTint,irisLight,.171+.661*shape(u)+.177*v);
+     return [ew*X,eh*Y,Z+.00146,c]
+   },0xffffff,1,true);
+
    const lidPts=Array.from({length:8},(_,j)=>{
      const q=j/7-.5;return [x+q*rs*1.99,y+rs*(1.242*q*q-.226)]
    });
