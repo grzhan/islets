@@ -86,11 +86,34 @@ internal class MiniSurfaces(
                 bind("Body",Pet,0,sphere(.81f,y=.01f),sphere(.461f,y=-.107f,z=.414f))
                 for(i in intArrayOf(-1,1)){
                     val side=if(i<0)"L" else "R"
-                    bind("Arm$side",Paw,i,sphere(.225f,.088f*i,-.162f,.156f))
+                    if(variant==3)bind("Arm$side",Paw,i,sphere(.221f,.119f*i,-.187f,.121f),
+                        sphere(.183f,.246f*i,-.321f,.164f))
+                    else bind("Arm$side",Paw,i,sphere(.189f,.103f*i,-.109f,.105f),
+                        sphere(.203f,.179f*i,-.239f,.24f))
                     if(variant!=0)bind("Ear$side",Pet,i,box(.349f,if(variant==1).919f else .471f,
                         .304f,y=if(variant==1).38f else .188f))
                 }
-                if(variant==0)bind("Tuft",Pet,0,sphere(.305f,y=.265f))
+                // Small joints get their own local volumes. A ball around
+                // the whole tail would also catch strokes aimed at the back.
+                when(variant){
+                    0->bind("Tuft",Pet,0,sphere(.195f,y=.247f),
+                        sphere(.192f,-.271f,.346f,.048f),sphere(.192f,.301f,.424f,.046f))
+                    1->bind("Tail",Tail,0,sphere(.26f,-.305f,-.096f,-.291f))
+                    2->bind("Tail",Tail,0,sphere(.163f,.273f,-.066f,-.129f),
+                        sphere(.173f,.528f,-.039f,-.217f),sphere(.183f,.766f,.072f,-.231f),
+                        sphere(.188f,.924f,.296f,-.214f),sphere(.177f,.903f,.534f,-.153f),
+                        sphere(.146f,.771f,.663f,-.101f))
+                    3->bind("Tail",Tail,0,box(.612f,.237f,.464f,-.294f,-.349f,-.355f))
+                    4->{
+                        bind("Tail",Tail,0,sphere(.184f,.308f,-.156f,-.261f),
+                            sphere(.157f,.551f,-.179f,-.344f),sphere(.14f,.765f,-.137f,-.365f),
+                            sphere(.122f,.956f,-.021f,-.372f),sphere(.149f,1.071f,.207f,-.348f))
+                        for(i in intArrayOf(-1,1))bind(if(i<0)"WingL" else "WingR",Wing,i,
+                            box(.324f,.396f,.149f,.406f*i,.009f,-.078f),
+                            box(.184f,.362f,.138f,.509f*i,.282f,-.054f),
+                            box(.224f,.217f,.137f,.309f*i,-.172f,-.069f))
+                    }
+                }
             }
             118->{
                 bind("",Island,0,box(2.61f,.661f,2.485f,y=-.047f),

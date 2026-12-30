@@ -135,7 +135,7 @@ internal val widgets=listOf(
     WidgetSpec(114,"悬浮地球","伸手拨动地球或月球，松手让它滑转。可切换晨昏、白昼和夜景。",11,keywords="地球仪 世界 月亮"),
     WidgetSpec(115,"瓶中天气","拂过瓶中的云，落一阵雨。轻触海面摇船，拨动瓶口的风向标。",11,"联网可选","气象 天气瓶 雪"),
     WidgetSpec(116,"太阳系","拨动轨道让星球转到眼前。点按看特写，再点返回。比例为示意。",11,keywords="太空 天文 土星 行星"),
-    WidgetSpec(117,"桌面宠物","摸摸头、碰爪击掌，轻点肚子逗它跳跃。五只小伙伴任你选。",11,keywords="电子宠物 潮芽 云团兔 柑橘猫 星点鸮 糯糯龙"),
+    WidgetSpec(117,"桌面宠物","摸头击掌、拨尾巴、轻拂龙翼。点肚子逗它跳跃。",11,keywords="电子宠物 潮芽 云团兔 柑橘猫 星点鸮 糯糯龙"),
     WidgetSpec(118,"悬浮小岛","用手拨动风车，划过瀑布溅起水花。碰一碰小岛，海鸥会振翅。",11,keywords="风车 浮岛 小屋"),
 )
 internal val widgetsByKey=widgets.associateBy { it.key }

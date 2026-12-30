@@ -323,35 +323,59 @@ internal class MiniMotion(private val root:Entity) {
         val stroke=if(petting)hand.amount else 0f
         val paw=if(hand.zone.part==TouchPart.Paw && !asleep)hand.amount else 0f
         val snuggle=stroke*(if(asleep).364f else 1f)
+        val tickle=if(hand.zone.part==TouchPart.Tail)hand.amount*(if(asleep).29f else 1f) else 0f
+        val wing=if(hand.zone.part==TouchPart.Wing)hand.amount*(if(asleep).32f else 1f) else 0f
+        val waver=sin(14.17f*hand.age)
+        val swish=tickle*(.534f*waver+.466f*hand.sweep)
         val pat=if(hand.zone.part==TouchPart.Belly)hand.amount else 0f
         val lean=(.76f*hand.point.x+.42f*hand.sweep).coerceIn(-1f,1f)
         val excited=age in 0f..2.38f && !asleep
-        val feeding=excited && toy.eventKind==1 && age<1.26f
+        val eating=excited && toy.eventKind==1
+        val feeding=eating && age<1.26f
+        val munch=if(eating)smooth(age/.221f)*smooth((1.331f-age)/.295f) else 0f
         val energy=if(excited)(1-age/2.38f)*smooth(age/.132f) else 0f
-        val hop=if(feeding)0f else abs(sin(max(0f,age-.132f)*(if(species==1)7.2f else 6.24f)))*energy
+        val jumpTime=if(excited)age-(if(eating)1.036f else 0f) else -1f
+        val period=if(species==1).539f else .487f
+        val land=.164f+period
+        val land2=land+.121f+.719f*period
+        fun flight(start:Float,duration:Float):Float {
+            val u=(jumpTime-start)/duration
+            return max(0f,4*u*(1-u))
+        }
+        fun press(peak:Float,width:Float)=smooth(1-abs(jumpTime-peak)/width)
+        val gain=if(eating).544f else 1f
+        val hop=gain*(flight(.164f,period)+.517f*flight(land+.121f,.719f*period)+
+            if(eating)0f else .155f*flight(land2+.088f,.394f*period))
+        val compression=gain*(.076f*press(.103f,.102f)+.084f*press(land+.046f,.102f)+
+            .05f*press(land2+.033f,.079f)+if(eating)0f else .022f*press(land2+.114f+.394f*period,.069f))
         val breath=sin(t*(if(asleep)1.63f else 2.37f+.098f*species))
-        val squash=.024f*snuggle+.013f*pat+if(excited&&!feeding).071f*(1-smooth((age-.036f)/.194f)) else 0f
-        val tilt=if(feeding)9.1f*abs(sin(age*5.33f)) else snuggle*(-6.68f+2.1f*cos(hand.age*7.86f))+pat*5.1f
-        val look=if(asleep)1.95f else 8.36f*sin(.96f*t)+2.92f*sin(1.83f*t)+(if(feeding)12f*energy else 0f)
-        val narrow=1+.281f*squash-.024f*hop
+        val squash=.024f*snuggle+.013f*pat+compression
+        val tilt=munch*DEG*(.093f+.064f*sin(9.67f*age))+snuggle*(-6.68f+2.1f*cos(hand.age*7.86f))+pat*5.1f
+        val look=if(asleep)1.95f else 8.36f*sin(.96f*t)+2.92f*sin(1.83f*t)+
+            14.15f*munch*smooth((.936f-age)/.467f)
+        val narrow=1+.382f*squash-.024f*hop
         val height=when(species){4->.34f;1->.351f;3->.18f;else->.271f}
         at("Buddy",0f,.254f+height*hop,0f)
         at("Body",0f,(if(asleep).829f else .933f)+.023f*breath-squash+.039f*hop,0f)
         size("Body",narrow,(if(asleep).866f else 1f)+.021f*breath-squash+.052f*hop,narrow)
-        rotate("Body",x=tilt+(if(asleep)6.76f else 1.09f*sin(t*2.17f)),y=look+(snuggle*15f+paw*10f)*lean,
-            z=-lean*snuggle*8.7f+(if(asleep)7.27f else 2.35f*sin(t*1.23f))+energy*10.43f*sin(8.54f*age))
+        rotate("Body",x=tilt+(if(asleep)6.76f else 1.09f*sin(t*2.17f)),y=look+(snuggle*15f+paw*10f+wing*11f)*lean+tickle*10.4f*sin(hand.age*6f),
+            z=-lean*snuggle*8.7f+(if(asleep)7.27f else 2.35f*sin(t*1.23f))+energy*(1-.87f*munch)*10.43f*sin(8.54f*age))
         for(j in listOf(-1,1)){
             val side=if(j<0)"L" else "R"
             val wave=energy*(1.02f+.416f*sin(age*9f+j*.35f))
             val flap=if(species==3).11f*sin(t*4.1f) else 0f
             val reach=if(hand.zone.index==j)paw else 0f
-            val arm=when {
-                asleep->-.497f
-                feeding->-.58f
-                else->.105f+sin(t*2.3f+j*.37f)*.112f+wave+flap+snuggle*.34f+
-                    reach*(1.18f+.31f*sin(hand.age*11.8f))
+            val base=.105f+sin(t*2.3f+j*.37f)*.112f+wave+flap+snuggle*.34f+
+                reach*(1.18f+.31f*sin(hand.age*11.8f))
+            val arm=if(asleep)-.497f else base*(1-munch)-.174f*munch
+            rotate("Arm$side",x=-.169f*DEG*munch,y=j*(if(asleep)-16f else -35.41f*munch-23.2f*reach),z=j*min(1.62f,arm)*DEG)
+            if(species!=3){
+                val curl=if(asleep).972f else .338f+.079f*cos(2.87f*t+j*.431f)-.117f*munch-
+                    .451f*energy-.614f*reach
+                rotate("Wrist$side",x=curl*DEG,y=j*DEG*(if(asleep)-.436f else -.203f-.258f*munch+.478f*reach),
+                    z=-j*DEG*(.173f*hop+reach*.217f))
             }
-            rotate("Arm$side",y=j*(if(feeding)-53.3f else if(asleep)-16f else -23.2f*reach),z=j*min(1.62f,arm)*DEG)
+
             if(species!=0){
                 val twitch=max(0f,cos(t*1.71f+j*1.92f)).pow(18)*sin(t*18+j)
                 val ear=when(species){1->.211f;3->.349f;else->.279f}
@@ -360,20 +384,33 @@ internal class MiniMotion(private val root:Entity) {
             }
             if(species==4){
                 val angle=(if(asleep).78f else .242f)+(.183f+.734f*energy)*sin(t*4.78f+age*1.56f)
-                rotate("Wing$side",y=j*angle*DEG,z=j*(if(asleep)-40.1f else 6.93f*sin(t*3.18f)+energy*12.49f))
+                val flutter=if(j==hand.zone.index)wing else wing*.127f
+                rotate("Wing$side",y=j*(angle*DEG+flutter*(34f*waver+hand.sweep*18.2f)),
+                    z=j*((if(asleep)-40.1f else 6.93f*sin(t*3.18f)+energy*12.49f)+flutter*(12f+8.3f*waver)))
             }
-            rotate("Foot$side",x=hop*19.48f)
+            rotate("Foot$side",x=DEG*hop*(.326f+.032f*sin(8f*age+j)),y=j*DEG*.124f*hop,z=-j*DEG*.143f*hop)
+            size("Foot$side",1f+.52f*squash,1f-1.34f*squash,1f+.52f*squash)
+            at("Foot$side",j*(if(species==3).374f else .389f),.139f-.065f*squash,.177f)
         }
         if(species==0)rotate("Tuft",z=-17.62f*snuggle*lean+6.93f*sin(2.8f*t)+24.4f*energy*sin(age*12)-(if(asleep)19.48f else 0f))
-        else rotate("Tail",y=8.71f*sin(t*2.26f),z=sin(t*(if(species==2)3.17f else 2.68f))*
-            (if(asleep)4.18f else 10.71f+22.29f*energy))
-        val contented=!asleep && !feeding && (snuggle>.263f || paw>.381f)
+        else {
+            val wag=sin(t*(if(species==2)3.17f else 2.68f))*(if(asleep)4.18f else (if(species==4)6.59f else 10.71f)+22.29f*energy)
+            val raise=if(species==3 || species==1)tickle*(13.6f+6.19f*waver) else 0f
+            val curl=if(species==2 || species==4)tickle*(14f+7.85f*waver) else swish*8.6f
+            rotate("Tail",x=raise,y=8.71f*sin(t*2.26f)-swish*24f,z=wag*(1-.612f*tickle)+curl)
+        }
+        val contented=!asleep && !feeding && (snuggle>.263f || paw>.381f || tickle>.347f || wing>.441f)
         val smile=contented || excited&&((!feeding&&age in 0.16f..0.765f)||age in .867f..1.324f)
         val shutter=.033f+.967f*smooth((abs(t%4.93f-2.691f)-.036f)/.11f)
         val blink=asleep||shutter<.177f
         if(!blink && !smile){
-            size("IrisL",1f,shutter,1f)
-            size("IrisR",1f,shutter,1f)
+            val glance=(.009f*sin(t*1.92f)+.005f*sin(t*3.21f))*(1-munch)+
+                .016f*munch*smooth((.837f-age)/.5f)+.017f*lean*(paw+stroke+pat)
+            val gaze=.004f*sin(t*2.832f)-.013f*munch+.012f*(stroke-pat)
+            size("IrisL",1f,shutter,.45f+.55f*shutter)
+            size("IrisR",1f,shutter,.45f+.55f*shutter)
+            at("IrisL",glance,gaze,0f)
+            at("IrisR",glance,gaze,0f)
         }
         show("Eyes",!blink&&!smile);show("Closed",blink&&!smile);show("Grin",smile)
         show("Mouth",!excited&&!contented);show("Joy",excited||contented)
@@ -394,8 +431,11 @@ internal class MiniMotion(private val root:Entity) {
         show("Snack",eat)
         if(eat){
             val u=smooth(age/.91f)
-            val scale=when(species){1->.89f;3->.956f;4->.91f;else->1f}
-            at("Snack",.782f*(1-u)+look/DEG*scale*u,.632f+(.73f*scale-.339f)*u+.233f*sin(u*3.14159f),1.32f-.46f*u)
+            // Resolve the mouth in model coordinates after the body leans.
+            val target=entity("Joy")?.convertPositionTo(Vector3(0f,0f,.035f),root) ?: return
+            val arc=sin(u*TAU*.5f)
+            at("Snack",.782f*(1-u)+target.x*u,.632f*(1-u)+target.y*u+.223f*arc,
+                1.32f*(1-u)+target.z*u+.182f*arc+.109f*smooth((.991f-age)/.298f)*u)
             size("Snack",max(.01f,1-smooth((age-.68f)/.38f)))
             rotate("Snack",z=216.6f*(1-u))
         }

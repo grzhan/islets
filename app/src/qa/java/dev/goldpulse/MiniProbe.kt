@@ -73,8 +73,25 @@ internal suspend fun probeMiniature(toy:MiniatureSession,log:(String)->Unit){
             test("Body",0f,.092f,.35f)
             test("ArmL",-.117f,-.141f,.116f)
             test("ArmR",.117f,-.141f,.116f)
+            for(side in intArrayOf(-1,1)){
+                val label=if(side<0)"ArmL" else "ArmR"
+                if(toy.variant==3)test(label,side*.25f,-.33f,.184f)
+                else test(label,side*.18f,-.231f,.24f)
+            }
             if(toy.variant==0)test("Tuft",0f,.26f,0f)
             else test("EarL",0f,.253f,0f)
+            val back=Vector3(0f,0f,1f)
+            when(toy.variant){
+                0->test("Tuft",.301f,.424f,.046f)
+                1->test("Tail",-.305f,-.096f,-.291f,back)
+                2->test("Tail",.924f,.296f,-.214f,back)
+                3->test("Tail",-.294f,-.349f,-.355f,back)
+                4->{
+                    test("Tail",.551f,-.179f,-.344f,back)
+                    test("WingL",-.508f,.338f,-.034f,back)
+                    test("WingR",.508f,.338f,-.034f,back)
+                }
+            }
         }
         118->{
             test(if(toy.d.b("night"))"Moonlit" else "Sunlit",.114f,-.68f,1.45f)

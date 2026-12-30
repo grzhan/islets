@@ -61,6 +61,16 @@ gpuPipelines[82]=s=>({
       let velvet=pow(1.-facing,2.41)*(.33+.62*rim+.25*diffuse);
       lit+=lit*threads+mix(albedo,vec3f(.94,.806,.784),.427)*(.36*velvet+.026*light);
     }
+    if(gloss==11.){
+      // A soft window on the cornea moves with the viewer. The catch
+      // lights are modeled on the eye so they also survive grazing angles.
+      let reflection=reflect(-V,N);
+      let edgeFresnel=.034+.68*pow(1.-facing,4.);
+      let pane=pow(sat(dot(reflection,normalize(vec3f(-.48,.85,.463)))),16.);
+      let horizon=pow(sat(1.-abs(reflection.y-.41)*1.19),17.);
+      let lensLight=vec3f(.52,.77,1.)*(.7*pane+.23*horizon+.136*hemi);
+      lit=albedo*(fill+.77*key+vec3f(.176,.102,.146))+glint*.626+edgeFresnel*lensLight;
+    }
     if(gloss==3.){
       let line=pow(sat(1.-abs(R.y-.441)*1.33),7.);
       lit=mix(lit,albedo*(.34+.66*hemi+1.45*line+accent*1.7)+glint*1.51,.46);

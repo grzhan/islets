@@ -48,11 +48,26 @@ for(let hat=0;hat<=4;hat++)for(let species=0;species<5;species++){
  const s=make(T,volume?117:82,volume,{species,hat}),g=s.root;
  g.updateMatrixWorld(true);
  const height=field(g.getObjectByName('Pedestal'));
+ const locate=name=>g.getObjectByName(name);
+ const snack=locate('Snack'),mouth=locate('Joy'),avatar=locate('Buddy');
+ const bite=new T.Vector3(),origin=new T.Vector3();
+ for(const side of ['L','R']){
+   assert(locate('Arm'+side));
+   if(species!==3)assert(locate('Wrist'+side),'Missing paw joint');
+   if(species===4)assert(locate('Wing'+side),'Missing wing joint')
+ }
  const bad={},p=new T.Vector3(),summary={};
  let frames=0,bounds=new T.Box3();
  const pose=(t,type)=>{
    s.view.time=t;s.draw(t,.017,t);g.updateMatrixWorld(true);
    frames++;
+   if(type==='snack'&&t>=32.96&&t<33.06){
+     assert(snack.visible&&mouth.visible);
+     snack.getWorldPosition(origin);
+     mouth.localToWorld(bite.set(0,0,.035));
+     assert(origin.distanceTo(bite)<.006,'Treat must reach the mouth, even on a tilted head')
+   }
+   assert(avatar.position.y>=.254-1e-5,'Hop traveled below the floor');
    g.traverseVisible(m=>{
      if(!m.isMesh||m.parent===g||m.parent.name==='Pedestal')return;
      const pos=m.geometry.attributes.position;

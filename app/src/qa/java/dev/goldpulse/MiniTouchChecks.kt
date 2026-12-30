@@ -7,6 +7,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import com.pico.spatial.core.ecs.InteractableComponent
 import com.pico.spatial.core.ecs.TransformComponent
+import com.pico.spatial.core.math.Vector3
 import dev.goldpulse.TouchPart.*
 import kotlin.math.abs
 
@@ -161,14 +162,44 @@ internal suspend fun verifyContacts(toy:MiniatureSession,log:(String)->Unit) {
             stroke("Body",Pet,Tip(-.45f,1.64f,.52f),.6f){
                 check(visible("Grin") && visible("Joy") && !visible("Eyes"))
             }
+            val wrist=if(toy.variant!=3)pose("WristR").eulerAngles else null
             val arm=pose("ArmR").eulerAngles
             stroke("ArmR",Paw,Tip(.911f,1.058f,.17f),dy=.192f){
                 check(arm!=pose("ArmR").eulerAngles && toy.touch.zone.index==1)
+                if(wrist!=null)check(wrist!=pose("WristR").eulerAngles)
+            }
+            if(toy.variant!=0){
+                val tail=pose("Tail").eulerAngles
+                stroke("Tail",Tail,Tip(.164f,.718f,-.786f),dx=.391f){
+                    check(tail!=pose("Tail").eulerAngles && visible("Grin"))
+                }
+            }
+            if(toy.variant==4){
+                for(i in intArrayOf(-1,1)){
+                    val joint=if(i<0)"WingL" else "WingR"
+                    val wing=pose(joint).eulerAngles
+                    stroke(joint,Wing,Tip(i*.91f,1.312f,-.427f),dx=.268f*i){
+                        check(toy.touch.zone.index==i && pose(joint).eulerAngles!=wing)
+                    }
+                }
             }
             toy.playing=true
             stroke("Body",Belly,Tip(0f,.74f,.762f),tap=true)
             check(visible("Delight"))
             toy.playing=false
+            toy.cancelContact()
+            val previousKind=toy.eventKind
+            toy.eventKind=1
+            toy.eventTime=31f
+            toy.draw(32f)
+            val bite=entity("Joy").convertPositionTo(Vector3(0f,0f,.035f),rig)
+            val snack=pose("Snack").position
+            check(visible("Snack") && abs(snack.x-bite.x)+abs(snack.y-bite.y)+abs(snack.z-bite.z)<.002f){
+                "Pet ${toy.variant} missed its treat $bite -> $snack"
+            }
+            toy.draw(32.48f)
+            check(!visible("Snack") && pose("Buddy").position.y>.334f)
+            toy.eventKind=previousKind
         }
         118->{
             val mill=if(d.b("night"))"NightMill" else "Mill"
