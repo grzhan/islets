@@ -290,7 +290,8 @@ function slider(label,value,min,max,fn,format){
  const b=document.createElement('span'),x=document.createElement('input');
  x.type='range';x.setAttribute('aria-label',label);x.min=min;x.max=max;x.value=value;
  x.oninput=()=>{fn(+x.value);b.textContent=format(+x.value)};
- b.textContent=format(value);d.append(x,b);choices.append(d)
+ b.textContent=format(value);d.append(x,b);choices.append(d);
+ return {input:x,label:b}
 }
 function state(p,build=false){
  if(build){Object.assign(s,p);loadFrame()}else send(p);
@@ -312,6 +313,7 @@ function onTap(){
  if(!stopped())wake();
  const local=win()?.currentScene?.state;
  if(!local)return;
+ if(id===36)endPlayback();
  if(id===109)send({growth:Math.min(s.growth+1,6),water:100});
  if(id===114)send({angle:local.angle});
  if(id===115)send({weather:local.weather,thunder:false});
@@ -319,6 +321,59 @@ function onTap(){
  if(id===118)send({night:local.night});
  if(id===82||id===117){if(s.asleep)send({asleep:false})}
  controls()
+}
+let lunarTimer=0;
+function endPlayback(){
+ if(lunarTimer)clearInterval(lunarTimer);
+ lunarTimer=0
+}
+function lunarFrame(cursor){
+ const {frames}=moon.replay,k=cursor*(frames.length-1)/512;
+ const j=Math.min(Math.floor(k),frames.length-2);
+ const row=frames[j].map((v,i)=>v+(frames[j+1][i]-v)*(k-j));
+ const [libLon,libLat,axis,sunX,sunY,sunZ,distance,apparent,eclipseEast,eclipseUp,solarParallax]=row;
+ return {cursor,libLon,libLat,axis,sunX,sunY,sunZ,distance,apparent,eclipseEast,eclipseUp,solarParallax}
+}
+function eclipseStamp(cursor){
+ const {peak,minutes}=moon.replay;
+ const time=peak+60000*(minutes*(cursor-256)/256+480);
+ return new Date(time).toISOString().slice(11,16)
+}
+function lunarControls(){
+ const replay=!!s.eclipse;
+ $('#hint').textContent=replay?'2026 年 3 月 3 日月全食 · 北京时间。拖动进度看地影掠过月面。':tips[36];
+ group('天象',[['月相',false],['月食',true]],replay,eclipse=>{
+   endPlayback();
+   const base={sunZ:null,sunX:null,sunY:null,distance:0,solarParallax:0,eclipseEast:0,eclipseUp:0,
+     axis:0,libLon:0,libLat:0,apparent:1};
+   state({eclipse,reset:++sequence,...(eclipse?lunarFrame(256):base)})
+ });
+ if(replay){
+   const bar=slider('月食时间',s.cursor,0,512,cursor=>{
+     endPlayback();play.textContent='播放';send(lunarFrame(cursor))
+   },eclipseStamp);
+   const play=button(lunarTimer?'暂停':'播放',()=>{
+     if(lunarTimer){endPlayback();play.textContent='播放';return}
+     const advance=n=>{
+       send(lunarFrame(n));bar.input.value=n;bar.label.textContent=eclipseStamp(n)
+     };
+     if(s.cursor===256||s.cursor>=512)advance(0);
+     play.textContent='暂停';
+     lunarTimer=setInterval(()=>{
+       if(active.id!==36||!s.eclipse){endPlayback();return}
+       if(document.hidden)return;
+       advance(Math.min(512,s.cursor+2));
+       if(s.cursor===512){endPlayback();play.textContent='重播'}
+     },62)
+   },true);
+   button('食甚',()=>{endPlayback();state(lunarFrame(256))})
+ }else{
+   slider('月相周期',s.phase,0,100,phase=>{
+     const fraction=.5-.5*Math.cos(phase*.02*Math.PI);
+     send({phase,fraction,waxing:phase<=50})
+   },n=>n===0||n===100?'新月':n===25?'上弦月':n===50?'满月':n===75?'下弦月':n<25?'蛾眉月':n<50?'盈凸月':n<75?'亏凸月':'残月')
+ }
+ button(win()?.currentScene?.view?.zoom>1?'还原':'放大月面',gesture,!replay)
 }
 function controls(){
  choices.replaceChildren();
@@ -355,11 +410,8 @@ function controls(){
    }else group('季节',[['春樱',2],['夏绿',0],['秋枫',1],['冬梅',3]],s.season,season=>state({season},true));
    button(id===109?'浇水':'洒水',gesture,true,'water')
  }else if(id===36){
-   slider('月相周期',s.phase,0,100,phase=>{
-     const fraction=.5-.5*Math.cos(phase*.02*Math.PI);
-     send({phase,fraction,waxing:phase<=50})
-   },n=>n===0||n===100?'新月':n===25?'上弦月':n===50?'满月':n===75?'下弦月':n<25?'蛾眉月':n<50?'盈凸月':n<75?'亏凸月':'残月');
-   button(win()?.currentScene?.view?.zoom>1?'还原':'放大月面',gesture,true)
+   lunarControls()
+
  }else if(id===37){
    menu('星座',figures.map(f=>f.title),s.choice,choice=>state(figures.find(f=>f.choice===choice)),figures.map(f=>f.choice));
    group('连线',['全部连线','仅选中','纯净星空'],s.guide,guide=>state({guide}));
@@ -382,7 +434,7 @@ function showBackend(result){
  $('#backend').textContent=result.backend==='webgpu'?'WebGPU':'WebGL 2'
 }
 function dispose(){
- clearTimeout(waiting);
+ endPlayback();clearTimeout(waiting);
  if(frame){
    try{win()?.releaseScene?.()}finally{frame.remove();frame=null}
  }

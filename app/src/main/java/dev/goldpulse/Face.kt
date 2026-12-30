@@ -233,7 +233,7 @@ internal fun WidgetWindow(app:IsletsApp,item:WidgetSpec,modifier:Modifier,single
         }
         art.scene?.let { ScenePanel(pad,it,active) }
         if(pad.question==null && pad.pick==null) {
-            InteractiveLayer(pad,art)
+            InteractiveLayer(pad,art,active)
         }
         pad.edit?.let { draft->InputBox(draft,app.colors){if(pad.edit===draft)pad.edit=null;pad.wake.trySend(Unit)} }
     }

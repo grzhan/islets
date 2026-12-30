@@ -5,6 +5,11 @@ scenes[36]=function(k) {
  const {T,camera,state:s,view,root,PI,tau,sin,cos,abs,sqrt,min,max,clamp,vec,shader,backdrop}=k;
  const conf=window.CONFIG;
  const sun=vec(),north=vec(),pan=new T.Vector2();
+ const attitude=new T.Euler(),inspect=new T.Quaternion();
+ // Keep the celestial view and the independent inspection gesture in two
+ // different frames. Reset always restores the selected day's orientation.
+ const diameter=()=>clamp(s.apparent??1,.875,1.124);
+ const scale=()=>view.zoom*diameter();
  const maps=conf.map.map(src=>{
    const data=new Image(),texture=new T.Texture(data);
    data.src=src;
@@ -27,7 +32,9 @@ scenes[36]=function(k) {
    const r=1+km/1737.4;
    pos.setXYZ(i,pos.getX(i)*r,pos.getY(i)*r,pos.getZ(i)*r)
  }
- const phase={sun:{value:sun},north:{value:north},surface:{value:maps[0]},relief:{value:maps[1]}};
+ const cone=new T.Vector4(0,0,0,0);
+ const darkness={value:0};
+ const phase={cone:{value:cone},sun:{value:sun},north:{value:north},surface:{value:maps[0]},relief:{value:maps[1]}};
  const sphere=shader(root,geo,`
    varying vec3 n;
    varying vec2 st;
@@ -37,6 +44,41 @@ scenes[36]=function(k) {
    }
  `,`
    uniform vec3 sun,north;
+   uniform vec4 cone;
+   // Project each visible surface point into Earth's shadow cone.
+   // Radii use lunar units. Calculate the uncovered fraction of a finite
+   // solar disc, then tint the atmospheric contribution artistically.
+   float sunlight(float d,float r){
+     if(d<=1.-r)return 0.;
+     if(d>=1.+r)return 1.;
+     float a=clamp((d*d+1.-r*r)/(2.*d),-1.,1.);
+     float b=clamp((d*d+r*r-1.)/(2.*d*r),-1.,1.);
+     float area=acos(a)+r*r*acos(b)-d*sqrt(max(0.,1.-a*a));
+     return clamp(1.-area/(3.14159265*r*r),0.,1.);
+   }
+   vec3 eclipseColor(vec3 original,vec3 base,vec3 normal,vec4 cone){
+     if(cone.w<=0.)return original;
+     vec3 ray=vec3(cone.xy,sqrt(max(0.,1.-dot(cone.xy,cone.xy))));
+     vec3 samplePos=normal-vec3(0.,0.,cone.z);
+     float reach=-dot(samplePos,ray);
+     float q=reach*cone.w;
+     float R=3.717624*(1.+q);
+     float r=400.425924*q/R;
+     float d=length(samplePos+ray*reach)/R;
+     if(d>=1.+r)return original;
+     float direct=sunlight(d,r);
+     float u=clamp(d/(1.-r),0.,1.);
+     float edge=smoothstep(.16,1.,u);
+     float limb=exp(-133.*(d-1.+r)*(d-1.+r));
+     vec3 copper=mix(vec3(.344,.086,.073),vec3(1.114,.482,.235),pow(u,1.182));
+     vec3 refracted=mix(copper,vec3(.572,.545,.618),.614*limb);
+     vec3 eclipse=base*refracted*(.793+.121*edge+.112*max(0.,normal.z));
+     // The simulated exposure rises only as the last bright limb shrinks.
+     float center=length(cone.xy)*cone.z/R;
+     float gain=1.-smoothstep(.447,.846,center);
+     float lit=pow(max(0.,direct),.491);
+     return mix(eclipse*(.146+.854*gain),original,lit);
+   }
    uniform sampler2D surface,relief;
    varying vec3 n;varying vec2 st;
    float elevation(vec2 p){return texture2D(relief,p).r;}
@@ -94,13 +136,13 @@ scenes[36]=function(k) {
      vec3 exposed=mix(dark+indirect,max(bright,dark),sunny);
      vec3 excess=max(exposed-.854,vec3(0.));
      vec3 result=exposed-excess+excess/(1.+excess*5.937);
-     gl_FragColor=vec4(result,1.);
+     gl_FragColor=vec4(eclipseColor(result,regolith,N,cone),1.);
    }
  `,phase);
  sphere.userData.gpuDraw=true;
- const u={pan:{value:pan},aspect:{value:1},uT:{value:0},zoom:{value:1},sun:{value:sun}};
+ const u={darkness,pan:{value:pan},aspect:{value:1},uT:{value:0},zoom:{value:1},sun:{value:sun}};
  backdrop(`
-   uniform float zoom;uniform vec3 sun;uniform vec2 pan;
+   uniform float zoom,darkness;uniform vec3 sun;uniform vec2 pan;
    void main(){
      vec2 uv=vUv;
      vec2 p=(uv-.5)*vec2(aspect,1.)+pan*(.40453*zoom);
@@ -108,7 +150,7 @@ scenes[36]=function(k) {
      float r=.40453*zoom;
      vec2 ray=normalize(p+vec2(.00001));
      float brightLimb=max(0.,dot(ray,sun.xy)+.33*sun.z);
-     float aura=.306+.23*sun.z+.736*brightLimb;
+     float aura=(.306+.23*sun.z+.736*brightLimb)*(1.-.896*darkness);
      vec3 c=mix(vec3(.018,.025,.069),vec3(.063,.079,.166),1.-uv.y);
      c+=vec3(.079,.127,.184)*exp(-5.24*abs(d-r))*aura;
      c+=vec3(.147,.173,.201)*exp(-52.*abs(d-r))*aura;
@@ -126,7 +168,7 @@ scenes[36]=function(k) {
  `,u);
  const reset=()=>{view.yaw=0;view.pitch=0;view.zoom=1;pan.set(0,0)};
  return {
-   still:true,sun,north,pan,reset,maps,sphere,ready,
+   still:true,sun,north,pan,reset,maps,sphere,ready,scale,cone,darkness,
    saveCamera:()=>pan.toArray(),
    restoreCamera:p=>pan.fromArray(p),
    release(){maps.forEach(m=>m.dispose())},
@@ -135,19 +177,29 @@ scenes[36]=function(k) {
      if(view.zoom>1.1){view.zoom=1;pan.set(0,0);return}
      // Pan the projection, so a tapped crater keeps the exact lighting
      // and apparent orientation it had in the full view.
-     pan.set((x-.5)*view.aspect*2.472,(.5-y)*2.472);
+     const span=2.472/diameter();
+     pan.set((x-.5)*view.aspect*span,(.5-y)*span);
      if(pan.lengthSq()>1.)pan.set(0,0);
      view.zoom=2.17
    },
    sync(st,prev){if(st.reset!==prev.reset)reset()},
    draw(){
      const fraction=clamp(s.fraction??.637);
-     sun.set((s.waxing===false?-1:1)*2*sqrt(fraction*(1-fraction)),0,2*fraction-1);
-     sphere.rotation.set(view.pitch,view.yaw-PI*.5,0,'XYZ');
+     cone.set(s.eclipseEast||0,s.eclipseUp||0,(s.distance||0)/1737.4,s.solarParallax||0);
+     const offset=Math.hypot(cone.x,cone.y)*cone.z;
+     darkness.value=cone.w>0?clamp((4.978-offset)/2.326):0;
+     if(Number.isFinite(s.sunZ)){
+       sun.set(s.sunX,s.sunY,s.sunZ).normalize()
+     }else sun.set((s.waxing===false?-1:1)*2*sqrt(fraction*(1-fraction)),0,2*fraction-1);
+     // The meridian at u=.5 points along +X in Three's SphereGeometry.
+     // Put the sub-Earth point on +Z, then apply the axis position angle.
+     sphere.rotation.set(s.libLat||0,-PI*.5-(s.libLon||0),s.axis||0,'ZXY');
+     inspect.setFromEuler(attitude.set(view.pitch,view.yaw,0,'XYZ'));
+     sphere.quaternion.premultiply(inspect);
      north.set(0,1,0).applyQuaternion(sphere.quaternion);
      camera.position.set(0,0,4);camera.lookAt(0,0,0);
-     const w=1.236/view.zoom;
-     u.aspect.value=view.aspect;u.zoom.value=view.zoom;
+     const w=1.236/scale();
+     u.aspect.value=view.aspect;u.zoom.value=scale();
      camera.projectionMatrix.makeOrthographic(pan.x-w*view.aspect,pan.x+w*view.aspect,pan.y+w,pan.y-w,.01,10);
      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
    }

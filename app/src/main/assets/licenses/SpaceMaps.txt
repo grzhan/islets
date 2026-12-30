@@ -13,8 +13,18 @@ Both are re-encoded for offline use. The LOLA heights drive a displacement
 mesh, a separate per-pixel slope field and a horizon shadow approximation.
 https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004700/a004720/lroc_color_16bit_srgb_4k.tif
 https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004700/a004720/ldem_16_uint.tif
-Islets shades this idealized north-up globe using the computed illuminated fraction.
-The surface view is illustrative and does not model libration or a local horizon angle.
+Astronomy Engine provides the lunar libration, pole and geocentric lighting
+vectors. The reset orientation uses J2000 celestial north, including the
+axis position angle and apparent diameter. Lighting remains in the viewer's
+frame while rotating the terrain manually. Eclipse contacts and the umbra
+use the Earth shadow model in Astronomy Engine. Contrast, exposure and the
+copper-red atmospheric component are artistic. No local horizon is inferred.
+The browser exhibit samples the 3 March 2026 total eclipse using the same code.
+
+Validation reference, Moon Phase and Libration, 2026
+Ernie Wright, NASA's Scientific Visualization Studio
+https://science.nasa.gov/svs/moon-phase-and-libration-2026/
+https://science.nasa.gov/specials/apps/dial-a-moon/jsons/years/mooninfo_2026.json
 
 Earth surface
 

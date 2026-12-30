@@ -279,20 +279,21 @@ internal fun moonLabel(ms:Long,phase:Double):String {
 }
 
 private fun Face.moon() {
-    val ms=now+v.n("delta")*DAY_MS
+    val pass=v.lunarPass()
+    val ms=pass?.instant(v.n("moment"))?:local(now).plusDays(v.n("delta").toLong()).toInstant().toEpochMilli()
     val t=Time.fromMillisecondsSince1970(ms)
-    val f=illumination(Body.Moon,t).phaseFraction.coerceIn(0.0,1.0)
-    val phase=moonPhase(t)
-    val name=moonLabel(ms,phase)
-    val age=(ms-(searchMoonPhase(0.0,t,-31.0)?:t).toMillisecondsSince1970())/DAY_MS.toDouble()
-    val full=((searchMoonPhase(180.0,t,31.0)?:t).toMillisecondsSince1970()-ms)/DAY_MS.toDouble()
+    val aspect=lunarAspect(t)
+    val f=aspect.fraction
+    val phase=if(pass==null)moonPhase(t)else 180.0
     clip(20f,63f,218f,216f,26f)
     tint(20f,63f,218f,216f,0f,col("101328"),col("3F4964"))
     for(i in 0..35)dot(20+((i*71)%218).toFloat(),65+((i*i*7)%214).toFloat(),.5f+i%3*.4f,fade(Color.WHITE,132))
     glow(129f,171f,120f,col("457B90AF"))
     g.save();g.translate(129f,171f)
+    val size=(aspect.angularSize*1.064).toFloat()
+    g.scale(size,size)
     dot(0f,0f,82f,col("282F42"))
-    if(phase>180)g.scale(-1f,1f)
+    g.rotate(Math.toDegrees(atan2(-aspect.sunY,aspect.sunX)).toFloat())
     val shape=Path().apply {
         for(i in -82..82)lineTo(sqrt(82f*82f-i*i),i.toFloat())
         for(i in 82 downTo -82)lineTo(sqrt(82f*82f-i*i)*(1-2*f.toFloat()),i.toFloat())
@@ -304,13 +305,24 @@ private fun Face.moon() {
         dot(r*cos(i*3.71f),r*sin(i*3.71f),2f+(i*5%11),col("18312534"))
     }
     g.restore();g.restore()
-    view3D("轻点放大月面",obj("fraction" to f,"waxing" to (phase<=180.0),"reset" to v.n("moonReset")),x=20,y=63,width=218,height=216)
-    btn("正面",182,12,81,42,0,16){v.add("moonReset")}
-    label(localDate(ms).toString(),263,99,195,16,muted)
-    label(name,261,146,189,32,ink,670)
-    label("照亮  ${fmt(f*100,1)}%",263,181,188,18,accent)
-    label("月龄  ${fmt(age,1)} 天",263,216,188,18)
-    label("下次满月  ${fmt(full,1)} 天",263,251,195,18)
+    view3D("轻点放大月面",obj("fraction" to f,"waxing" to (phase<=180.0),"reset" to v.n("moonReset"),
+        "libLon" to aspect.longitude,"libLat" to aspect.latitude,"axis" to aspect.roll,
+        "sunX" to aspect.sunX,"sunY" to aspect.sunY,"sunZ" to aspect.sunZ,
+        "apparent" to aspect.angularSize,"distance" to aspect.distanceKm,
+        "eclipseEast" to aspect.eclipseEast,"eclipseUp" to aspect.eclipseUp,
+        "solarParallax" to aspect.solarParallax),x=20,y=63,width=218,height=216)
+    lunarHeader(ms,pass)
+    if(pass!=null)return eclipsePanel(pass,ms)
+    val name=moonLabel(ms,phase)
+    val age=(ms-(searchMoonPhase(0.0,t,-31.0)?:t).toMillisecondsSince1970())/DAY_MS.toDouble()
+    val full=((searchMoonPhase(180.0,t,31.0)?:t).toMillisecondsSince1970()-ms)/DAY_MS.toDouble()
+    label(localDate(ms).toString(),263,89,195,16,muted)
+    label(name,261,132,189,32,ink,670)
+    label("照亮  ${fmt(f*100,1)}%",263,165,188,18,accent)
+    label("月龄  ${fmt(age,1)} 天",263,197,188,18)
+    label("地月距离  ${fmt(aspect.distanceKm/10000,1)} 万公里",263,229,196,17)
+    label("下次满月  ${fmt(full,1)} 天",263,261,195,17)
+
     buttons("前一天" to {v.add("delta",-1)},"今天" to {v.set("delta" to 0)},"后一天" to {v.add("delta")},
         selected=if(v.n("delta")==0)1 else -1)
 }

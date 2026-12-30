@@ -18,10 +18,45 @@ gpuPipelines[36]=s=>({
    @group(1) @binding(2) var mapSampler:sampler;
    fn elevation(p:vec2f)->f32{return textureSampleLevel(heightField,mapSampler,p,0.).r;}
    fn colorAt(p:vec2f)->vec3f{return textureSampleLevel(surface,mapSampler,p,0.).rgb;}
+   // Project each visible surface point into Earth's shadow cone.
+   // Radii use lunar units. Calculate the uncovered fraction of a finite
+   // solar disc, then tint the atmospheric contribution artistically.
+   fn sunlight(d:f32,r:f32)->f32{
+     if(d<=1.-r){return 0.;}
+     if(d>=1.+r){return 1.;}
+     let a=clamp((d*d+1.-r*r)/(2.*d),-1.,1.);
+     let b=clamp((d*d+r*r-1.)/(2.*d*r),-1.,1.);
+     let area=acos(a)+r*r*acos(b)-d*sqrt(max(0.,1.-a*a));
+     return clamp(1.-area/(3.14159265*r*r),0.,1.);
+   }
+   fn eclipseColor(original:vec3f,base:vec3f,normal:vec3f,cone:vec4f)->vec3f{
+     if(cone.w<=0.){return original;}
+     let ray=vec3f(cone.xy,sqrt(max(0.,1.-dot(cone.xy,cone.xy))));
+     let samplePos=normal-vec3f(0.,0.,cone.z);
+     let reach=-dot(samplePos,ray);
+     let q=reach*cone.w;
+     let R=3.717624*(1.+q);
+     let r=400.425924*q/R;
+     let d=length(samplePos+ray*reach)/R;
+     if(d>=1.+r){return original;}
+     let direct=sunlight(d,r);
+     let u=clamp(d/(1.-r),0.,1.);
+     let edge=smoothstep(.16,1.,u);
+     let limb=exp(-133.*(d-1.+r)*(d-1.+r));
+     let copper=mix(vec3f(.344,.086,.073),vec3f(1.114,.482,.235),pow(u,1.182));
+     let refracted=mix(copper,vec3f(.572,.545,.618),.614*limb);
+     let eclipse=base*refracted*(.793+.121*edge+.112*max(0.,normal.z));
+     // The simulated exposure rises only as the last bright limb shrinks.
+     let center=length(cone.xy)*cone.z/R;
+     let gain=1.-smoothstep(.447,.846,center);
+     let lit=pow(max(0.,direct),.491);
+     return mix(eclipse*(.146+.854*gain),original,lit);
+   }
  `,
  update(a){
-   a.set(s.sun.toArray());a[3]=s.view.zoom;
-   a.set(s.north.toArray(),4);a.set(s.pan.toArray(),8)
+   a.set(s.sun.toArray());a[3]=s.scale();
+   a.set(s.north.toArray(),4);a.set(s.pan.toArray(),8);
+   a[10]=s.darkness.value;a.set(s.cone.toArray(),12)
  },
  material:`
      let sun=f.extra[0].xyz;
@@ -78,7 +113,7 @@ gpuPipelines[36]=s=>({
      let exposed=mix(dark+indirect,max(bright,dark),sunny);
      let excess=max(exposed-.854,vec3f(0.));
      let result=exposed-excess+excess/(1.+excess*5.937);
-     return vec4f(result,1.);
+     return vec4f(eclipseColor(result,regolith,N,f.extra[3]),1.);
  `,
  sky:`
      let aspect=f.clock.y;
@@ -90,7 +125,7 @@ gpuPipelines[36]=s=>({
      let r=.40453*zoom;
      let ray=normalize(p+vec2f(.00001));
      let brightLimb=max(0.,dot(ray,sun.xy)+.33*sun.z);
-     let aura=.306+.23*sun.z+.736*brightLimb;
+     let aura=(.306+.23*sun.z+.736*brightLimb)*(1.-.896*f.extra[2].z);
      var c=mix(vec3f(.018,.025,.069),vec3f(.063,.079,.166),1.-uv.y);
      c+=vec3f(.079,.127,.184)*exp(-5.24*abs(d-r))*aura;
      c+=vec3f(.147,.173,.201)*exp(-52.*abs(d-r))*aura;

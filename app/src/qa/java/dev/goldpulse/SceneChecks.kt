@@ -195,6 +195,64 @@ internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Pale
             if(show[i]>37)check(frames>=seconds*4)
         }
     }
+    suspend fun checkEclipse(id:Int,pad:Pad){
+        // Calibrate the Earth shadow against a total eclipse and its
+        // neighbouring partial eclipse, independently of headset time.
+        val date=java.time.LocalDate.of(2026,6,1)
+        pad.v.set("delta" to java.time.temporal.ChronoUnit.DAYS.between(localDate(System.currentTimeMillis()),date).toInt())
+        suspend fun event(action:String):LunarPass {
+            tap(id,action)
+            withTimeout(4200){while(pad.v.b("searchPass"))delay(55)}
+            delay(360)
+            return checkNotNull(pad.v.lunarPass())
+        }
+        val total=event("月食")
+        check(total.total in 28.0..31.0)
+        check(kotlin.math.abs(total.peak-java.time.Instant.parse("2026-03-03T11:34:00Z").toEpochMilli())<120000L)
+        val page=content.pages().single()
+        suspend fun state()=page.inspect("""JSON.stringify({
+            power:currentScene.darkness.value,
+            geo:currentScene.state.distance,
+            exact:currentScene.scale(),
+            off:currentScene.cone.w,
+            north:currentScene.north.length(),
+            zoom:currentScene.view.zoom,
+            roll:currentScene.state.axis
+        })""")
+        val peak=state()
+        log("Lunar maximum $peak")
+        check(peak.getDouble("power")>.97 && peak.getDouble("off")>0)
+        check(peak.getDouble("geo") in 350000.0..413000.0 && peak.getDouble("zoom")==1.0)
+        check(peak.getDouble("north") in .9999..1.0001)
+        snap("totality")
+        tap(id,"播放")
+        delay(625)
+        check(pad.v.b("replaying")&&pad.v.n("moment") in -255..-56)
+        tap(id,"暂停")
+        val paused=pad.v.n("moment")
+        delay(357)
+        check(!pad.v.b("replaying")&&paused==pad.v.n("moment"))
+        tap(id,"继续")
+        delay(335)
+        check(pad.v.n("moment")>paused)
+        touch(279f,210f,114f,0f)
+        check(!pad.v.b("replaying")&&pad.v.n("moment") in 92..121)
+        snap("lunarEdge")
+        touch(445f,209f)
+        check(state().getDouble("power")<.128)
+        tap(id,"食甚   "+hhmm(total.peak))
+        check(pad.v.n("moment")==0)
+        val last=event("下一场")
+        check(last.peak>total.peak&&last.total==0.0)
+        snap("partial")
+        val again=event("上一场")
+        check(kotlin.math.abs(again.peak-total.peak)<2000L)
+        tap(id,"月相")
+        tap(id,"今天")
+        delay(380)
+        check(pad.v.lunarPass()==null && !pad.v.b("replaying") && pad.v.n("delta")==0)
+        log("Eclipse peak, playback, scrub, contact times, browse and return OK")
+    }
     suspend fun checkCard(id:Int){
         show=listOf(id);ready();delay(410)
         val pad=all.getValue(id)
@@ -270,6 +328,7 @@ internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Pale
                 }
                 check(labels.toSet().size==8){"Lunar labels $labels"}
                 check(labels.count{it=="满月"}==1)
+                checkEclipse(id,pad)
                 check(labels.windowed(2).none{it[0]==it[1] && it[0] in setOf("满月","新月","上弦月","下弦月")})
             }
             82->{
@@ -333,7 +392,7 @@ internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Pale
                     Box(Modifier.offset(t.x.dp,t.y.dp).inTile(t,card)){
                         CanvasPanel(art,Modifier,pad.item.title){art.tap(it);revision++}
                         art.scene?.let{ScenePanel(pad,it,active)}
-                        if(pad.pick==null)InteractiveLayer(pad,art)
+                        if(pad.pick==null)InteractiveLayer(pad,art,active)
                     }
                 }}
             }
