@@ -2,9 +2,9 @@
 
 ## 两个独立的安装包
 
-正常构建 `dev.goldpulse`。显式传入 `-PisletsQa=true` 时才包含 `app/src/qa` 下的测试入口、图片与静音 WAV 的临时文件提供者，应用 ID 变为 `dev.goldpulse.qa`。两者输出路径相同，部署前先核对包名。不要卸载用户版本，不要把测试包当作普通更新。
+本分支正常构建 `dev.goldpulse.vibelab`。显式传入 `-PisletsQa=true` 时才包含 `app/src/qa` 下的测试入口、图片与静音 WAV 的临时文件提供者，应用 ID 变为 `dev.goldpulse.qa`。两者输出路径相同，部署前先核对包名。不要卸载用户版本，不要把测试包当作普通更新。
 
-用已配置的 JDK 21、Android SDK 35、Gradle 8.10.2、Node.js 和 PowerShell 7，在项目根目录执行以下命令。将 `$serial` 替换为目标测试头显，指定现有的 ADB 连接即可。
+用已配置的 JDK 21、Android SDK 35、Gradle 8.13、Node.js 和 PowerShell 7，在项目根目录执行以下命令。将 `$serial` 替换为目标测试头显，指定现有的 ADB 连接即可。
 
 ```powershell
 $serial = '设备序列号'
@@ -14,7 +14,7 @@ adb -s $serial install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 - 不加 `-Online` 可跳过公开接口检查。不加 `-PreviewDirectory` 可跳过 400 张截图与 HTML 图册导出。导出请指定一个新的目录，每次会校验 4 组各 100 张原生 960 × 720 WebP 预览。图册数据取自 WidgetIndex.kt 和 [组件用法](widgets.md)。
-- 测试结束后，确认包名为 `dev.goldpulse.qa` 再移除测试应用。重新运行 `.\gradlew.bat :app:assembleDebug :app:lintDebug` 或在这台电脑上运行 `Build.cmd --offline` 生成正常安装包。原电脑的本地构建脚本会把正常安装包复制到项目上级目录。
+- 测试结束后，确认包名为 `dev.goldpulse.qa` 再移除测试应用。重新运行 `.\gradlew.bat :app:assembleDebug :app:lintDebug` 或在这台电脑上运行 `Build.cmd --offline` 生成正常安装包。调试包位于 `app/build/outputs/apk/debug/`。
 - 在测试版执行 `adb -s $serial shell am instrument -w -e mode layout -e start 1 dev.goldpulse.qa/dev.goldpulse.WidgetCheck` 可重置**测试版**的模拟布局。参数 1 为便签与六爻两个独立窗口，2 为番茄、待办与宠物组成的顶栏。再启动 `dev.goldpulse.qa/dev.goldpulse.LaunchActivity`，可以在真实 Shared Space 中检查冷启动。布局命令会替换测试版偏好。
 
 ## 覆盖范围

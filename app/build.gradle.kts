@@ -10,12 +10,12 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "dev.goldpulse"
+        applicationId = "dev.goldpulse.vibelab"
         minSdk = 35
         targetSdk = 35
         versionCode = 30
         versionName = "4.4.1"
-        if (project.hasProperty("isletsQa")) applicationIdSuffix = ".qa"
+        if (project.hasProperty("isletsQa")) applicationId = "dev.goldpulse.qa"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
@@ -51,7 +51,8 @@ android {
 }
 
 dependencies {
-    implementation(files("libs/zxing-core-3.5.3.jar", "libs/re2j-1.8.jar"))
+    implementation("com.google.zxing:core:3.5.3")
+    implementation("com.google.re2j:re2j:1.8")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(platform(libs.spatial.bom))

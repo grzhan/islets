@@ -1,0 +1,47 @@
+app:
+  id: "7724959848445722639"
+  name: "浮岛 Islets"
+  slogan: "把待办贴在投屏旁，把黑胶唱机放在手边，伸手逗逗桌上的小猫。"
+  description: |-
+    浮岛为 PICO Space Pro 的共享空间带来 118 个组件。选几张常用的卡片放在身边，随时抬眼看看天气、时间和今天要做的事。
+
+    **搭一张自己的工作台**
+    - 单独摆放窗口，或把组件编成左、右、顶三组。拖动、缩放、交换位置，再把常用组合存成工作区。
+    - 把待办设为专注任务，启动番茄钟。完成一轮，去专注花园看看新长出的植物。
+    - 播放本地音乐，在专辑封套、黑胶唱机和歌词之间切换。也可以绑定已安装应用提供的 Android 小组件。
+
+    **给桌面留一点好玩的东西**
+    在组件库搜索「3D」，可以找到 7 张实时三维卡片和 8 个立体摆件。拨动小岛的风车，轻碰瀑布，或把手指伸到桌面宠物面前和它击掌。
+
+    **使用说明**
+    多数组件可离线使用。天气和行情等功能需联网，股票、商品和加密货币报价可能延迟，仅供参考。录音、媒体控制、消息和外部组件按需授权。仅 PC 性能仪表、快捷键面板和局域网投递箱需要另配 Windows 版浮岛互联。本机记录不与其他版本同步。
+  tags: [ vibelab_server_vibe_app_tag_utility ]
+  category: application
+  icon: assets/icon.jpg
+  landscape: assets/landscape.jpg
+  detail_images:
+    - assets/detail-1.jpg
+    - assets/detail-2.jpg
+    - assets/detail-3.jpg
+    - assets/detail-4.jpg
+    - assets/detail-5.jpg
+    - assets/detail-6.jpg
+  videos: []
+version:
+  name: "4.4.1"
+  notes: |-
+    浮岛首次登陆 Vibe Lab，保留 GitHub 4.4.1 正式版的 118 个组件和分组工作区。
+    - 点分组卡片右上角的四格按钮即可移出或转组，误移后可在 9 秒内撤销。
+    - 支持黑胶唱机、双语歌词、空间摆件触碰与音效。
+    - 可与 GitHub 版共存，设置和本机记录分别保存。
+  review_notes: |-
+    适用设备为 PICO Space Pro，启动后默认显示黄金和 BTC 行情，可在中心关闭。行情只读，不提供交易。打开组件库搜索 118，点「摆放到空间」体验小岛，搜索 117 体验宠物。分组模式可添加番茄钟、待办和便签。以上体验无需账号或电脑。
+    截图来自同版头显测试包，使用示例数据。录音需要麦克风，外部组件由系统授权绑定，媒体会话与消息托盘按需启用通知访问。PC 配对为可选功能，仅限同一局域网的 Windows 互联端。Vibe Lab 版使用独立应用 ID，便于与其他签名渠道共存。
+build:
+  repo_url: "https://github.com/grzhan/islets"
+  repo_visibility: public
+  tech_stack: android_spatial
+  ai_tool: "Codex CLI"
+  ai_model: "GPT-6"
+  features: [ hand_tracking, mixed_reality ]
+  teammates: []

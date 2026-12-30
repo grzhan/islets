@@ -12,7 +12,7 @@
 
 ```powershell
 python -m pip install pypinyin==0.56.0 opencc-python-reimplemented==0.1.7 Babel==2.19.0 Unidecode==1.4.0 tzdata==2026.6
-python -X utf8 D:/Workspace/Islets/tools/places/rebuild.py
+python -X utf8 tools/places/rebuild.py
 ```
 
 ## 维护

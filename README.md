@@ -42,7 +42,7 @@
 
 ## 安装
 
-目标设备为 **PICO Space Pro**，应用要求 Android API 35 及以上、`arm64-v8a` 和 PICO 空间运行环境。普通包的应用 ID 是 `dev.goldpulse`。
+目标设备为 **PICO Space Pro**，应用要求 Android API 35 及以上、`arm64-v8a` 和 PICO 空间运行环境。GitHub 版的应用 ID 是 `dev.goldpulse`。本分支供 Vibe Lab 云端打包，使用独立的 `dev.goldpulse.vibelab`，两个版本分别保存数据。
 
 ### 已有 APK
 
@@ -58,7 +58,7 @@ adb install -r Islets-debug.apk
 
 ### 从源码构建
 
-用 Android Studio 打开仓库根目录，或配置好 JDK 21 和 Android SDK 35 后使用仓库自带的 Gradle 8.10.2 Wrapper。SDK 路径可通过 `ANDROID_HOME` 或根目录 `local.properties` 的 `sdk.dir` 指定。首次构建需要联网下载依赖，包括 PICO Spatial SDK 6.3.4。
+用 Android Studio 打开仓库根目录，或配置好 JDK 21 和 Android SDK 35 后使用仓库自带的 Gradle 8.13 Wrapper。SDK 路径可通过 `ANDROID_HOME` 或根目录 `local.properties` 的 `sdk.dir` 指定。首次构建需要联网下载依赖，包括 PICO Spatial SDK 6.3.4。
 
 ```powershell
 # Windows PowerShell，在仓库根目录执行
