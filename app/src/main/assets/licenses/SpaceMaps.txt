@@ -38,6 +38,18 @@ Islets resamples the heights to a half-degree vertex grid, clips negative
 depths, quantizes elevations, and exaggerates the relief for visibility.
 The sea reflections, glowing curtains, dial and orbits are illustrative.
 
+Mercury and Mars topography
+
+Mercury MESSENGER global DEM, USGS Astrogeology Science Center,
+Becker et al. (2016). Mars HRSC and MOLA blended digital elevation
+model v2, USGS Astrogeology Science Center, NASA and ESA/DLR.
+The 15 arc minute pixel grids come from the Generic Mapping Tools project.
+https://www.generic-mapping-tools.org/remote-datasets/mercury-relief.html
+https://www.generic-mapping-tools.org/remote-datasets/mars-relief.html
+Islets aligns these data with the colour maps, resamples to a half-degree
+vertex grid and quantizes heights at 45 m and 125 m respectively.
+Vertical relief and local slopes are exaggerated for viewing in miniature.
+
 Illuminated Earth and orrery
 
 Black Marble 2016, NASA Earth Observatory, NASA Goddard Space Flight Center.
@@ -68,3 +80,16 @@ graded and relit. The Saturn ring profile was resampled from the ring
 texture. Shapes, animations, satellites other than the Moon, magnetic
 loops and asteroids are procedurally modelled by Islets. Distances, sizes,
 rotation rates and speeds are exaggerated and do not predict positions.
+
+The composited upper clouds of Venus, Uranus and Neptune are stylised
+with periodic procedural noise over the VTAD textures. The thin ice-giant
+rings use selected radial features from the PDS Ring-Moon Systems Node.
+https://pds-rings.seti.org/uranus/uranus_rings_table.html
+https://pds-rings.seti.org/uranus/uranus_satellites_table.html
+https://pds-rings.seti.org/neptune/neptune_rings_table.html
+https://ssd.jpl.nasa.gov/planets/phys_par.html
+Widths, contrast and moon diameters are enlarged. The Neptune rings use a
+compressed scale to keep the orbit of Triton inside the viewing volume.
+The ring arcs and atmospheric features are artistic animations.
+The solar granulation, sunspots, emission loops and satellite transits
+are modelled at illustrative scales and do not correspond to a date.

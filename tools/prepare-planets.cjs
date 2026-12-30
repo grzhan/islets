@@ -108,7 +108,9 @@ async function planet(name,width,index=0){
  const infoOut=await sharp(pixels,{raw:{width,height,channels:3}}).jpeg({quality:94,chromaSubsampling:'4:4:4'}).toFile(file);
  console.log(name,infoOut.width,infoOut.height,infoOut.size);
  if(name==='saturn'){
-   await sharp(source.image(1)).resize(1024,16,{fit:'fill'}).png().toFile(dest('rings.png'))
+   await sharp(source.image(1)).resize(1024,16,{fit:'fill'}).png().toFile(dest('rings.png'));
+   const profile=await sharp(dest('rings.png')).ensureAlpha().raw().toBuffer();
+   fs.writeFileSync(dest('../ring.bin'),profile.subarray(0,4096))
  }
 }
 // These are views of the same earth at three illustrative lighting states.

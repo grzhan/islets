@@ -35,8 +35,9 @@ const names=Object.fromEntries([...nameSource.matchAll(/"(\w+)" to "([^"]+)"/g)]
 assert.equal(Object.keys(names).length,88);
 const moon={map:[uri(scenes+'lroc.jpg'),uri(scenes+'lola.png')],terrain:raw(scenes+'luna.bin')};
 const sky={stars,names,catalog:raw(scenes+'hip.bin'),galaxy:uri(scenes+'milkyway.jpg')};
-const files=['clouds.png','earth.jpg','lroc_color_2k.jpg',...fs.readdirSync(path.join(__dirname,'planet-maps','orbit')).filter(n=>/\.(png|jpg)$/.test(n)).sort().map(n=>'orbit/'+n)];
-const orbits={earthGrid:raw(maps+'height.bin'),textures:Object.fromEntries(files.map(k=>[k,uri(maps+k)]))};
+const files=['clouds.png','earth.jpg','lroc_color_2k.jpg',...fs.readdirSync(path.join(__dirname,'planet-maps','orbit')).filter(n=>n!=='sun.jpg'&&/\.(png|jpg)$/.test(n)).sort().map(n=>'orbit/'+n)];
+const planetDEM=Object.fromEntries(['mercury','mars','ring'].map(n=>[n,raw(maps+n+'.bin')]));
+const orbits={earthGrid:raw(maps+'height.bin'),planetDEM,textures:Object.fromEntries(files.map(k=>[k,uri(maps+k)]))};
 const notes=['Three','SpaceMaps','StarMap'].map(n=>utf(assets+'licenses/'+n+'.txt')).join('\n\n');
 const version=utf('app/build.gradle.kts').match(/versionName\s*=\s*"([^"]+)"/)[1];
 const data=JSON.stringify({code,list,moon,sky,orbits,notes,version}).replaceAll('<','\\u003c');

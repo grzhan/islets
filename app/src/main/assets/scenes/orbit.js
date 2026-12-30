@@ -101,17 +101,17 @@ scenes[114]=scenes[116]=function(k){
    m.rotation.y=PI;
    return m
  }
- function terminator(anchor,r,name){
+ function terminator(anchor,r,name,depth=.917,tint=0x0b1021,n=80){
    const yaw=group(anchor,name+'Yaw'),rise=group(yaw,name+'Rise');
    const shadow=luminous(0xffffff,.986);
    shadow.side=T.FrontSide;
-   const field=patch(rise,80,40,(u,v)=>{
+   const field=patch(rise,n,n/2,(u,v)=>{
      const a=tau*u,b=PI*v,x=sin(a)*sin(b),y=-cos(b),z=cos(a)*sin(b);
      const lit=clamp((x+.112)/.237);
-     const hue=rgb(0x0b1021,0x536687,.168*pow(max(0.,1.+min(x,0)),6));
-     return [x*r,y*r,z*r,hue,.917*(1-lit*lit*(3.-2.*lit))]
+     const hue=rgb(tint,0x536687,.168*pow(max(0.,1.+min(x,0)),6));
+     return [x*r,y*r,z*r,hue,depth*(1-lit*lit*(3.-2.*lit))]
    },shadow,2);
-   smoothJoin(field,80,40,true,true);
+   smoothJoin(field,n,n/2,true,true);
    field.userData.optics=[.06,.91,true];
    field.renderOrder=5;
    return {yaw,rise}
@@ -355,46 +355,69 @@ scenes[114]=scenes[116]=function(k){
    }
  }
  const ecliptic=group(root,'Ecliptic'),dial=group(ecliptic,'OrbitLines');
+ const fields=[[-2.271,.486,.91,.29],[-1.421,-.293,.63,-.41],[-.249,.297,1.16,-.33],
+   [.586,-.503,.66,.216],[1.218,.196,.88,.527],[1.946,-.379,1.08,.23],
+   [2.593,.424,.517,-.876],[3.068,-.197,1.03,-.736]];
  const sun=group(ecliptic,'SolarCrown'),sol=group(sun,'Sol');
- sphere(sol,.52,'Photosphere','orbit/sun.jpg',116,[.146,.936,true]);
- // Prominences. A ragged, feathered veil joins each pair of bright
- // footpoints. Neighboring loops fan out and reconnect below the limb.
- for(let i=0;i<17;i++){
-   const p=group(sol);
-   p.rotation.set(-.8+1.7*rnd(),i*2.39996,(rnd()-.5)*2.33);
-   const h=.021+.066*rnd()**1.4,w=.022+.041*rnd(),a=.044*(rnd()-.5);
+ const disc=group(sol,'SolarDisc'),fine=group(sol,'SolarFine');
+ sphere(disc,.52,'SolarAtlas','orbit/photosphere.jpg',52,[.247,.946,true]);
+ k.aura(disc,0,0,0,.658,0xff9c29,.52,.783,6,26);
+ k.aura(disc,0,0,0,.824,0xff5223,.117,.771,4,20);
+ sphere(fine,.52,'Photosphere','orbit/photosphere.jpg',172,[.338,.707,true]);
+ const flares=[];
+ // Attach each moving loop to its pair of magnetic footpoints. Rotation
+ // about local X aligns it with the long axis of its sunspot group.
+ fields.forEach(([lon,lat,size,tilt],i)=>{
+   const disk=group(fine);
+   disk.rotation.set(tilt,lon,lat,'YZX');
+   const arch=group(disk,'Prominence'+i,.516,0,0);
+   flares.push(arch);
+   const angle=i*2.39996,lean=.017*sin(angle+1);
    function flow(t,j){
-     const g=PI*t,l=sin(g);
-     const r=.513+h*l*(1.01-.37*j)+.004*l*sin(16*t+j);
-     return [r,w*(.86+.33*l-.123*j)*cos(g)+a*l*l,.012*sin(2*g+j)*l+a*l+.021*l*(j-.5)]
+     const b=PI*t,l=sin(b),q=cos(b),drift=sin(11*t+2*j+angle);
+     const d=l*(.094-.031*j+.006*drift+.002*sin(31*t+3*j))-.006;
+     const a=.048*q*(1+.58*l-.094*j)+.011*l*sin(4*t+j*.673+angle);
+     const f=lean*l+.018*sin(2*b+1.12*j+angle)*l+.022*l*(j-.41);
+     return [d*size,a*size,f*size]
    }
-   const veil=luminous(0xffffff,.766);
-   patch(p,24,12,(u,v)=>{
-     const t=v*1.7-.2;
-     const alpha=pow(sin(PI*v),.482)*(.527+.354*cos(4*u+17*v));
-     return [...flow(u,t),rgb(0xff4a0b,0xffba25,v),alpha]
+   const veil=luminous(0xffffff,.89);
+   const chart=patch(arch,46,19,(u,v)=>{
+     const strand=v*1.64-.242;
+     const beam=.385+.251*cos(4*u+54*v)+.175*sin(6*v-19*u+angle)+.068*sin(83*u+v);
+     const alpha=pow(max(0,sin(PI*v)),.482)*beam;
+     const hot=clamp(v*.513+.405*beam+.213*cos(5*u));
+     return [...flow(u,strand),rgb(0xe6380a,0xffb21c,hot),alpha]
    },veil,2);
-   for(let j=0;j<3;j++){
-     const rail=Array.from({length:13},(_,n)=>flow(n/12,j*.421));
-     sweep(p,rail,u=>(.00064+.0016*abs(cos(PI*u)))*(.81+.357*cos(j+16*u)),
-       u=>rgb(0xff721a,0xffe672,.32+.292*cos(j+u*12)+.26*abs(cos(PI*u))),2,21,5)
+   chart.userData.optics=[.092,.911,false];
+   for(let j=0;j<7;j++){
+     const rail=Array.from({length:27},(_,n)=>flow(n/26,j*.194-.091));
+     sweep(arch,rail,u=>(.00052+.00127*abs(cos(PI*u)))*(.767+.313*cos(j+16*u+angle))*size,
+       u=>rgb(0xf85311,0xffe897,.34+.307*cos(4*j+u*12+angle)+.256*abs(cos(PI*u))),2,33,5)
+   }
+   for(let j=0;j<8;j++){
+     const a=(j%2===0?.041:-.043)*size,b=(j-3.5)*.006*size;
+     const h=(.011+.044*(.5+.5*sin(angle+j*17.79)))*size;
+     const path=[[-.004,a,b],[h*.72,a*.86,b+.007],[h,a*.756,b+.011],[h*.93,a*.461,b+.017]];
+     sweep(arch,path,t=>.00139*(1.01-t),t=>rgb(0xffdd63,0xe94e12,t),2,8,4)
+   }
+ });
+ // Tangled, fine spicules over the quiet surface. Batch them into one
+ // opaque draw. Slightly curve each bundle away from the local normal.
+ for(let i=0;i<587;i++){
+   const a=2.399963*i,h=Math.asin((2*i+1)/587-1);
+   const g=group(fine);g.rotation.set(0,a,h);
+   const d=.006+.021*rnd()**2,tilt=rnd()-.5;
+   for(let j=-1;j<=1;j++){
+     const y=.0041*j;
+     const w=d*(1-.211*abs(j));
+     const path=[[.518,y,0],[.52+w*.619,y+w*.15,w*tilt*.52],[.52+w,y+w*.352,w*tilt]];
+     sweep(g,path,q=>.00155*(1.04-q),u=>rgb(0xffc656,0xf14f0c,u*.57+.227*abs(j)),2,3,3)
    }
  }
- // Fine chromospheric spicules, several hundred short clusters at
- // nearly equal solid angle instead of spikes concentrated at the poles.
- for(let j=0;j<621;j++){
-   const a=2.4*j,h=Math.asin(2*j/621-1);
-   const g=group(sol);
-   g.rotation.set(0,a,h);
-   const d=.006+.014*rnd()**2;
-   for(let i=-1;i<=1;i++){
-     stick(g,[.517,i*.003,0],[.52+d*(1-.232*abs(i)),i*.003+.29*d,.003],.0019,.00011,
-       i===0?0xffc645:0xff8510,2,4)
-   }
- }
- k.aura(sol,0,0,0,.584,0xff9525,.328,.89,9,52);
- k.aura(sol,0,0,0,.746,0xff5b18,.184,.74,10,48);
- k.aura(sol,0,0,0,.937,0xf94e1f,.062,.71,7,32);
+ k.aura(fine,0,0,0,.591,0xff731e,.219,.883,9,52);
+ k.aura(fine,0,0,0,.747,0xf85318,.146,.746,9,44);
+ k.aura(fine,0,0,0,.903,0xec3d18,.046,.74,6,32);
+
  const belt=group(dial,'Belt');
  for(let i=0;i<318;i++){
    const a=i*2.39969,r=2.167+.165*rnd(),w=.006+.019*rnd()**3;
@@ -406,81 +429,453 @@ scenes[114]=scenes[116]=function(k){
  const names=['Mercury','Venus','Home','Mars','Jupiter','Saturn','Uranus','Neptune'];
  const distance=[.821,1.138,1.564,1.968,2.741,3.876,4.937,5.55];
  const radii=[.096,.138,.148,.114,.337,.291,.207,.198];
- const closeup=[3.541,3.541,2.34,3.541,2.134,1.532,2.156,2.414];
+ const closeup=[3.541,3.541,2.34,3.541,2.134,1.532,2.004,2.28];
+ const obliquity=[.034,177.36,-23.44,-25.19,3.13,-26.73,97.77,-28.32];
+ const flat=[1,1,.997,.994,.935,.902,.977,.983];
  const tracks=[],moons=[];
+ // Keep the close-up terrain out of the full dial. The fine grid is
+ // registered to the VTAD color projection offline, including the seam.
+ function landscape(p,r,i){
+   if(i===2)return earthMesh(r,240)(p,'Home','day',[.698,.303,true]);
+   const name=files[i],wind=i===1||i>=6?'-weather':'';
+   const file='orbit/'+name+wind+'.jpg';
+   if(i!==0&&i!==3){
+     const shade=i===1?[.651,.298,true]:i===5?[.614,.219,true]:[.771,.246,true];
+     return sphere(p,r,names[i],file,i<6?154:144,shade)
+   }
+   const field=s.terrain?.[name]||Uint8Array.from(atob(window.CONFIG.planetDEM[name]),q=>q.charCodeAt(0));
+   if(field.length!==720*361)throw Error('Invalid relief for '+name);
+   const cols=240,rows=120,geo=new T.SphereGeometry(r,cols,rows);
+   const pos=geo.attributes.position;
+   const height=(x,y)=>{
+     const a=field[clamp(y,0,360)*720+(x+720)%720];
+     return i===0?(a*45-6000)*3.72/2439700:(a*125-9000)*1.52/3389500
+   };
+   for(let y=0;y<=rows;y++)for(let x=0;x<=cols;x++){
+     const j=y*(cols+1)+x;
+     const k=1+height(3*x,3*y);
+     pos.setXYZ(j,pos.getX(j)*k,pos.getY(j)*k,pos.getZ(j)*k)
+   }
+   geo.computeVertexNormals();
+   const n=geo.attributes.normal,tangent=vec(),up=vec(),unit=vec();
+   // The surface normals preserve ridges between vertices by sampling
+   // the 0.5 degree slope, with a smooth pole transition.
+   for(let y=1;y<rows;y++)for(let x=0;x<=cols;x++){
+     const j=y*(cols+1)+x,lat=PI*(.5-y/rows),lon=tau*(x/cols-.5);
+     const east=(height(3*x+1,3*y)-height(3*x-1,3*y))/(rad*max(.146,cos(lat)));
+     const north=(height(3*x,3*y-1)-height(3*x,3*y+1))/rad;
+     tangent.set(-sin(lon),0,-cos(lon));
+     up.set(-sin(lat)*cos(lon),cos(lat),sin(lat)*sin(lon));
+     unit.fromBufferAttribute(n,j).addScaledVector(tangent,-.781*east).addScaledVector(up,-.781*north).normalize();
+     n.setXYZ(j,unit.x,unit.y,unit.z)
+   }
+   const body=surface(p,geo,names[i],file,[.759,.181,true]);
+   return smoothJoin(body,rows,cols,false,true)
+ }
+ const ease=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)};
+ // Periodic value noise in longitude. Place the shear before the last
+ // octaves so that the ribbons carry small-scale hooks along their edges.
+ const currents=[0,3.687,.917,.612,1.292,1.036,-.694,2.163];
+ const fieldSeed=new Float32Array(256*256);
+ for(let n=0,x=33613;n<fieldSeed.length;n++){
+   x=(Math.imul(x,1664525)+1013904223)>>>0;
+   fieldSeed[n]=x/2147483648-1
+ }
+ function curl(u,v,bands,layers){
+   const x=u*bands,y=v*layers,i=Math.floor(x),j=Math.floor(y);
+   const p=(i%bands+bands)%bands,q=(p+1)%bands;
+   const a=(j&255)*256,b=((j+1)&255)*256;
+   const f=x-i,g=y-j,w=f*f*(3-2*f),d=g*g*(3-2*g);
+   return (1-d)*((1-w)*fieldSeed[a+p]+w*fieldSeed[a+q])+
+     d*((1-w)*fieldSeed[b+p]+w*fieldSeed[b+q])
+ }
+ let vaporGrid;
+ function winds(g,r,i){
+   const dye=luminous(0xffffff,.968);dye.side=T.FrontSide;
+   // The bright deep atmosphere is part of the colour map. Only the
+   // translucent high-altitude haze turns at a second angular velocity.
+   dye.map=k.mapTile(448,224,(u,v)=>{
+     const lat=(v-.5)*PI,belt=cos(lat),polar=abs(sin(lat)),lon=tau*u;
+     const join=ease(.001,.19,belt);
+     const offset=cos(3*lon+3*sin(3*lat))+sin(2*lon-7*lat);
+     const x=u+.167*sin(5*lat+1.63*i+.17*offset)+.461*i;
+     let y=v+.0061*belt*offset;
+     const drift=curl(x,y+.23*i,9,26);
+     y+=.0091*drift;
+     const plume=curl(x+.017*drift,y,26,71);
+     y+=.0049*plume;
+     const eddy=curl(x,y,57,156);
+     const stripe=sin(81*y+1.313*drift+1.49*sin(21*lat));
+     const cloud=clamp(.51+.573*drift+.364*plume+.199*eddy+.126*stripe);
+     if(i===3){
+       const ice=ease(.862,.996,polar+.028*eddy)*(.387+.124*plume*join);
+       return [237,187+53*polar,149+94*polar,ice+.111*cloud*cloud*join]
+     }
+     const depth=cloud*cloud*join;
+     if(i===1)return [102,49,26,.255*depth];
+     if(i===6)return [21,85,101,.218*depth];
+     if(i===7)return [19,29,94,.244*depth];
+     return [116+32*cloud,76+39*cloud,58+28*cloud,(i===5?.183:.13)*depth]
+   });
+   let layer;
+   if(vaporGrid)layer=mesh(g,vaporGrid,dye);
+   else{
+     layer=patch(g,136,68,(u,v)=>{
+       const a=tau*u,h=v*PI;
+       return [sin(a)*sin(h),-cos(h),cos(a)*sin(h)]
+     },dye);
+     smoothJoin(layer,136,68,true,true);
+     vaporGrid=layer.geometry
+   }
+   const R=r*(i===3?1.0079:1.00187);
+   layer.scale.set(R,R*flat[i],R);
+   layer.userData.optics=[.244,.684,true];
+   layer.renderOrder=3;layer.name='Strata'+i
+ }
+ // Narrow annuli fall well below a pixel at oblique viewing angles.
+ // Preserve their integrated optical density during minification.
+ function annulus(paint){
+   const map=k.mapTile(1024,256,paint);
+   map.minFilter=T.LinearMipmapLinearFilter;map.generateMipmaps=true;
+   map.anisotropy=4;map.needsUpdate=true;
+   return map
+ }
+ function ringLight(i){
+   const a=obliquity[i]*rad,px=i===5?-.653:-.733,py=i===5?.634:.424;
+   return vec(px*cos(a)+py*sin(a),py*cos(a)-px*sin(a),i===5?.431:.531).normalize()
+ }
+ // One radial scattering profile drives both the visible rings and the
+ // shadows on the planet. Evaluate the ray in the ring plane, accounting
+ // for Saturn's oblateness in the planet-on-ring direction.
+ function cassini(g,r){
+   const tab=s.terrain?.ring||Uint8Array.from(atob(window.CONFIG.planetDEM.ring),q=>q.charCodeAt(0));
+   if(tab.length!==4096)throw Error('Incomplete ring profile');
+   const light=ringLight(5);
+   const projected=vec(light.x,light.y/flat[5],light.z).normalize();
+   const inner=1.232,outer=2.331;
+   const dust=(t,k)=>{
+     const i=clamp(Math.floor(t*1024),0,1023);
+     return tab[i*4+k]
+   };
+   const split=t=>1-.706*Math.exp(-576*abs(t-.834))-.497*Math.exp(-447*abs(t-.953))-
+     .263*Math.exp(-218*abs(t-.328));
+   function ringTint(u,v){
+     const d=inner+(outer-inner)*u,a=v*tau;
+     const reach=-d*(sin(a)*projected.x+cos(a)*projected.z);
+     const shadow=reach>0?1-ease(.89,1.056,d*d-reach*reach):0;
+     const pale=.852+.094*sin(193*u+.371*cos(u*116))+.047*sin(842*u)+.031*sin(51*u);
+     const hue=(1-.784*shadow)*pale;
+     const ice=sqrt(clamp(dust(u,3)/255));
+     return [dust(u,0)*hue+3*shadow,dust(u,1)*hue*.954+7*shadow,
+       dust(u,2)*hue*(.986-.107*ice)+16*shadow,clamp(dust(u,3)/255*split(u))]
+   }
+   const satin=luminous(0xffffff,.989);
+   satin.map=annulus(ringTint);
+   const disc=patch(g,6,234,(u,v)=>around(v*tau,r*(inner+(outer-inner)*u),0),satin);
+   smoothJoin(disc,6,234,false);
+   disc.renderOrder=7;
+   disc.userData.optics=[.464,.644,false];
+   disc.name='RingDust';
+
+   const coat=luminous(0xffffff,.984);
+   coat.side=T.FrontSide;
+   coat.map=k.mapTile(724,326,(u,v)=>{
+     const a=u*tau,h=v*PI,x=sin(a)*sin(h),z=cos(a)*sin(h),y=-cos(h)*flat[5];
+     const depth=-y/light.y;
+     if(depth<=0)return [29,26,42,0];
+     const b=x+depth*light.x,c=z+depth*light.z;
+     const t=(sqrt(b*b+c*c)-inner)/(outer-inner);
+     const reaches=sqrt(1+(1/(flat[5]*flat[5])-1)*light.y*light.y);
+     const visible=ease(-.021,.116,(x*light.x+y*light.y/flat[5]**2+z*light.z)/reaches);
+     const cover=dust(t,3)/255*split(t)*ease(0,.022,t)*(1-ease(.966,1,t));
+     return [45,30,44,.814*visible*cover]
+   });
+   const R=1.0027*r;
+   const band=patch(g,132,66,(u,v)=>{
+     const a=u*tau,b=v*PI;
+     return [R*sin(a)*sin(b),-R*flat[5]*cos(b),R*cos(a)*sin(b)]
+   },coat);
+   smoothJoin(band,132,66,true,true);
+   band.userData.optics=[.051,.908,true];
+   band.renderOrder=6;
+   band.name='RingShadow'
+ }
+ // The ice giants have narrow, separated rings and diffuse dust sheets.
+ // Positions are from the PDS Ring-Moon Systems Node. The ribbons are
+ // wider in this miniature. Neptune's rings share a radial compression.
+ function iceRings(g,r,i){
+   const ice=i===6;
+   const low=ice?31100:40100,high=ice?52400:63700;
+   const scale=ice?1/25559:.622/24764;
+   const lanes=ice?[
+     // Centre, apparent Gaussian half width, optical weight, eccentricity.
+     [36639,1437,.022,0],[39600,1291,.057,0],
+     [41838,66,.293,.00102],[42234,82,.328,.0019],[42571,72,.27,.00106],
+     [44718,119,.462,.00076],[45661,94,.381,.000442],
+     [47176,78,.287,0],[47627,89,.359,.001092],[48300,102,.506,0],
+     [50024,71,.161,0],[51149,141,.695,.00794]
+   ]:[
+     [42000,1087,.081,0],[53200,197,.266,0],[55200,1822,.059,0],
+     [57200,399,.088,0],[61953,147,.075,0],[62933,186,.38,0]
+   ];
+   const light=ringLight(i);
+   const sunDir=vec(light.x,light.y/flat[i],light.z).normalize();
+   const mat=luminous(0xffffff,.97);
+   mat.map=annulus((u,v,rand)=>{
+     const km=low+u*(high-low),a=v*tau,d=km*scale;
+     const ray=-d*(sin(a)*sunDir.x+cos(a)*sunDir.z);
+     const dark=ray>0?1-ease(.932,1.086,d*d-ray*ray):0;
+     const dust=(ice?.021:.013)*ease(0,.15,u)*ease(1,.059,u);
+     let w=dust,p=0;
+     for(const [R,width,weight,e] of lanes){
+       const warp=R===62933?74*sin(7*a):R===48300?31*sin(2*a):0;
+       const off=km-R+e*R*cos(a+.917*p)+warp;
+       const q=off/width;
+       if(abs(q)<3.7)w+=weight*Math.exp(-q*q*.831);
+       p++
+     }
+     const haze=.89+.068*sin(.00281*km)+.116*rand();
+     const I=(1-.676*dark)*haze;
+     return [I*(ice?157:189),I*(ice?197:188),I*221,clamp(1.23*w*(.872+.234*rand()))]
+   });
+   const plane=patch(g,5,304,(u,v)=>around(v*tau,r*scale*(low+u*(high-low)),0),mat);
+   smoothJoin(plane,5,304,false);
+   plane.name=ice?'Epsilon':'Adams';
+   plane.userData.optics=[.194,.776,false];plane.renderOrder=7;
+   if(!ice){
+     const arcs=group(g,'NeptuneArcs');
+     const bright=luminous(0xffffff,.936);
+     // Embed the five concentrated arcs in a single rotating chart.
+     const beam=patch(arcs,6,134,(u,v)=>{
+       const deg=44*v-6;
+       let light=0;
+       for(const [a,size,power] of [[0,3.2,.79],[10.7,1.31,.618],[14.39,.98,.536],[26.39,1.4,.475],[33.69,.99,.323]])
+         light+=power*Math.exp(-(((deg-a)/size)**2));
+       const h=sin(u*PI);
+       const point=around(deg*rad,(62933+586*(u-.5))*scale*r,0);
+       return [...point,rgb(0x719ec7,0xbdd8ec,h),light*h]
+     },bright,2);
+     beam.userData.optics=[.342,.668,false];beam.renderOrder=8;
+     return arcs
+   }
+ }
+ // A slim, double-sided scale belongs to the plane of the outer
+ // orbit. Even at conjunction its inner lip clears Neptune's atmosphere.
+ function graduatedRim(g){
+   turn(g,0,0,0,[[5.769,-.019],[5.781,-.034],[5.826,-.034],[5.842,-.018],
+     [5.842,.018],[5.826,.034],[5.781,.034],[5.769,.019],[5.769,-.019]],ink,1,352);
+   for(const y of [-.026,.026]){
+     ring(g,0,y,0,5.775,.0096,0xc49c64,3,352,6);
+     ring(g,0,y,0,5.832,.011,0xe6b46e,3,352,6)
+   }
+   for(let t=0;t<180;t++){
+     const a=tau*t/180,heavy=t%15===0,middle=t%5===0;
+     const w=heavy?.167:middle?.083:.036;
+     const tooth=box(g,...around(a,5.801,0),w,heavy?.079:.063,heavy?.048:.018,
+       heavy?champagne:middle?0x8197aa:0x415169,heavy?2:1,0);
+     tooth.rotation.y=a;
+     if(!heavy)continue;
+     const gem=group(g,'',...around(a,5.801,0));
+     gem.rotation.y=a;
+     box(gem,0,0,0,.068,.084,.068,gold,3,0).rotation.y=PI*.25;
+     oval(gem,0,0,0,.028,.057,.028,t%45?0xffd596:glow,2,12)
+   }
+ }
+ const trails=[];
+ function spaceAround(i,r){
+   return r*(i===5?2.37:i===6?1.756:i===2?1.771:1.103)+.022
+ }
+ function guideArc(p,i,R,r,active=false){
+   const gap=2*Math.asin(spaceAround(i,r)/(2*R));
+   const path=new T.TorusGeometry(R,active?.01243:.00664,7,166+i*9,tau-2*gap);
+   const line=mesh(p,path,active?0xffbd64:i<4?0x677f91:0x557590,active?2:1);
+   line.rotation.set(.5*PI,-gap,0,'YXZ')
+ }
+ function trail(p,i,R,r){
+   const path=group(p,'Trail'+i);
+   const hue=[0xe8d2b4,0xffb76e,0x67cef9,0xff8551,0xffba77,0xffdfa8,0x5fe7ef,0x759dff][i];
+   guideArc(path,i,R,r);
+   const start=2*Math.asin((spaceAround(i,r)+.025)/(2*R));
+   const length=.614+.055*i;
+   const glow=luminous(0xffffff,.949);
+   const brush=patch(path,56,8,(u,v)=>{
+     const a=.5*PI-start-length*u;
+     const w=(v-.5)*(.086+.0037*i)*(1-u*.953);
+     const alpha=(1-u)*pow(max(0,sin(PI*v)),1.381)*(.704+.148*cos(tau*u));
+     return [...around(a,R+w,.0031),rgb(0xeffcf6,hue,clamp(3.11*u+.391)),alpha]
+   },glow,2);
+   brush.userData.optics=[.063,.926,false];
+   for(let j=0;j<3;j++){
+     const d=.0161-.00321*j;
+     const angle=.5*PI-start-length*(.121+.091*j);
+     oval(path,...around(angle,R,.003),d,d,d,hue,2,8)
+   }
+   trails.push(path)
+ }
+ // Fit perspective exactly rather than guessing from pitch. For each
+ // frustum side, project its normal onto the plane of each orbit. The
+ // farthest point of a circle is radius times the projected length.
+ function distanceToFit(yaw,pitch,tilt){
+   const q=1/(.936*Math.tan(18.5*rad)),h=q/view.aspect;
+   const sy=sin(yaw),cy=cos(yaw),sp=sin(pitch),cp=cos(pitch);
+   const st=sin(tilt),ct=cos(tilt);
+   let fit=0;
+   function extent(a,R,r){
+     const x=-sin(a),y=cos(a)*ct,z=cos(a)*st;
+     const forward=abs(x*sy*cp+y*sp+z*cy*cp);
+     const right=abs(x*cy-z*sy),up=abs(-x*sy*sp+y*cp-z*cy*sp);
+     const vertical=R*sqrt(max(0,1+q*q-(forward-q*up)**2))+r*sqrt(1+q*q);
+     const horizontal=R*sqrt(max(0,1+h*h-(forward-h*right)**2))+r*sqrt(1+h*h);
+     fit=max(fit,vertical,horizontal)
+   }
+   extent(tracks[7].plane.rotation.z,5.807,.063);
+   for(let i=0;i<8;i++){
+     const width=i===5?2.331:i===6?1.748:i===2?1.736:1.078;
+     extent(tracks[i].plane.rotation.z,distance[i],radii[i]*width)
+   }
+   return fit
+ }
+ // Cast the moons' shadows onto the oblate cloud tops. Work in the
+ // unit sphere obtained by undoing the polar compression. Rotate a
+ // feathered cap to the near ray intersection and stretch it towards
+ // the projected light as the ray approaches the limb.
+ const transits=[];
+ function eclipse(family,j,r,d,rm,moon){
+   const light=ringLight(4);
+   light.y/=flat[4];light.normalize();
+   const cap=group(family);
+   cap.scale.set(r,r*flat[4],r);
+   const yaw=group(cap,'Transit'+j);
+   const rise=group(yaw,'TransitRise'+j);
+   const roll=group(rise,'TransitRoll'+j,1.0037,0,0);
+   const ink=luminous(0xffffff,.971);
+   const disc=patch(roll,13,42,(u,v)=>{
+     const w=1.19*u*rm/r,a=tau*v;
+     const alpha=(1-ease(.481,1,u))*(.96-.132*u);
+     return [-w*w*.5,w*cos(a),w*sin(a),rgb(0x160f1c,0x4d3441,u*u),alpha]
+   },ink,2);
+   smoothJoin(disc,13,42,false);
+   disc.userData.optics=[.041,.889,false];disc.renderOrder=4;
+   const step=()=>{
+     const a=moon.rotation.y,mx=d*cos(a),mz=-d*sin(a);
+     const dot=mx*light.x+mz*light.z;
+     const disc=1-d*d+dot*dot;
+     const show=dot>0&&disc>.014;
+     yaw.visible=show;
+     if(!show)return;
+     const mu=sqrt(disc),reach=dot-mu;
+     const x=mx-reach*light.x,y=-reach*light.y,z=mz-reach*light.z;
+     const h=Math.hypot(x,z);
+     yaw.rotation.y=Math.atan2(-z,x);
+     rise.rotation.z=Math.atan2(y,h);
+     const a0=light.z*x-light.x*z;
+     const a1=light.y*h*h-y*(light.x*x+light.z*z);
+     roll.rotation.x=Math.atan2(a0,a1);
+     const fade=ease(.117,.391,mu);
+     roll.scale.set(fade*fade,fade/max(.588,mu),fade)
+   };
+   transits.push(step)
+ }
+ let companion;
  function satellite(p,name,r,d,theta,velocity,shade,map){
    const pivot=group(p,name);
    const satellite=group(pivot,'',d,0,0);
-   if(map)sphere(satellite,r,'Satellite',map,56,[.86,.226,true]);
-   else{
-     const rocky=patch(satellite,32,16,(u,v)=>{
+   if(map){
+     luna(satellite,r,'Satellite');
+     companion={pivot,...terminator(satellite,r*1.017,'Companion',.806,0x151425,42)}
+   }else{
+     const rough=name==='Cordelia'||name==='Ophelia';
+     const n=rough?26:48,m=n/2;
+     const ion=name==='Galilean0',ice=name==='Galilean1',mist=name==='Titan';
+     const rng=rnd()*tau;
+     const rocky=patch(satellite,n,m,(u,v)=>{
        const a=tau*u,h=(v-.5)*PI,l=sin(a)*cos(h),b=sin(h),f=cos(a)*cos(h);
-       const g=.46+.19*sin(l*7+b*4+3*f)+.16*cos(b*27-f*6)+.21*rnd();
-       return [r*l,b*r,f*r,rgb(shade[0],shade[1],g)]
-     },0xffffff,0);
-     smoothJoin(rocky,32,16,true,true)
+       const q=.49*sin(l*7+b*4+f*3+rng)+.351*cos(12*b-f*6)+.203*sin(21*l+b*11);
+       const db=1+(rough?.137:mist?.001:.008)*q;
+       return [r*l*db,b*r*db*(rough?.831:1),f*r*db*(rough?.902:1)]
+     },new T.MeshPhongMaterial({color:0xffffff,shininess:12,specular:0x13161b}));
+     smoothJoin(rocky,n,m,true,true);
+     const tint=color(shade[0]),high=color(shade[1]);
+     const pale=mist?0xffdda3:ice?0xfff9dd:0xf2efe6;
+     const painted=k.mapTile(192,96,(u,v,rand)=>{
+       const a=tau*u,h=PI*(v-.5),b=sin(h),z=cos(a)*cos(h);
+       const warp=curl(u+cos(h*4+rng)*.061,v+rng,11,12);
+       const trace=curl(u,v+.012*warp,29,28);
+       const crater=clamp(.831*cos(a*5+sin(h*17))+.32*trace);
+       const f=(.517*warp+.257*trace+.141*(rand()-.5))*cos(h);
+       let r=tint.clone().lerp(high,clamp(.517+f));
+       if(ice){
+         const gap=abs(sin(7*b+9*z+1.63*warp)*cos(21*z+13*b+trace));
+         r.lerp(color(pale),.373).lerp(color(0x784737),.814*(1-ease(0,.14,gap))*cos(h))
+       }else if(ion){
+         const plume=ease(.33,.756,trace+.513*crater);
+         r.lerp(color(0xffed99),.346).lerp(color(0x683315),.831*plume*cos(h))
+       }else if(mist){
+         r.lerp(color(pale),clamp(.374+.322*b+.191*sin(18*b+warp*.6)))
+       }else r.lerp(color(pale),clamp((abs(b)-.746)*1.45+f*.416));
+       r.convertLinearToSRGB();
+       return [255*r.r,255*r.g,255*r.b]
+     });
+     rocky.material.map=rocky.material.emissiveMap=painted;
+     rocky.material.emissive.setHex(0x636363);
+     rocky.userData.optics=[.758,.187,true];
+     rocky.name='Skin'+name;
+     if(mist)k.aura(satellite,0,0,0,r*1.097,0xffaf54,.237,.866,4,22)
    }
-   moons.push({pivot,theta,velocity})
+
+   moons.push({pivot,theta,velocity});
+   return pivot
  }
  for(let i=0;i<8;i++){
    const R=distance[i],r=radii[i];
    const angle=[7,3.39,0,1.85,1.3,2.49,.77,1.77][i]*rad;
    const guide=group(dial);
    guide.rotation.z=angle;
-   ring(guide,0,0,0,R,.00664,i<4?0x677f91:0x557590,1,128+i*9,5);
-   const major=i===7?120:8;
-   for(let j=0;j<major;j++){
-     const a=tau*j/major;
-     if(i===7){
-       const radial=j%10===0;
-       const w=radial?.109:.036;
-       const tooth=box(guide,...around(a,R+.047+w*.5,0),radial?.018:.008,.014,w,radial?champagne:slate,radial?2:1,0);
-       tooth.rotation.y=a
-     }else{
-       const w=j%2?.0098:.014;
-       oval(guide,...around(a,R,0),w,w,w,j%2?0x89a5bd:gold,1,8)
-     }
+   if(i===7)graduatedRim(guide);
+   else if(i<5)for(let j=0;j<8;j++){
+     const a=tau*j/8,w=j%2?.0098:.014;
+     oval(guide,...around(a,R,0),w,w,w,j%2?0x89a5bd:gold,1,8)
    }
+
    const plane=group(ecliptic,'Plane'+i);
    plane.rotation.z=angle;
    const pivot=group(plane,'Orbit'+i);
+   trail(pivot,i,R,r);
    const planet=group(pivot,'Planet'+i,R,0,0);
    // Highlight the entire selected orbit. An extra ring around a
    // planet would eventually cut through the rings of its neighbour.
-   const mark=group(plane,'Mark'+i);
-   ring(mark,0,0,0,R,.01243,0xffbd64,2,128+i*9,7);
+   const mark=group(pivot,'Mark'+i);
+   guideArc(mark,i,R,r,true);
    for(let j=0;j<8;j++){
-     const a=tau*j/8;
+     const a=tau*(j+.5)/8;
      const bead=box(mark,...around(a,R,0),.036,.028,.036,0xffffc8,2,0);
      bead.rotation.y=a+.785398
    }
    // A fixed obliquity relative to the orbital plane, independent of
    // translation around the sun. Bodies turn about their own polar axes.
    const axis=group(planet,'Axis'+i);
-   axis.rotation.z=[.034,177.36,-23.44,-25.19,3.13,-26.73,97.77,-28.32][i]*rad;
+   axis.rotation.z=obliquity[i]*rad;
    const spin=group(axis,'Spin'+i);
-   const ball=sphere(spin,r,names[i],'orbit/'+files[i]+'.jpg',112,[.843,.246,true]);
-   const flat=[1,1,.997,.994,.935,.902,.977,.983][i];
-   ball.scale.y=flat;
+   const atlas=group(spin,'Disc'+i),hero=group(spin,'Detail'+i);
+   const low=sphere(atlas,r,names[i]+'Disc','orbit/'+files[i]+'.jpg',i>=4?64:44,[.761,.292,true]);
+   const ball=landscape(hero,r,i);
+   low.scale.y=ball.scale.y=flat[i];
+   const weather=i?group(i===2?spin:hero,'Weather'+i):null;
    if(i===2){
-     sphere(spin,r*1.014,'WaterClouds','clouds.png',88,[.686,.26,true],0xffffff,.78);
+     sphere(weather,r*1.014,'WaterClouds','clouds.png',100,[.686,.26,true],0xffffff,.78);
      satellite(planet,'Selene',.024,.231,-39,21,null,'lroc_color_2k.jpg')
    }
-   // A soft terminator on an independent spheroid. Hold the light
-   // direction steady as the high-resolution skin rotates under it.
-   const tint=[0x241c26,0x622517,0x071338,0x3a1224,0x231626,0x493626,0x063753,0x04103a][i];
-   const shell=luminous(0xffffff,.971);
-   shell.side=T.FrontSide;
-   const tilt=axis.rotation.z,dx=-.632*cos(tilt)+.395*sin(tilt),dy=.632*sin(tilt)+.395*cos(tilt);
-   const shadow=patch(axis,80,40,(u,v)=>{
-     const a=tau*u,h=(v-.5)*PI,x=sin(a)*cos(h),y=sin(h),z=cos(a)*cos(h);
-     const l=x*dx+y*dy+z*.665;
-     const w=clamp((.363-l)/.76);
-     const d=i===2?1.023:1.005;
-     return [x*d*r,y*r*d*flat,z*d*r,tint,.857*w*w*(3.-2.*w)]
-   },shell,2);
-   shadow.renderOrder=5;
-   smoothJoin(shadow,80,40,true,true);
+   if(i&&i!==2)winds(weather,r,i);
+   // Keep the shadow stationary in the lighting frame while the rock
+   // or cloud bands rotate underneath. Compensate for axial flattening
+   // in the incident light, not by spinning a non-spherical body.
+   const tint=[0x1b1c25,0x40212a,0x061633,0x391922,0x241628,0x352728,0x073241,0x081437][i];
+   const layer=group(axis);
+   const shellRadius=r*(i===2?1.021:i===0||i===3?1.012:1.0051);
+   layer.scale.set(shellRadius,shellRadius*flat[i],shellRadius);
+   const dark=terminator(layer,1,'Shadow'+i,.885,tint,60);
+
+   let thinRing,ringSystem;
    if(i===5){
      const first=r*1.232,last=r*2.331;
      const rings=new T.RingGeometry(first,last,192,5);
@@ -490,33 +885,49 @@ scenes[114]=scenes[116]=function(k){
        uv.setXY(n,clamp((dist-first)/(last-first)),.5)
      }
      const gap=surface(axis,rings,'Cassini','orbit/rings.png',[.871,.187,false],0xfff0cd,.981);
-     gap.rotation.x=PI*.5
+     gap.rotation.x=PI*.5;thinRing=gap;
+     ringSystem=group(axis,'SaturnRings');
+     cassini(ringSystem,r)
    }
    if(i===6){
-     for(const [m,w] of [[1.49,.0041],[1.573,.0014],[1.716,.0023]])
-       ring(axis,0,0,0,r*m,w,luminous(0xb6dce9,.423),0,136)
+     thinRing=group(axis,'UranusGuide');
+     for(const [m,w] of [[1.49,.0024],[1.573,.0012],[1.716,.0023]])
+       ring(thinRing,0,0,0,r*m,w,luminous(0x86b3c3,.369),0,104)
    }
    if(i!==0){
      const shade=[0,0xffb751,0x43a3fa,0xff8955,0xffcaab,0xf8db84,0x56f6e7,0x4796ff][i];
      const edge=k.aura(axis,0,0,0,r*1.063,shade,i===2||i>=6?.168:.072,.937,5,34);
-     edge.scale.y=flat
+     edge.scale.y=flat[i]
    }
    // Small satellite families are brought into view only on the close-up
    // to avoid intersections in the compressed orbit spacing of the dial.
-   let family;
-   if(i>=4&&i!==6){
+   let family,arcs;
+   if(i>=4){
      family=group(axis,'Family'+i);
      if(i===4){
        const tones=[[0x996439,0xf6d561],[0x81695a,0xfcf4d0],[0x332b2b,0xddccb9],[0x221f23,0xa28e80]];
-       for(let j=0;j<4;j++)satellite(family,'Galilean'+j,[.019,.017,.027,.024][j],r*(1.203+.206*j),j*124+15,39.7-j*9.34,tones[j])
+       for(let j=0;j<4;j++){
+         const radius=[.019,.017,.027,.024][j],dist=1.203+.206*j;
+         const moon=satellite(family,'Galilean'+j,radius,r*dist,j*124+15,39.7-j*9.34,tones[j]);
+         eclipse(family,j,r,dist,radius,moon)
+       }
      }else if(i===5)satellite(family,'Titan',.029,r*2.627,14,17.66,[0xd5852b,0xffda83]);
-     else satellite(family,'Triton',.0184,r*1.547,218,-14.89,[0xa99da7,0xffdfbf])
+     else if(i===6){
+       iceRings(family,r,i);
+       satellite(family,'Cordelia',r*.0083,r*49752/25559,59,25.61,[0x706b62,0xe7ded5]);
+       satellite(family,'Ophelia',r*.0196,r*53763/25559,261,22.47,[0x696560,0xe4cdb8])
+     }else{
+       arcs=iceRings(family,r,i);
+       const track=group(family);
+       track.rotation.z=.397;
+       satellite(track,'Triton',.0184,r*1.788,218,-14.89,[0xa99da7,0xffdfbf])
+     }
    }
    const speed=[39.48,26.53,20.37,16.47,10.27,7.34,4.74,3.23][i];
    const start=[-30,201,85,331,220,18,152,304][i];
    const spinRate=[6.84,4.82,10.16,9.69,16.34,15.72,12.43,11.11][i];
    const lon=[30,56,150,212,148,66,22,264][i];
-   tracks.push({plane,pivot,planet,spin,mark,family,speed,start,spinRate,lon})
+   tracks.push({plane,pivot,planet,spin,mark,family,speed,start,spinRate,lon,dark,hero,atlas,ringSystem,thinRing,weather,arcs})
  }
  return {
    fps:24,release,
@@ -528,23 +939,51 @@ scenes[114]=scenes[116]=function(k){
      sun.visible=!focus||chosen===0;
      sun.scale.setScalar(focus?6.3:1);
      sol.rotation.y=.081*t;
+     disc.visible=!focus;fine.visible=focus&&chosen===0;
+     if(fine.visible)flares.forEach((arm,i)=>{
+       const v=t*(.687+.052*i)+i*4.73;
+       arm.scale.x=.843+.257*sin(v)+.079*sin(2.49*v);
+       arm.rotation.x=.137*sin(.813*v)
+     });
      belt.rotation.y=.163*t;
      for(const {pivot,theta,velocity} of moons)pivot.rotation.y=(theta+t*velocity)*rad;
-     tracks.forEach(({plane,pivot,planet,spin,mark,family,speed,start,spinRate,lon},i)=>{
+     if(focus&&chosen===5)for(const step of transits)step();
+     tracks.forEach(({plane,pivot,planet,spin,mark,family,speed,start,spinRate,lon,dark,hero,atlas,ringSystem,thinRing,weather,arcs},i)=>{
        const active=chosen===i+1;
        plane.visible=!focus||active;
        mark.visible=active&&!focus;
+       trails[i].visible=!focus;
        if(family)family.visible=focus&&active;
        const yaw=focus?0:(start+t*speed)*rad;
        pivot.rotation.y=yaw;
        planet.rotation.y=-yaw;
        planet.position.x=focus?0:distance[i];
        planet.scale.setScalar(focus?closeup[i]/radii[i]:1);
-       spin.rotation.y=(lon+t*spinRate)*rad
+       spin.rotation.y=(lon+t*spinRate)*rad;
+       if(weather)weather.rotation.y=t*currents[i]*rad;
+       atlas.visible=!focus;hero.visible=focus&&active;
+       // Overview illuminates each planet from the centre of the dial.
+       // A fixed studio key is used when the Sun leaves the window.
+       if(thinRing)thinRing.visible=!focus;
+       if(ringSystem)ringSystem.visible=active&&focus;
+       if(arcs)arcs.rotation.y=(279+t*23.57)*rad;
+       const lx=focus?(i===5?-.653:-.733):-cos(yaw);
+       const ly=focus?(i===5?.634:.424):0;
+       const lz=focus?(i===5?.431:.531):sin(yaw);
+       const ob=obliquity[i]*rad;
+       const x=lx*cos(ob)+ly*sin(ob);
+       const y=(ly*cos(ob)-lx*sin(ob))/flat[i];
+       dark.yaw.rotation.y=Math.atan2(-lz,x);
+       dark.rise.rotation.z=Math.atan2(y,Math.hypot(x,lz));
+       if(i===2){
+         companion.yaw.rotation.y=Math.atan2(-lz,lx)-companion.pivot.rotation.y;
+         companion.rise.rotation.z=Math.atan2(ly,Math.hypot(lx,lz))
+       }
      });
-     const span=chosen===7||chosen===0?14.91:13.62;
-     const radius=focus?max(span,15.43/view.aspect):max(19.12/Math.min(view.aspect,1.412),19.21*abs(sin(.631+view.pitch+(s.tilt?.43633:0)))+1.44);
-     orbit([0,0,0],radius,view.yaw+.041,(focus?.211:.631)+view.pitch,37)
+     const yaw=view.yaw+.041,pitch=(focus?.211:.631)+view.pitch;
+     const span=chosen===7||chosen===0?14.91:chosen===6||chosen===8?14.44:13.62;
+     const radius=focus?max(span,15.43/view.aspect):distanceToFit(yaw,pitch,ecliptic.rotation.x);
+     orbit([0,0,0],radius,yaw,pitch,37)
    }
  }
 };

@@ -404,21 +404,70 @@ internal class MiniMotion(private val root:Entity) {
         rotate("WeatherVane",y=sin(.79f*t)*52.884f)
     }
 
+    // In scaled cloud coordinates Jupiter is a sphere. Cast the moon's
+    // centre along the lighting ray and use the nearer intersection.
+    private fun galilean(t:Float) {
+        val ob=OBLIQUITY[4]/DEG
+        val x=-.733f*cos(ob)+.424f*sin(ob)
+        val y=(.424f*cos(ob)+.733f*sin(ob))/POLAR_SCALE[4]
+        val length=sqrt(x*x+y*y+.531f*.531f)
+        val lx=x/length
+        val ly=y/length
+        val lz=.531f/length
+        for(j in 0..3){
+            val angle=(j*124f+15f+t*(39.7f-j*9.34f))%360f
+            rotate("Galilean$j",y=angle)
+            val d=1.203f+.206f*j
+            val mx=d*cos(angle/DEG)
+            val mz=-d*sin(angle/DEG)
+            val dot=mx*lx+mz*lz
+            val disc=1f-d*d+dot*dot
+            val hits=dot>0f&&disc>.014f
+            show("Transit$j",hits)
+            if(!hits)continue
+            val mu=sqrt(disc)
+            val reach=dot-mu
+            val nx=mx-reach*lx
+            val ny=-reach*ly
+            val nz=mz-reach*lz
+            val h=hypot(nx,nz)
+            rotate("Transit$j",y=atan2(-nz,nx)*DEG)
+            rotate("TransitRise$j",z=atan2(ny,h)*DEG)
+            val roll=atan2(lz*nx-lx*nz,ly*h*h-ny*(lx*nx+lz*nz))
+            rotate("TransitRoll$j",x=roll*DEG)
+            val fade=smooth((mu-.117f)/.274f)
+            size("TransitRoll$j",fade*fade,fade/max(.588f,mu),fade)
+        }
+    }
+
     private fun system(toy:MiniatureSession,t:Float) {
         val chosen=toy.d.n("planet").coerceIn(0,8)
         val focus=toy.d.b("focus")
         val tilt=toy.d.b("tilt",true)
         rotate("Ecliptic",x=if(tilt)25f else 0f)
         show("OrbitLines",!focus)
+        show("Cassini",!focus)
+        show("UranusGuide",!focus)
+        show("SaturnRings",focus&&chosen==6)
         show("SolarCrown",!focus||chosen==0)
+        show("SolarDisc",!focus)
+        show("SolarFine",focus&&chosen==0)
+        if(focus&&chosen==0)for(i in 0..7){
+            val v=t*(.687f+.052f*i)+i*4.73f
+            size("Prominence$i",.843f+.257f*sin(v)+.079f*sin(2.49f*v),1f,1f)
+            rotate("Prominence$i",x=.137f*sin(.813f*v)*DEG)
+        }
         size("SolarCrown",if(focus)6.3f else 1f)
         rotate("Sol",y=t*.081f*DEG%360f)
         if(!focus)rotate("Belt",y=t*.163f*DEG%360f)
         for(i in 0 until 8){
             val active=i+1==chosen
             show("Plane$i",!focus||active)
+            show("Disc$i",!focus)
+            show("Detail$i",focus&&active)
             show("Mark$i",active&&!focus)
-            if(i==4||i==5||i==7)show("Family$i",focus&&active)
+            show("Trail$i",!focus)
+            if(i>=4)show("Family$i",focus&&active)
             if(focus&&!active)continue
             val yaw=if(focus)0f else (ORBIT_START[i]+ORBIT_SPEED[i]*t)%360f
             rotate("Orbit$i",y=yaw)
@@ -426,12 +475,33 @@ internal class MiniMotion(private val root:Entity) {
             at("Planet$i",if(focus)0f else ORBIT_RADIUS[i],0f,0f)
             size("Planet$i",if(focus)CLOSE_UP[i]/BALL_RADIUS[i] else 1f)
             rotate("Spin$i",y=(LONGITUDE[i]+t*SPIN_RATE[i])%360f)
+            if(i==2||i>0&&focus)rotate("Weather$i",y=t*CLOUD_DRIFT[i]%360f)
+            val a=OBLIQUITY[i]/DEG
+            val lx=if(!focus)-cos(yaw/DEG) else if(i==5)-.653f else -.733f
+            val ly=if(!focus)0f else if(i==5).634f else .424f
+            val lz=if(!focus)sin(yaw/DEG) else if(i==5).431f else .531f
+            val x=lx*cos(a)+ly*sin(a)
+            val y=(ly*cos(a)-lx*sin(a))/POLAR_SCALE[i]
+            rotate("Shadow${i}Yaw",y=atan2(-lz,x)*DEG)
+            rotate("Shadow${i}Rise",z=atan2(y,hypot(x,lz))*DEG)
+            if(i==2){
+                val phase=(-39f+t*21f)%360f
+                rotate("Selene",y=phase)
+                rotate("CompanionYaw",y=atan2(-lz,lx)*DEG-phase)
+                rotate("CompanionRise",z=atan2(ly,hypot(lx,lz))*DEG)
+            }
         }
-        if(!focus||chosen==3)rotate("Selene",y=(-39f+t*21f)%360f)
         if(focus)when(chosen){
-            5->for(j in 0..3)rotate("Galilean$j",y=(j*124f+15f+t*(39.7f-j*9.34f))%360f)
+            5->galilean(t)
             6->rotate("Titan",y=(14f+t*17.66f)%360f)
-            8->rotate("Triton",y=(218f-t*14.89f)%360f)
+            7->{
+                rotate("Cordelia",y=(59f+t*25.61f)%360f)
+                rotate("Ophelia",y=(261f+t*22.47f)%360f)
+            }
+            8->{
+                rotate("NeptuneArcs",y=(279f+t*23.57f)%360f)
+                rotate("Triton",y=(218f-t*14.89f)%360f)
+            }
         }
     }
 
@@ -478,9 +548,12 @@ internal class MiniMotion(private val root:Entity) {
         // Kept in sync with orbit.js by tools/check-orbits.cjs.
         val ORBIT_RADIUS=floatArrayOf(.821f,1.138f,1.564f,1.968f,2.741f,3.876f,4.937f,5.55f)
         val BALL_RADIUS=floatArrayOf(.096f,.138f,.148f,.114f,.337f,.291f,.207f,.198f)
-        val CLOSE_UP=floatArrayOf(3.541f,3.541f,2.34f,3.541f,2.134f,1.532f,2.156f,2.414f)
+        val CLOSE_UP=floatArrayOf(3.541f,3.541f,2.34f,3.541f,2.134f,1.532f,2.004f,2.28f)
+        val OBLIQUITY=floatArrayOf(.034f,177.36f,-23.44f,-25.19f,3.13f,-26.73f,97.77f,-28.32f)
+        val POLAR_SCALE=floatArrayOf(1f,1f,.997f,.994f,.935f,.902f,.977f,.983f)
         val ORBIT_START=floatArrayOf(-30f,201f,85f,331f,220f,18f,152f,304f)
         val SPIN_RATE=floatArrayOf(6.84f,4.82f,10.16f,9.69f,16.34f,15.72f,12.43f,11.11f)
+        val CLOUD_DRIFT=floatArrayOf(0f,3.687f,.917f,.612f,1.292f,1.036f,-.694f,2.163f)
         val LONGITUDE=floatArrayOf(30f,56f,150f,212f,148f,66f,22f,264f)
         val ORBIT_SPEED=floatArrayOf(39.48f,26.53f,20.37f,16.47f,10.27f,7.34f,4.74f,3.23f)
     }

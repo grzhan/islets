@@ -146,26 +146,7 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
                     }
 
                 }
-                116->{
-                    val original=toy.rig
-                    for(focus in listOf(false,true,false))for(n in 0..8){
-                        toy.d.set("planet" to n,"focus" to focus,"tilt" to (n%2==0))
-                        animate(2.357f+n*.738f)
-                        check((0..7).count{visible("Mark$it")}==if(n==0||focus)0 else 1)
-                        check(visible("SolarCrown")==(!focus||n==0) && visible("OrbitLines")!=focus)
-                        for(p in 0..7){
-                            check(visible("Plane$p")==(!focus||n==p+1))
-                            if(p==4||p==5||p==7)check(visible("Family$p")== (focus && n==p+1))
-                            if(!focus||n==p+1){
-                                val pose=checkNotNull(part("Planet$p").components[TransformComponent::class.java])
-                                check((pose.scaleVector.x>2f)==focus)
-                                check((pose.position.x==0f)==focus)
-                            }
-                        }
-                        check(toy.rig===original)
-                    }
-                    part("Titan");part("Triton");part("Galilean3");part("Photosphere");part("Cassini")
-                }
+                116->checkOrrery(toy)
 
                 117->{
                     check(visible("Snack") && visible("Delight"))
@@ -259,4 +240,55 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
         windows.toList().asReversed().forEach {if(it.packageName==app.packageName)it.finish()}
         delay(580)
     }
+}
+
+private fun checkOrrery(toy:MiniatureSession){
+    val original=checkNotNull(toy.rig)
+    fun part(name:String)=checkNotNull(original.findEntity(name)){"Orrery $name"}
+    fun pose(name:String)=checkNotNull(part(name).components[TransformComponent::class.java])
+    fun visible(name:String)=part(name).selfEnabled
+    for(focus in listOf(false,true,false))for(n in 0..8){
+        toy.d.set("planet" to n,"focus" to focus,"tilt" to (n%2==0))
+        toy.draw(2.357f+n*.738f)
+        check((0..7).count{visible("Mark$it")}==if(n==0||focus)0 else 1)
+        check(visible("SolarCrown")==(!focus||n==0) && visible("OrbitLines")!=focus)
+        check(visible("SolarDisc")!=focus && visible("SolarFine")== (focus&&n==0))
+        check(visible("Cassini")!=focus && visible("UranusGuide")!=focus)
+        check(visible("SaturnRings")== (focus&&n==6))
+        for(p in 0..7){
+            check(visible("Plane$p")==(!focus||n==p+1))
+            check(visible("Disc$p")!=focus && visible("Trail$p")!=focus)
+            check(visible("Detail$p")== (focus&&n==p+1))
+            if(p>=4)check(visible("Family$p")== (focus && n==p+1))
+            if(!focus||n==p+1){
+                val node=pose("Planet$p")
+                check((node.scaleVector.x>2f)==focus)
+                check((node.position.x==0f)==focus)
+                pose("Shadow${p}Yaw");pose("Shadow${p}Rise")
+            }
+        }
+        if(focus){
+            val motion=when(n){
+                0->"Prominence4"
+                1->"Spin0"
+                3->"CompanionYaw"
+                7->"Cordelia"
+                8->"NeptuneArcs"
+                else->"Weather${n-1}"
+            }
+            val a=pose(motion).eulerAngles
+            toy.draw(12.401f)
+            check(a!=pose(motion).eulerAngles){"Inactive $motion"}
+            if(n==5){
+                toy.draw(4.78f)
+                check(visible("Transit0"))
+                check(pose("TransitRoll0").scaleVector.y>.1f)
+                toy.draw(11.216f)
+                check((0..3).none{visible("Transit$it")})
+            }
+        }
+        check(toy.rig===original)
+    }
+    for(name in listOf("Titan","Triton","Galilean3","Photosphere","RingDust",
+            "RingShadow","Adams","Epsilon","Ophelia","Strata1","WaterClouds"))part(name)
 }

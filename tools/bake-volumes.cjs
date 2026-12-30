@@ -36,7 +36,9 @@ function bake(id,variant){
  const make=new Function(read('kit')+'\n'+read(scenes[id])+'\nreturn studio;')();
  const lunarHeight=id===114||id===116?fs.readFileSync(path.join(assets,'scenes/luna.bin')):null;
  const earthHeight=lunarHeight?fs.readFileSync(path.join(__dirname,'planet-maps/height.bin')):null;
- const s=make(T,id,true,{season:variant,species:variant,lunarHeight,earthHeight});
+ const worlds=id===116?['mercury','mars','ring']:[];
+ const terrain=Object.fromEntries(worlds.map(n=>[n,fs.readFileSync(path.join(__dirname,'planet-maps',n+'.bin'))]));
+ const s=make(T,id,true,{season:variant,species:variant,lunarHeight,earthHeight,terrain});
  const g={asset:{version:'2.0',generator:'Islets miniature studio'},scene:0,scenes:[{nodes:[0]}],
    nodes:[],meshes:[],accessors:[],bufferViews:[],buffers:[{}],images:[],textures:[],
    samplers:[{magFilter:9729,minFilter:9729,wrapS:33071,wrapT:33071}],materials:[]};
@@ -148,7 +150,15 @@ function bake(id,variant){
  function part(m){
    const {p,n,uv,idx,tag}=rawMeshes.get(m);
    let tex=0;
-   if(detailed.has(m))tex=image(detailed.get(m));
+   if(detailed.has(m)){
+     tex=image(detailed.get(m));
+     // Opt in only on individual charts such as the orrery rings. Ordinary
+     // packed colour charts deliberately use linear, non-mipmapped samples.
+     if(m.material.map.minFilter===T.LinearMipmapLinearFilter){
+       if(g.samplers.length===1)g.samplers.push({...g.samplers[0],minFilter:9987});
+       g.textures[tex].sampler=1
+     }
+   }
    else if(tag){
      if(!textures.has(tag))textures.set(tag,image(fs.readFileSync(path.join(__dirname,'planet-maps',tag)),tag.endsWith('.png')?'image/png':'image/jpeg'));
      tex=textures.get(tag)
