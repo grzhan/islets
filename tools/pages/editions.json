@@ -1,0 +1,72 @@
+[
+  {
+    "id": 119,
+    "title": "今日要闻",
+    "desc": "一览今日新闻，按地区和频道筛选，点开看摘要或存到稍后读",
+    "category": 6,
+    "kind": "联网",
+    "kw": "头条 快讯 资讯 新闻 国内 国际 科技 财经 体育 文化 社会",
+    "tip": "「焦点」汇总要闻，「最新」按时间倒序。选择频道与地区，点标题看摘要、打开原文或加入稍后读。",
+    "edition": "preview"
+  },
+  {
+    "id": 120,
+    "title": "AI 重置福利",
+    "desc": "追踪 Gemini、GPT 和 Claude 的免费额度重置、发卡记录与下次预测",
+    "category": 6,
+    "kind": "联网",
+    "kw": "订阅 重置卡 赠送 Tibo ChatGPT Codex OpenAI Antigravity Claude Code WhenReset",
+    "tip": "查看 Gemini（Antigravity）、GPT（Codex）和 Claude 的公开额度重置、重置卡发放及下次预测。点平台可翻页或「只看发卡」，点记录查看适用范围和原帖。日期按头显本地时间显示，预告有待确认，历史预测可能变化。",
+    "edition": "preview"
+  },
+  {
+    "id": 121,
+    "title": "AI 任务",
+    "desc": "查看电脑上正在进行和今日已完成的会话，完成时提醒",
+    "category": 10,
+    "kind": "电脑配合",
+    "kw": "Codex ChatGPT Desktop DSH DeepSeek Harness Claude Code Antigravity 编程 助手 进度",
+    "tip": "在 Windows 端的浮岛互联中开启监测，配对后可查看 Codex 和 Antigravity 的会话数量。仅同步汇总信息，Claude Code 和 DSH 为试验支持。",
+    "edition": "preview"
+  },
+  {
+    "id": 17,
+    "title": "阅读书架",
+    "desc": "记下每本书读到的页码，下次打开时显示上次摘录",
+    "category": 1,
+    "kind": "离线",
+    "kw": "",
+    "tip": "录入书名与总页数，点「记录页码」更新进度。右侧摘录区可以写下一段原文或感想。",
+    "edition": "legacy"
+  },
+  {
+    "id": 95,
+    "title": "灯塔点灯",
+    "desc": "点一盏灯会改变相邻灯的状态，尝试点亮整座灯塔",
+    "category": 9,
+    "kind": "离线",
+    "kw": "",
+    "tip": "点一下会同时翻转自身与上下左右的灯。卡住时点「提示」看一个可行步骤。",
+    "edition": "legacy"
+  },
+  {
+    "id": 97,
+    "title": "二十四点",
+    "desc": "用四个数字和四则运算凑出 24，可查看一种解法",
+    "category": 9,
+    "kind": "离线",
+    "kw": "",
+    "tip": "依次点数字、运算符、第二个数字，每步结果会回到牌面。点「解法」查看一种解法。",
+    "edition": "legacy"
+  },
+  {
+    "id": 100,
+    "title": "节奏回声",
+    "desc": "记住亮起的音符顺序，再依次点回，挑战更长旋律",
+    "category": 9,
+    "kind": "离线",
+    "kw": "",
+    "tip": "先听或看完一串提示，再按原顺序点音符。每次成功会增加难度，可以重听。",
+    "edition": "legacy"
+  }
+]

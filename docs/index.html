@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#eef8ff">
+  <meta name="description" content="浮岛 Islets 是为 PICO Space Pro 打造的空间组件应用。搜索 117 个组件，在线试用 15 个可互动的 3D 场景。">
+  <meta property="og:title" content="浮岛 Islets · 空间组件库">
+  <meta property="og:description" content="在浏览器里逛一逛浮岛。看看工作卡片、拨动风车、给鱼群投喂，不用戴上头显。">
+  <meta property="og:image" content="https://grzhan.github.io/islets/media/banner.png">
+  <meta property="og:locale" content="zh_CN">
+  <title>浮岛 Islets · PICO Space Pro 空间组件库</title>
+  <link rel="icon" href="./site/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./site/main.css">
+  <script src="./site/catalog.js" defer></script>
+  <script src="./site/demos.js" defer></script>
+  <script src="./site/main.js" defer></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+    <symbol id="i-cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v16m-7-7 7 7 7-7"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="m10 14 4-4M8 10l-2 2C-1 19 6 25 12 19l2-2M10 7l2-2c6-6 13 0 6 7l-2 2"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+    <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .7A11.5 11.5 0 0 0 8.36 23.1c.57.1.78-.25.78-.55v-2.14c-3.21.7-3.88-1.35-3.88-1.35-.52-1.34-1.28-1.7-1.28-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.2 1.77 1.2 1.04 1.76 2.7 1.25 3.36.96.1-.75.4-1.26.73-1.55-2.55-.3-5.23-1.28-5.23-5.68 0-1.26.45-2.3 1.19-3.1-.12-.29-.52-1.46.11-3.04 0 0 .96-.3 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.16-1.18 3.16-1.18.64 1.58.24 2.75.12 3.04a4.4 4.4 0 0 1 1.18 3.1c0 4.42-2.68 5.39-5.24 5.68.42.36.78 1.05.78 2.14v3.14c0 .31.2.66.79.55A11.5 11.5 0 0 0 12 .7Z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.4"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 7h3m5 0h10M3 17h10m5 0h3"/><circle cx="8.5" cy="7" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+    <symbol id="i-headset" viewBox="0 0 24 24"><path d="M5 5h14q3 0 3 4l1 7q0 4-5 3c-2 0-3-4-6-4s-4 4-6 4q-5 1-5-3l1-7q0-4 3-4Z"/><path d="M6 10h3m6 0h3"/></symbol>
+  </svg>
+  <a class="skip" href="#library">跳至组件库</a>
+  <header class="mast">
+    <div class="wrap head">
+      <a href="#home" class="brand" data-home><img src="./site/icon.svg" alt="" width="38" height="38">浮岛 <span>Islets</span></a>
+      <nav id="nav" aria-label="主导航">
+        <a href="#home" data-home aria-current="page">首页</a>
+        <a href="#library" data-library>组件库</a>
+        <a href="#3d" data-3d>3D 体验</a>
+        <a href="#install" data-install>安装指南</a>
+      </nav>
+      <div class="nav-actions">
+        <button id="theme" class="icon" aria-label="切换深色外观"><svg><use href="#i-moon"/></svg></button>
+        <a class="github" href="https://github.com/grzhan/islets" target="_blank" rel="noopener" aria-label="在 GitHub 查看源码"><svg><use href="#i-github"/></svg><span>GitHub</span></a>
+        <button id="menu" class="icon" aria-label="菜单" aria-controls="nav" aria-expanded="false"><svg><use href="#i-menu"/></svg></button>
+      </div>
+    </div>
+  </header>
+  <main>
+    <section id="home" aria-labelledby="wordmark">
+      <div class="landscape">
+        <img class="coast" src="./site/coast.svg" alt="" fetchpriority="high">
+        <button class="island-link" aria-label="打开悬浮小岛的 3D 预览" data-open="118"></button>
+        <button class="float weather" data-open="101" aria-label="预览天气"><img src="./media/weather.webp" alt=""></button>
+        <button class="float watch" data-open="102" aria-label="预览世界时钟"><img src="./site/cards/102-1.webp" alt=""></button>
+        <button class="float vinyl" data-open="77" aria-label="预览黑胶唱机"><img src="./site/cards/26-1.webp" alt=""></button>
+      </div>
+      <div class="wrap intro">
+        <h1 id="wordmark">浮岛 <span>Islets</span></h1>
+        <p>为 PICO Space Pro 打造的空间组件。<br>无需头显，点开就能预览。试试拨动风车。</p>
+        <div class="cta">
+          <a href="#library" class="btn primary" data-library>浏览组件库 <svg><use href="#i-down"/></svg></a>
+          <a href="#widget-118" class="btn glass" data-open="118"><svg><use href="#i-cube"/></svg>体验 3D 小岛</a>
+        </div>
+      </div>
+    </section>
+    <section id="library" class="wrap" aria-labelledby="catalog-heading">
+      <div class="toolbar">
+        <div class="controls">
+          <h2 id="catalog-heading">组件库 <span id="count"></span></h2>
+          <div class="search">
+            <svg><use href="#i-search"/></svg>
+            <input type="search" id="q" aria-label="搜索组件" placeholder="搜索名称、功能或编号" autocomplete="off" enterkeyhint="search" maxlength="80">
+            <kbd>/</kbd>
+            <button class="icon" id="clear" aria-label="清空搜索" hidden><svg><use href="#i-close"/></svg></button>
+          </div>
+          <button id="filter" class="btn" aria-controls="options" aria-expanded="false"><svg><use href="#i-filter"/></svg>筛选<span id="filter-dot" hidden></span></button>
+        </div>
+        <div id="options" hidden>
+          <label>使用条件<select id="kind">
+            <option value="">全部条件</option><option value="offline">离线可用</option><option value="联网">需要联网</option>
+            <option value="授权">需要授权</option><option value="电脑配合">电脑配合</option>
+          </select></label>
+          <label>预览形式<select id="format">
+            <option value="">全部形式</option><option>3D 卡片</option><option>空间摆件</option><option>平面组件</option>
+          </select></label>
+          <label>显示范围<select id="edition">
+            <option value="">当前组件</option><option value="preview">开发预览</option>
+            <option value="legacy">旧版组件</option><option value="all">包含旧版</option>
+          </select></label>
+          <label>排列顺序<select id="order">
+            <option value="">推荐顺序</option><option value="id">按编号</option><option value="name">按名称</option>
+          </select></label>
+          <button class="link" data-reset>重置筛选</button>
+        </div>
+        <div class="cat-rail"><div id="cats" role="group" aria-label="组件分类"></div></div>
+      </div>
+      <p id="results" role="status" class="sr"></p>
+      <div class="summary" hidden><span></span><button class="link" data-reset>清除筛选</button></div>
+      <noscript>请开启 JavaScript 浏览组件，或前往 <a href="https://github.com/grzhan/islets/blob/main/docs/widgets.md">GitHub 查看组件用法</a>。</noscript>
+      <div id="gallery"></div>
+      <div id="empty" hidden>
+        <svg><use href="#i-search"/></svg><h3>没有找到匹配的组件</h3>
+        <p>试试「天气」「番茄钟」「3D」或组件编号。</p>
+        <button class="btn primary" data-reset>查看全部组件</button>
+      </div>
+      <div class="endnote"><span>画面和数据仅供预览，实际可用组件随安装版本而异。</span><a class="link" href="#library" id="archive">查找旧版组件</a></div>
+    </section>
+    <section id="install" aria-labelledby="install-heading">
+      <div class="wrap how">
+        <div><h2 id="install-heading">在头显上使用浮岛</h2>
+        <p>适用于 PICO Space Pro，Android API 35 及以上。</p>
+        <a class="btn primary" href="https://github.com/grzhan/islets#安装" target="_blank" rel="noopener">查看安装指南 <svg><use href="#i-external"/></svg></a></div>
+        <ol>
+          <li><b>准备安装包</b><p>已有 APK 即可安装。也可以从 GitHub 获取源码，用 Android Studio 或 Gradle 构建。</p></li>
+          <li><b>连接头显</b><p>开启 USB 调试并确认授权。在电脑上用 ADB 安装 APK，打开「浮岛」。</p></li>
+          <li><b>布置你的空间</b><p>在组件库里搜索名称或编号，选择独立窗口或分组。空间摆件可单独放置。</p></li>
+        </ol>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a class="brand" href="#home" data-home><img src="./site/icon.svg" alt="" width="30" height="30">浮岛 <span>Islets</span></a>
+    <div>
+      <a href="https://github.com/grzhan/islets/blob/main/docs/guide.md">使用指南</a>
+      <a href="https://github.com/grzhan/islets/blob/main/docs/data.md">数据与权限</a>
+      <a href="./site/credits.txt">素材来源</a>
+      <a href="https://github.com/grzhan/islets/blob/main/LICENSE">Apache 2.0</a>
+    </div>
+  </footer>
+  <button class="icon" id="top" aria-label="回到组件库顶部" hidden><svg><use href="#i-down"/></svg></button>
+  <dialog id="detail" aria-labelledby="title">
+    <div class="detail-bar">
+      <span id="detail-kind"></span>
+      <button id="appearance" class="icon" aria-label="切换预览外观"><svg><use href="#i-moon"/></svg></button>
+      <button id="copy" class="icon" aria-label="复制组件链接" title="复制组件链接"><svg><use href="#i-share"/></svg></button>
+      <button id="close" class="icon" aria-label="关闭预览" title="关闭预览 (Esc)" autofocus><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="detail-content">
+      <div class="preview">
+        <div id="viewport" role="group" aria-label="组件预览"></div>
+        <div id="actions" role="group" aria-label="预览选项"></div>
+      </div>
+      <div class="details">
+        <span id="number"></span>
+        <h2 id="title"></h2>
+        <p id="desc"></p>
+        <div class="tags" id="tags"></div>
+        <div class="instructions"><h3><svg><use href="#i-headset"/></svg>在头显上</h3><p id="tip"></p></div>
+        <p id="disclaimer"></p>
+      </div>
+    </div>
+    <div class="detail-end">
+      <button id="prev"><svg><use href="#i-left"/></svg>上一个</button>
+      <span id="position"></span>
+      <button id="next">下一个<svg><use href="#i-right"/></svg></button>
+    </div>
+    <div id="message" role="status"></div>
+  </dialog>
+</body>
+</html>

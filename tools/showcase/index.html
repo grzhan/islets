@@ -197,10 +197,14 @@ article{padding:6px;border-radius:21px}#stage{height:clamp(279px,84vw,372px);bor
   <details><summary>版本、素材来源与许可</summary><pre id="credits"></pre></details>
 </dialog>
 <script type="application/json" id="library">@@ISLETS_DATA@@</script>
+<!-- PAGES_LOADER -->
 <script>
 'use strict';
+async function startExhibit(){
 const $=sel=>document.querySelector(sel);
-const {list,code,sky,moon,orbits,notes,version}=JSON.parse($('#library').textContent);
+const sourceData=JSON.parse($('#library').textContent);
+const embedded=!!sourceData.resources;
+const {list,code,sky,moon,orbits,notes,version}=embedded?await loadSceneFiles(sourceData):sourceData;
 $('#library').remove();
 $('#credits').textContent='ISLETS   /   '+version+'\n\n'+notes;
 const paths={
@@ -223,6 +227,7 @@ function pict(id,key,title){
  const b=$('#'+id);b.innerHTML=icon(key);b.title=title;b.setAttribute('aria-label',title)
 }
 let dark=matchMedia('(prefers-color-scheme: dark)').matches;
+if(embedded)dark=new URLSearchParams(location.search).get('theme')==='dark';
 function theme(){document.documentElement.dataset.dark=dark;pict('theme',dark?'sun':'moon',dark?'切到浅色':'切到深色')}
 $('#theme').onclick=()=>{dark=!dark;theme()};theme();
 $('#about').onclick=()=>$('#dialog').showModal();
@@ -486,10 +491,14 @@ function loadFrame(){
    if(result?.errors?.length||(!result?.ok&&performance.now()-start>15500&&!document.hidden)){
      $('.load').hidden=true;$('.error').hidden=false;
      stage.setAttribute('aria-busy','false');
+     if(embedded)notifyCatalog('failed');
      return
    }
    if(result?.ok){
-     if(!hooked){win().addEventListener('keydown',key);hooked=true}
+     if(!hooked){
+       win().addEventListener('keydown',key);hooked=true;
+       if(embedded)notifyCatalog('ready')
+     }
      start=performance.now();
      stage.setAttribute('aria-busy','false');
      $('#poster').hidden=true;$('.load').hidden=true;showBackend(result)
@@ -547,6 +556,10 @@ function full(){
 $('#full').onclick=full;document.addEventListener('fullscreenchange',markers);
 function key(e){
  if($('#dialog').open||e.ctrlKey||e.altKey||e.metaKey||/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName))return;
+ if(embedded&&!document.fullscreenElement&&!stage.classList.contains('enlarge')&&
+    ['ArrowLeft','ArrowRight','Escape'].includes(e.key)){
+   e.preventDefault();notifyCatalog(e.key);return
+ }
  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();switchBy(e.key==='ArrowRight'?1:-1)}
  else if(e.key===' '&&e.target.tagName!=='BUTTON'&&!stopped()){e.preventDefault();$('#pause').click()}
  else if(e.key==='r'||e.key==='R')$('#reset').click();
@@ -565,5 +578,10 @@ addEventListener('pagehide',dispose);
 addEventListener('pageshow',e=>{if(e.persisted)loadFrame()});
 [...$('#filter').children].forEach((b,i)=>b.onclick=()=>select(i));
 select();
+}
+startExhibit().catch(error=>{
+ console.error(error);
+ if(typeof notifyCatalog==='function')notifyCatalog('failed')
+});
 </script>
 </body></html>

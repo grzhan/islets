@@ -4,9 +4,9 @@
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const target=process.argv[2];
-assert(target&&target.toLowerCase().endsWith('.html'),'Choose an output .html path');
+if(require.main===module)assert(target&&target.toLowerCase().endsWith('.html'),'Choose an output .html path');
 const bin=name=>fs.readFileSync(path.join(__dirname,'..',name));
-const utf=name=>bin(name).toString('utf8');
+const utf=name=>bin(name).toString('utf8').replaceAll('\r\n','\n');
 const assets='app/src/main/assets/',scenes=assets+'scenes/',maps='tools/planet-maps/';
 const raw=file=>bin(file).toString('base64');
 const uri=file=>'data:image/'+({jpg:'jpeg',png:'png',svg:'svg+xml',webp:'webp'}[file.split('.').at(-1)])+';base64,'+raw(file);
@@ -42,7 +42,13 @@ const planetDEM=Object.fromEntries(['mercury','mars','ring'].map(n=>[n,raw(maps+
 const orbits={earthGrid:raw(maps+'height.bin'),planetDEM,textures:Object.fromEntries(files.map(k=>[k,uri(maps+k)]))};
 const notes=['Three','SpaceMaps','StarMap'].map(n=>utf(assets+'licenses/'+n+'.txt')).join('\n\n');
 const version=utf('app/build.gradle.kts').match(/versionName\s*=\s*"([^"]+)"/)[1];
-const data=JSON.stringify({code,list,moon,sky,orbits,notes,version}).replaceAll('<','\\u003c');
-const page=utf('tools/showcase/index.html').replaceAll('@@ISLETS_ICON@@',icon).replace('@@ISLETS_DATA@@',()=>data);
-fs.writeFileSync(target,page);
-console.log(list.length,'scenes,',Math.round(fs.statSync(target).size/104857.6)/10,'MiB,',version)
+// The Pages build uses the same models, controls and credits, but loads only
+// the resources for the selected scene instead of sending the entire exhibit.
+const library={code,list,moon,sky,orbits,notes,version};
+const template=utf('tools/showcase/index.html').replaceAll('@@ISLETS_ICON@@',icon);
+module.exports={library,template};
+if(require.main===module){
+  const data=JSON.stringify(library).replaceAll('<','\\u003c');
+  fs.writeFileSync(target,template.replace('@@ISLETS_DATA@@',()=>data));
+  console.log(list.length,'scenes,',Math.round(fs.statSync(target).size/104857.6)/10,'MiB,',version)
+}

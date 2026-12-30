@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>浮岛 · 日出</title>
+  <defs>
+    <linearGradient id="sky" x1="0.22" y1="0" x2="0.7" y2="1">
+      <stop offset="0" stop-color="#C4FCEF"/>
+      <stop offset=".50" stop-color="#99EBFF"/>
+      <stop offset="1" stop-color="#68BAFF"/>
+    </linearGradient>
+    <linearGradient id="island" x1="0.22" y1="0" x2=".7" y2="1">
+      <stop offset="0" stop-color="#088BDA"/>
+      <stop offset="1" stop-color="#1D42D8"/>
+    </linearGradient>
+    <linearGradient id="foam" x1="0.22" y1="0" x2=".7" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#E6FBFF"/>
+    </linearGradient>
+  </defs>
+  <g id="icon_bg">
+    <circle cx="512" cy="512" r="512" fill="url(#sky)"/>
+    <circle cx="664" cy="321" r="94" fill="#FF8039"/>
+  </g>
+  <g id="icon_fg2" fill="url(#island)">
+    <path d="M280 499L414 327C459 271 515 268 569 333L748 547C780 586 737 633 661 636L349 607C272 598 235 557 280 499Z"/>
+    <path d="M355 747C347 734 356 728 375 731Q514 752 648 731C670 727 676 735 666 750C620 817 403 818 355 747Z"/>
+  </g>
+  <g id="icon_fg3">
+    <path fill="url(#foam)" d="M219 564C300 478 374 464 492 529C599 588 684 596 784 530C808 514 839 529 827 571C796 674 598 688 503 688C319 688 147 637 219 564Z"/>
+  </g>
+</svg>
