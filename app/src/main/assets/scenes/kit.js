@@ -127,32 +127,45 @@ function studio(T,id,volume,initial={}) {
   }
 
   function patch(parent,I,J,fn,c,k=0,back=false) {
-    const xyz=[],uv=[],colors=[],idx=[];
+    const count=(I+1)*(J+1);
+    const xyz=new Float32Array(3*count),uv=new Float32Array(2*count);
+    const idx=count>65535?new Uint32Array(6*I*J):new Uint16Array(6*I*J);
+    let colors,channels=-1,offset=0;
     for(let i=0;i<=I;i++)for(let j=0;j<=J;j++){
-      const p=fn(i/I,j/J,i,j);
-      xyz.push(p[0],p[1],p[2]);uv.push(i/I,j/J);
-      if(p[3]!=null)colors.push(...color(p[3]).toArray());
-      if(p[4]!=null)colors.push(clamp(p[4]));
-      if(i<I && j<J){
-        const a=i*(J+1)+j,b=a+J+1;
-        if(back)idx.push(a,a+1,b,a+1,b+1,b);
-        else idx.push(a,b,a+1,a+1,b,b+1)
+      const u=i/I,v=j/J,a=i*(J+1)+j;
+      const p=fn(u,v,i,j),size=p[3]==null?0:p[4]==null?3:4;
+      xyz[3*a]=p[0];xyz[3*a+1]=p[1];xyz[3*a+2]=p[2];
+      uv[2*a]=u;uv[2*a+1]=v;
+      if(channels===-1){
+        channels=size;
+        if(channels)colors=new Float32Array(channels*count)
+      }
+      if(size!==channels||(!size&&p[4]!=null))throw Error('Incomplete vertex pigment');
+      if(size){
+        const h=color(p[3]),o=a*size;
+        colors[o]=h.r;colors[o+1]=h.g;colors[o+2]=h.b;
+        if(size===4)colors[o+3]=clamp(p[4])
+      }
+      if(i<I&&j<J){
+        const b=a+J+1;
+        idx[offset++]=a;idx[offset++]=back?a+1:b;idx[offset++]=back?b:a+1;
+        idx[offset++]=a+1;idx[offset++]=back?b+1:b;idx[offset++]=back?b:b+1
       }
     }
     const g=new T.BufferGeometry();
-    g.setIndex(idx);g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+    g.setIndex(new T.BufferAttribute(idx,1));
+    g.setAttribute('position',new T.BufferAttribute(xyz,3));
     if(volume)g.userData.grid=[J+1,I+1];
-    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    g.setAttribute('uv',new T.BufferAttribute(uv,2));
     g.computeVertexNormals();
     const m=mesh(parent,g,c,k);
-    if(colors.length){
-      const channels=colors.length/((I+1)*(J+1));
-      if(channels!==3&&channels!==4)throw Error('Incomplete vertex pigment');
-      g.setAttribute('color',new T.Float32BufferAttribute(colors,channels));
+    if(colors){
+      g.setAttribute('color',new T.BufferAttribute(colors,channels));
       m.material=m.material.clone();m.material.vertexColors=true
     }
     return m
   }
+
   function rock(parent,x,y,z,a,b,d,c,detail=0) {
     const size=max(a,b,d),phase=rnd()*tau;
     const I=(size<.027?7:size<.07?9:size<.132?12:size<.23?15:22)+detail*6,J=Math.ceil(I*.55);
@@ -370,48 +383,80 @@ function studio(T,id,volume,initial={}) {
       }
     }
   }
-  // Flatten static siblings into a few indexed, vertex-colored surfaces per joint.
+  // Count first, then fill final buffers in place. Each joint has one
+  // fixed inverse transform. Do not retain a second set of growing JS
+  // arrays or repeatedly copy the same matrix for every vertex.
   function batch(node) {
-    const sets=new Map(),discard=[];
+    const sets=new Map();
     function collect(o) {
-      for(const m of o.children.slice()){
+      for(const m of o.children){
         if(m.name){batch(m);continue}
         if(m.isGroup){collect(m);continue}
         if(!m.isMesh||m.material.userData.live||m.material.map||m.material.transparent||m.material.userData.finish==null||m.geometry.attributes.color?.itemSize===4)continue;
         const k=m.material.userData.finish;
         let b=sets.get(k);
-        if(!b){b={p:[],n:[],c:[],i:[],charts:[],uv:k===7||k===10||k===11||k===12?[]:null};sets.set(k,b)}
-        const base=b.p.length/3,geo=m.geometry,{position,normal,color:colors}=geo.attributes,
-          mat=new T.Matrix4().copy(node.matrixWorld).invert().multiply(m.matrixWorld),
-          norm=new T.Matrix3().getNormalMatrix(mat),vec3=vec(),col=m.material.color;
-        if(volume)charts(geo,base,b.charts);
-        for(let i=0;i<position.count;i++){
-          if(b.uv){const uv=geo.attributes.uv;b.uv.push(uv?.getX(i)||0,uv?.getY(i)||0)}
-          vec3.fromBufferAttribute(position,i).applyMatrix4(mat);b.p.push(vec3.x,vec3.y,vec3.z);
-          vec3.fromBufferAttribute(normal,i).applyNormalMatrix(norm);b.n.push(vec3.x,vec3.y,vec3.z);
-          if(colors)b.c.push(col.r*colors.getX(i),col.g*colors.getY(i),col.b*colors.getZ(i));
-          else b.c.push(col.r,col.g,col.b)
+        if(!b){
+          b={meshes:[],vertices:0,indices:0};
+          sets.set(k,b)
         }
-        const idx=geo.index,sz=idx?idx.count:position.count;
-        for(let j=0;j<sz;j++)b.i.push(base+(idx?idx.getX(j):j));
-        discard.push(m)
+        const g=m.geometry,n=g.attributes.position.count;
+        b.vertices+=n;b.indices+=g.index?g.index.count:n;
+        b.meshes.push(m)
       }
     }
     collect(node);
-    for(const m of discard){m.parent.remove(m);m.geometry.dispose()}
-    for(const [k,b] of sets) {
+
+    const inv=new T.Matrix4().copy(node.matrixWorld).invert();
+    const mat=new T.Matrix4(),norm=new T.Matrix3(),v=vec();
+    for(const [k,b] of sets){
+      const xyz=new Float32Array(b.vertices*3),normal=new Float32Array(xyz.length);
+      const paint=new Float32Array(xyz.length),indices=b.vertices>65535?new Uint32Array(b.indices):new Uint16Array(b.indices);
+      const uv=k===7||k===10||k===11||k===12?new Float32Array(b.vertices*2):null;
       const geo=new T.BufferGeometry();
-      for(const [key,data] of [['position',b.p],['normal',b.n],['color',b.c]])
-        geo.setAttribute(key,new T.Float32BufferAttribute(data,3));
-      geo.setIndex(b.i);
-      if(volume)geo.userData.charts=b.charts;
-      if(b.uv)geo.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2));
-      const mat=material(0xffffff,k).clone();mat.vertexColors=true;
-      if(volume&&typeof window!=='undefined')emboss(geo,mat,b.charts);
-      const merged=mesh(node,geo,mat);merged.userData.baked=true
+      if(volume)geo.userData.charts=[];
+      let base=0,offset=0;
+      for(const m of b.meshes){
+        const g=m.geometry,attr=g.attributes,{position,color:colors}=attr;
+        const col=m.material.color,idx=g.index;
+        mat.multiplyMatrices(inv,m.matrixWorld);norm.getNormalMatrix(mat);
+        if(volume)charts(g,base,geo.userData.charts);
+        for(let i=0;i<position.count;i++){
+          const j=(base+i)*3;
+          if(uv&&attr.uv){
+            uv[2*(base+i)]=attr.uv.getX(i);
+            uv[2*(base+i)+1]=attr.uv.getY(i)
+          }
+          v.fromBufferAttribute(position,i).applyMatrix4(mat);
+          xyz[j]=v.x;xyz[j+1]=v.y;xyz[j+2]=v.z;
+          v.fromBufferAttribute(attr.normal,i).applyNormalMatrix(norm);
+          normal[j]=v.x;normal[j+1]=v.y;normal[j+2]=v.z;
+          if(colors){
+            paint[j]=col.r*colors.getX(i);
+            paint[j+1]=col.g*colors.getY(i);
+            paint[j+2]=col.b*colors.getZ(i)
+          }else{
+            paint[j]=col.r;paint[j+1]=col.g;paint[j+2]=col.b
+          }
+        }
+        const count=idx?idx.count:position.count;
+        for(let j=0;j<count;j++)indices[offset++]=base+(idx?idx.getX(j):j);
+        base+=position.count;
+        m.parent.remove(m);g.dispose()
+      }
+      geo.setAttribute('position',new T.BufferAttribute(xyz,3));
+      geo.setAttribute('normal',new T.BufferAttribute(normal,3));
+      geo.setAttribute('color',new T.BufferAttribute(paint,3));
+      geo.setIndex(new T.BufferAttribute(indices,1));
+      if(uv)geo.setAttribute('uv',new T.BufferAttribute(uv,2));
+      const materialCopy=material(0xffffff,k).clone();
+      materialCopy.vertexColors=true;
+      if(volume&&typeof window!=='undefined')emboss(geo,materialCopy,geo.userData.charts);
+      const merged=mesh(node,geo,materialCopy);
+      merged.userData.baked=true
     }
-    for(const child of node.children.slice())if(child.isGroup && !child.name && !child.children.length)node.remove(child)
+    for(const child of node.children.slice())if(child.isGroup&&!child.name&&!child.children.length)node.remove(child)
   }
+
   const kit={T,scene,root,camera,volume,state,view,id,mapTile,etch,rnd,PI,tau,sin,cos,abs,pow,sqrt,max,min,clamp,vec,color,rgb,group,material,mesh,oval,box,cyl,ring,stick,arc,patch,rock,turn,smoothJoin,sweep,cluster,aura,previewLight,dir,lights,shader,plain,backdrop,shade,orbit};
   const controller=scenes[id](kit)||{};
   scene.updateMatrixWorld(true);
