@@ -38,7 +38,7 @@ internal fun motionTape(toy:MiniatureSession,log:(String)->Unit){
     toy.eventTime=-99f
     val h=toy.touch
     val fps=30
-    val seconds=when(id){112,115->8;111->15;else->6}
+    val seconds=when(id){112,115->8;111->15;118->14;else->6}
     val n=seconds*fps
     val start=when(id){
         112->1.67f
@@ -54,7 +54,7 @@ internal fun motionTape(toy:MiniatureSession,log:(String)->Unit){
         115->d.set("weather" to 1,"night" to true)
         116->d.set("planet" to 6,"focus" to true)
         117->d.set("asleep" to false)
-        118->d.set("night" to true)
+        118->d.set("night" to false)
     }
     toy.clock=start
     toy.draw(start)
@@ -123,12 +123,19 @@ internal fun motionTape(toy:MiniatureSession,log:(String)->Unit){
                     draw(4.151f,4.318f,"Body"){Tip(0f,.746f,.672f)}
                 }
                 118->{
-                    draw(.49f,1.091f,"NightMill"){u->
+                    if(j==330)d.set("night" to true)
+                    draw(.49f,1.091f,"Mill"){u->
                         val a=.884f-1.669f*u
                         Tip(-.571f-.682f*sin(a),1.38f+.684f*cos(a),.234f+.135f*sin(a))
                     }
-                    draw(2.834f,3.887f,"Moonlit"){u->Tip(.066f+.116f*u,-.081f-.593f*u,1.531f)}
-                    draw(4.332f,4.967f,"TreeNight"){u->Tip(.598f+.453f*u,1.112f,.146f)}
+                    draw(1.674f,2.51f,"Sunlit"){u->Tip(.066f+.116f*u,-.081f-.593f*u,1.531f)}
+                    draw(3.594f,3.761f,"Puffin"){Tip(.817f,.593f,1.501f)}
+                    draw(5.146f,9.751f,"Puffin"){u->
+                        val w=sin(PI.toFloat()*u)
+                        Tip(.817f-1.079f*u+.271f*sin(6.283f*u),
+                            .593f+.419f*u+.257f*w,.1f*w+1.501f+.433f*u)
+                    }
+                    draw(11.539f,11.692f,"Puffin"){Tip(.817f,.593f,1.501f)}
                 }
             }
             val point=p

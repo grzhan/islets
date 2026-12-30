@@ -12,7 +12,7 @@ const settings={
  114:{radius:.086,skip:/^(Axis|Tilt|SunHand|MoonHand)/},
  115:{radius:.436,skip:/^(Flurry|Drops|Bolt|Night|Snowcap|Sun|Cloud)/},
  117:{radius:.359,skip:/^(Eyes|Closed|Grin|Joy|Snack|Dream|Mouth|Delight)/},
- 118:{radius:.537,skip:/^(Fall|Gulls|Mist|Mill|Lanterns|Drops|Bubble|Spindrift)/}
+ 118:{radius:.537,skip:/^(Veil|Rainbow|Moonbow|Puffin|Fall|Gulls|Mist|Mill|Lanterns|Drops|Bubble|Spindrift)/}
 };
 
 function bakeContact({T,root,id},input={}){

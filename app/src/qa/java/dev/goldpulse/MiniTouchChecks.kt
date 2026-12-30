@@ -66,6 +66,7 @@ internal suspend fun verifyContacts(toy:MiniatureSession,log:(String)->Unit) {
         check(toy.touch.moved!=tap)
         val effect=when(part){
             Skewer->"Skewer"
+            Puffin->"Puffin"
             Planet,Moon,Earth,Pond->"TouchWave0"
             Beacon->"Glint"
             Vane->"Breeze0"
@@ -324,9 +325,50 @@ internal suspend fun verifyContacts(toy:MiniatureSession,log:(String)->Unit) {
             stroke(mill,Sails,Tip(-.97f,1.919f,.237f),.76f)
             check(toy.touch.wheel.rate<0f && pose(mill).eulerAngles!=before)
             val drop=pose("Fall6").scaleVector
-            stroke(if(d.b("night"))"Moonlit" else "Sunlit",Falls,Tip(.091f,-.151f,1.487f),.262f){check(pose("Fall6").scaleVector!=drop)}
+            val nightBefore=d.b("night")
+            val bow=if(nightBefore)"Moonbow" else "Rainbow"
+            val alt=if(nightBefore)"Rainbow" else "Moonbow"
+            stroke(if(nightBefore)"Moonlit" else "Sunlit",Falls,Tip(.091f,-.151f,1.487f),.214f){
+                check(pose("Fall6").scaleVector!=drop && visible("VeilL") && !visible(bow))
+                advance(29)
+                check(visible(bow) && !visible(alt) && pose(bow).scaleVector.x>.91f)
+                check(abs(pose("VeilR").position.y+.151f)<.001f)
+                d.toggle("night");advance(1)
+                check(!visible(bow) && visible(alt))
+                d.toggle("night");advance(1)
+            }
+            check(visible(bow))
+            advance(78)
+            check(!visible(bow) && !visible(alt) && !visible("VeilR"))
             val bird=pose("Gull2").position
             stroke("",Island,Tip(.611f,.047f,.717f),.26f){check(pose("Gull2").position!=bird)}
+            val home=pose("Puffin").position
+            val night=d.b("night")
+            val beak=pose("Bill").eulerAngles
+            val wing=pose("PinionR").eulerAngles
+            val finger=Tip(.817f,.593f,1.501f)
+            stroke("Puffin",Puffin,finger,tap=true){
+                check(toy.birdState==1 && pose("Bill").eulerAngles!=beak && !visible("TouchDot0"))
+            }
+            advance(5)
+            check(toy.birdState==4 && pose("Puffin").position.y>home.y)
+            check(pose("PinionR").eulerAngles!=wing)
+            advance(37)
+            check(toy.birdState==0 && pose("Puffin").position==home)
+            val passing=pose("Gull1").position.y
+            stroke("Puffin",Puffin,finger,-1.317f,1.003f){
+                advance(19)
+                val p=pose("Puffin").position
+                check(toy.birdState==2 && abs(p.x+.5f)<.002f && abs(p.y-1.623f)<.002f)
+                check(pose("Gull1").position.y>passing+.759f)
+                contactPose(toy,Puffin,"Perched")
+            }
+            check(toy.birdState==3)
+            advance(8)
+            contactPose(toy,Puffin,"Flight")
+            advance(66)
+            check(toy.birdState==0 && pose("Puffin").position==home)
+            check(d.b("night")==night && !toy.playing)
         }
     }
     check(!toy.playing)

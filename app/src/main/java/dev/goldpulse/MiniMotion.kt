@@ -717,10 +717,91 @@ internal class MiniMotion(private val root:Entity) {
         }
     }
 
+    private fun cascade(hand:MiniTouch,spray:Float,night:Boolean){
+        val stream=spray>.012f
+        show("VeilL",stream)
+        show("VeilR",stream)
+        if(stream){
+            // Invert the same falling parabola as the free droplets. Clamp
+            // the lift point to the curved sheet, independent of approach.
+            val a=hand.age
+            val y=hand.point.y.coerceIn(-.967f,.149f)
+            val u=(sqrt(.095f*.095f+4*1.236f*(.216f-y))-.095f)/(2*1.236f)
+            val z=1.264f+.386f*u
+            val x=hand.point.x.coerceIn(-.079f,.271f)
+            val along=(.55f*hand.sweep+.647f*(x-.101f)).coerceIn(-.645f,.645f)
+            val reach=((y+1.096f)/.74f).coerceIn(.15f,1.137f)
+            repeat(2){i->
+                val part=if(i==0)"VeilL" else "VeilR"
+                val s=2f*i-1f
+                val beat=a*8.429f+4.117f*i
+                at(part,x,y,z)
+                size(part,(.883f+.124f*cos(beat)+s*along*.347f)*spray,
+                    spray*reach*(.921f+.138f*sin(1.327f*beat)),spray*(.98f+.18f*cos(beat*.662f)))
+                rotate(part,-5.12f+3.57f*sin(beat),-s*(8.73f+6.26f*cos(.816f*beat)),
+                    22.18f*along+3.36f*s*sin(7.89f*a))
+            }
+        }
+        // A tap makes a splash. Sustained contact builds the bow in the
+        // falling mist, where it lingers after the finger has moved away.
+        val long=hand.zone.part==TouchPart.Falls && hand.age-hand.release>=.326f
+        val bow=if(long)smooth((hand.age-.326f)/.458f)*(1-smooth((hand.release-.872f)/.836f)) else 0f
+        show("Rainbow",!night && bow>.035f)
+        show("Moonbow",night && bow>.035f)
+        if(bow>.035f){
+            val name=if(night)"Moonbow" else "Rainbow"
+            val breath=sin(3.28f*hand.age)
+            at(name,.116f+.02f*cos(1.717f*hand.age),-1.133f+.023f*breath,1.802f)
+            size(name,bow*(.993f+.034f*breath),bow*(.879f+.121f*bow),.79f*bow)
+            rotate(name,x=4.217f+2.539f*breath,y=8.03f*cos(2.023f*hand.age))
+        }
+    }
+
+    private var puffin:PuffinMotion?=null
+    private fun seabird(toy:MiniatureSession,t:Float):Float{
+        val bird=puffin?:PuffinMotion().also{puffin=it}
+        bird.draw(toy.touch)
+        toy.birdState=bird.state
+        at("Puffin",bird.x,bird.y,bird.z)
+        rotate("Puffin",y=bird.yaw*DEG)
+        val beat=t*3.92f
+        val lift=bird.spread
+        val lively=bird.attention
+        val flutter=bird.flex
+        val head=bird.bow
+        val q=bird.phase
+        at("Jacket",0f,.142f+.0024f*sin(beat)-.038f*max(0f,head),.002f*lift)
+        rotate("Jacket",DEG*(.028f*cos(beat*.527f)+bird.forward+head),0f,DEG*bird.bank)
+        val nod=.055f*cos(t*2.18f)-.021f+.231f*lively+.81f*head-.79f*bird.forward
+        val extend=max(0f,nod)
+        at("Crown",0f,.146f+.051f*extend,.042f+.026f*extend)
+        rotate("Crown",DEG*nod,
+            DEG*(.247f*sin(t*1.764f)+lively*.242f*sin(6.416f*q)),
+            DEG*(.059f*sin(t*2.416f)+.133f*lively*cos(6.836f*q)-.75f*bird.bank))
+        rotate("Bill",x=23.776f*bird.chirp)
+        val blink=.092f+.908f*smooth((abs((t+.29f)%4.112f-.181f)-.032f)/.1f)
+        val eye=min(blink,1f-bird.wink)
+        val extension=.021f+.017f*cos(beat)+(1.542f+.589f*flutter)*lift
+        val wrist=-.087f*(1-lift)+(.134f+.318f*sin(q*21.725f-.322f)-.304f*flutter)*lift
+        for(i in 0..1){
+            val d=2*i-1
+            val side=if(i==0)"L" else "R"
+            size("Eye$side",1f,eye,.618f)
+            rotate("Pinion$side",(.573f-.31f*lift)*DEG,.245f*d*(1-lift)*DEG,
+                (d*extension+bird.bank*.464f)*DEG)
+            rotate("Wrist$side",-.083f*lift*DEG,.06f*d*lift*DEG,d*wrist*DEG)
+            rotate("Socks$side",x=bird.tuck*51.77f)
+        }
+        rotate("Fan",x=DEG*(.084f*sin(t*2.69f)+.231f*lift+.146f*bird.chirp))
+        return bird.lift
+    }
+
     private fun island(toy:MiniatureSession,t:Float){
+        val clear=seabird(toy,t)
         val night=toy.d.b("night")
         val hand=toy.touch
         val spray=if(hand.zone.part==TouchPart.Falls)hand.amount else 0f
+        cascade(hand,spray,night)
         val gust=if(hand.zone.part==TouchPart.Island)hand.amount else 0f
         val draft=hand.wheel.rate/-612f
         val wind=gust*(.86f+.33f*hand.sweep)+.37f*draft
@@ -744,7 +825,7 @@ internal class MiniMotion(private val root:Entity) {
             val pulse=max(gust,smooth((sin(phase)+.178f)/.658f))
             val lift=.156f+.481f*pulse*sin(q)+.052f*cos(phase*2f)
             val flex=-.179f+pulse*(.459f*sin(q-.916f)-.381f*sin(q))
-            val h=1.628f+.119f*sin(i*3.891f)+.064f*sin(t*1.516f+i)+.016f*pulse*cos(q)+gust*(.253f+.044f*i)
+            val h=1.628f+.119f*sin(i*3.891f)+.064f*sin(t*1.516f+i)+.016f*pulse*cos(q)+max(clear,gust*(.253f+.044f*i))
             at("Gull$i",1.839f*sin(a),h,1.839f*cos(a))
             rotate("Gull$i",x=DEG*(-.032f+.058f*sin(phase+.31f)),y=90f+a*DEG,z=DEG*(.083f+.114f*sin(t*1.395f+i)))
             rotate("Gaze$i",x=DEG*(.179f+.166f*cos(phase)),y=DEG*.216f*sin(t*2.061f+i))

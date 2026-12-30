@@ -151,6 +151,7 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
     var effects:MiniEffects?=null
     var touch=MiniTouch(1f)
     var touching by mutableStateOf(false)
+    var birdState by mutableIntStateOf(0)
     var fireToast by mutableStateOf<CampToast?>(null)
     var toastStage by mutableIntStateOf(1)
     fun toggleToast(){
@@ -432,6 +433,13 @@ private fun MiniatureSession.title():String=when(id){
     }
     116->if(d.b("focus") && d.n("planet")==0)"太阳" else worlds[d.n("planet").coerceIn(0,8)]
     117->pets[variant]
+    118->when(birdState){
+        1->"海鹦起跳"
+        2->"海鹦停在指尖"
+        3->"飞回码头"
+        4->"海鹦打招呼"
+        else->spec(id).title
+    }
     else->spec(id).title
 }
 

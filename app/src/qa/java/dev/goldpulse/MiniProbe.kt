@@ -109,6 +109,9 @@ internal suspend fun probeMiniature(toy:MiniatureSession,log:(String)->Unit){
             val mill=if(toy.d.b("night"))"NightMill" else "Mill"
             test(mill,0f,0f,0f)
             test(mill,.068f,.673f,0f)
+            test("Puffin",0f,.147f,.021f)
+            test("Puffin",0f,.281f,.079f)
+            test("Puffin",0f,.054f,.02f,Vector3(0f,-1f,0f))
         }
     }
     log("ray-check $id $matches/$n")

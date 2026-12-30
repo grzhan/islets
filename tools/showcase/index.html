@@ -241,7 +241,7 @@ const handCues={
  115:'拂云唤雨雪，沿瓶身引光，触碰海面推船。',
  116:'拨动轨道，轻点一颗星看特写。',
  117:'摸头、碰爪击掌、拨尾巴，还能轻拂小龙的翅膀。',
- 118:'拨风车，触瀑布，碰小岛惊起海鸥。'
+ 118:'拨风车，按住瀑布，或托起码头上的海鹦。'
 };
 const tips={
  75:'拖动看炉膛和蜡烛，轻点添一把火。',111:'拖动画面绕着篝火看，点「烤棉花糖」试试小吃。',
@@ -251,7 +251,7 @@ const tips={
  112:'拖动绕着鱼缸看，轻点投喂。',113:'拖动赏枝叶，轻点洒水。冬梅枝头住着一只绣眼鸟。',
  114:'拖动调整视角，轻点向东转 45°。',115:'拖动看海湾和灯塔，轻点切换瓶里的天气。',
  116:'轻点切换天体，选「近看」观察表面与卫星。',117:'拖动看看伙伴的背面，轻点陪它玩。',
- 118:'轻点看小屋亮灯，拖动寻找风车下的瀑布。'
+ 118:'拖动海鹦或风车，按住瀑布看彩虹。点小屋切换昼夜。'
 };
 const choices=$('#choices'),stage=$('#stage'),grid=$('#grid');
 const memory=new Map(),reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -466,7 +466,7 @@ function loadFrame(){
  const volume=id>110;
  const canvasData=id===36?moon:id===37?sky:id===114||id===116?{...orbits,terrain:moon.terrain}:{};
  window.model={id,volume,initial:{...s},start:id===115&&s.thunder?5.55:1.74,demo:true,gpu:!volume&&!software,...canvasData};
- const source=['three.min','kit',scene,...(volume?['backdrop']:['gpu',scene+'.gpu']),'viewer'].map(n=>code[n]).join('\n;\n');
+ const source=['three.min','kit',scene,...(volume?(id===118?['islandPreview','backdrop']:['backdrop']):['gpu',scene+'.gpu']),'viewer'].map(n=>code[n]).join('\n;\n');
  $('#poster').src=thumb;$('#poster').hidden=false;
  stage.setAttribute('aria-busy','true');stage.classList.toggle('wide',[74,75,110].includes(id));
  $('.error').hidden=true;$('.load').hidden=false;$('#backend').textContent='';

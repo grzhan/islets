@@ -192,7 +192,7 @@ internal class MiniEffects(private val rig:Entity,private val layer:Entity,priva
         val f=(h.age-i*delay)/duration
         val loop=f.toInt()
         val u=f-loop
-        if(f<0f || h.release>u*duration+.294f || part==Skewer || part==Pond || part==Beacon || part==Vane || flurry){
+        if(f<0f || h.release>u*duration+.294f || part==Skewer || part==Puffin || part==Pond || part==Beacon || part==Vane || flurry){
             q.on=false
             return
         }
@@ -252,6 +252,14 @@ internal class MiniEffects(private val rig:Entity,private val layer:Entity,priva
             else->when(part){
                 Water,Falls->{
                     val river=part==Falls
+                    if(river && i%3!=1){
+                        val y0=p.y.coerceIn(-.956f,.153f)
+                        val x=p.x.coerceIn(-.079f,.271f)+(.26f*side*speed+.143f*q.vx)*u
+                        val y=y0+(.213f+.151f*speed)*u-minOf(.911f,y0+1.414f)*u*u
+                        val z=1.269f+.379f*sqrt((.216f-y0)/1.364f)+(.249f+.137f*cos(a))*u
+                        q.draw(x,y,z,.038f*v,roll=-side*34f*cos(2.691f*u+a))
+                        return
+                    }
                     val r=(.094f+(.142f+.089f*speed)*u)
                     val x=if(river).11f+sin(a)*r+.07f*q.vx else p.x+u*(sin(a)*.087f+.041f*q.vx)
                     val y=if(river)-.972f+(.664f+.523f*speed)*u*(1-u) else p.y+(.212f+.174f*speed)*u*(1-u)

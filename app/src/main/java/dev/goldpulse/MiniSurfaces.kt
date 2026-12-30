@@ -119,6 +119,8 @@ internal class MiniSurfaces(
                 }
             }
             118->{
+                bind("Puffin",Puffin,0,sphere(.156f,y=.193f,z=.016f),
+                    sphere(.134f,y=.28f,z=.076f),box(.279f,.121f,.262f,y=.061f,z=.009f))
                 bind("",Island,0,box(2.61f,.661f,2.485f,y=-.047f),
                     sphere(.859f,y=-.576f),sphere(.578f,.809f,.686f,-.058f))
                 for(lighting in listOf("Sunlit","Moonlit"))
@@ -165,7 +167,7 @@ internal class MiniSurfaces(
                 }
             }
             Pond->Tip(0f,1f,0f)
-            Belly,Sails,Skewer->Tip(0f,0f,1f)
+            Belly,Sails,Skewer,Puffin->Tip(0f,0f,1f)
             Water,Beacon,Bottle->{
                 val r=sqrt(p.x*p.x+p.z*p.z)
                 if(r>.1f)Tip(p.x/r,0f,p.z/r) else null

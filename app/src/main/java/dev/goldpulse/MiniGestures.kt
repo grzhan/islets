@@ -108,5 +108,9 @@ internal fun MiniatureSession.handHint()=when(id){
         4->"摸头 · 拂翼 · 拨尾"
         else->"摸头 · 击掌 · 拨尾"
     }
-    else->"拨风车 · 触瀑布"
+    else->when{
+        birdState in 1..2->"托着走 · 松手送回"
+        touching && touch.zone.part==Falls->"按住瀑布 · 看彩虹"
+        else->"托海鹦 · 拨风车 · 拂水"
+    }
 }

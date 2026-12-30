@@ -450,6 +450,65 @@ scenes[118]=function(k){
  }
 
  // A shallow cup of scalloped petals and a raised pollen disk.
+ // Contact effects rest disabled, outside the shared static lighting.
+ // Two water sheets lift off the surface around a fingertip. A fine
+ // spray and a fading spectral bow hang in the mist after a long touch.
+ const forks=[],bows=[];
+ for(const side of [-1,1]){
+   const p=group(root,side<0?'VeilL':'VeilR',.098,-.047,1.482);
+   p.visible=false;
+   forks.push(p);
+   const map=k.mapTile(142,64,(u,v)=>{
+     const phase=3.371*u+.633*side;
+     const a=sin(41.762*v+phase+.927*sin(17.881*v-3.916*u));
+     const ridges=pow(.5+.5*a,2.251);
+     const edge=fade(.319,.5,abs(v-.5));
+     const tint=clamp(.271+.71*ridges+.331*edge+.169*sin(12*u+3.1*v));
+     const tail=fade(.158+.397*ridges,1,u);
+     return [57+195*tint,176+79*tint,211+44*tint,
+       (.483+.29*ridges+.21*edge)*fade(0,.193,u)*(1-tail)*fade(0,.113,bell(v))]
+   });
+   const mat=new T.MeshBasicMaterial({map,transparent:true,opacity:.852,side:T.DoubleSide,depthWrite:false});
+   mat.userData.finish=2;
+   const w=patch(p,43,23,(u,v)=>{
+     const f=bell(u),q=2*v-1;
+     const width=.072+.032*f-.029*u;
+     const x=side*(.059+.204*u+.043*f+q*width+.0087*sin(9.373*u+v*6.81));
+     const y=.061-.166*u-.611*u*u+.054*q*f;
+     const z=.142*u+.043*bell(u)+.014*cos(19*v+u*5.42)+.003;
+     return [x,y,z]
+   },mat);
+   w.userData.optics=[.23,.761,false];
+   for(let i=0;i<8;i++){
+     const x=i*.1244,off=sin(3.33*i+side);
+     const y=.039-.174*x-.608*x*x;
+     oval(p,side*(.108+.278*x+.032*off),y,.052+.21*x+.022*off,.0103,.014+.015*x,.0092,
+       i%2?0x9fe1eb:0xcaf9f6,1,8)
+   }
+ }
+ for(const night of [false,true]){
+   const p=group(root,night?'Moonbow':'Rainbow',foamX,-1.12,1.787);
+   p.visible=false;bows.push(p);
+   const swatch=night?
+     [[121,117,255],[106,155,255],[95,231,253],[153,253,244],[217,238,255],[239,199,255],[186,149,252]]:
+     [[175,99,252],[105,121,252],[77,203,254],[116,246,157],[255,230,91],[255,151,38],[255,76,51]];
+   const map=k.mapTile(196,100,(u,v)=>{
+     const f=cos(tau*v),i=(f+1)*2.9999,j=Math.floor(i),d=i-j;
+     const c=swatch[j].map((x,k)=>x+(swatch[j+1][k]-x)*d);
+     const density=(.791+.104*sin(4*PI*u+.371))*fade(.021,.633,sin(PI*u));
+     const band=(1-fade(.488,1,abs(f)))*(.825+.175*sq(sin(tau*v)));
+     return [...c,clamp(band*density)]
+   });
+   const m=new T.MeshBasicMaterial({map,transparent:true,opacity:night?.336:.437,side:T.DoubleSide,depthWrite:false});
+   m.userData.finish=2;
+   const arc=patch(p,68,36,(u,v)=>{
+     const b=(.014+.972*u)*PI,t=tau*v,r=.527+.104*cos(t);
+     return [r*cos(b),r*sin(b)*.876,.021*sin(t)+.095*sin(b)-.051*cos(2*b)]
+   },m);
+   smoothJoin(arc,68,36,false);
+   arc.userData.optics=[.103,.927,false];
+ }
+
  function flower(p,r,c,seed){
    const n=seed%3?5:7;
    const head=patch(p,n*5,3,(u,v)=>{
@@ -1098,6 +1157,308 @@ scenes[118]=function(k){
    },vapor(g,0xffffff,opacity,false),58,26,.377)
  }
  for(const [a,y,r,l] of clouds)fog(mist,...around(a,r,y),l,a,.842);
+ // A short timber landing cantilevered over the right bank. The two
+ // diagonal braces meet the rock face, clear of the river and bridge.
+ const jetty=group(land,'',.893,.355,1.357);
+ jetty.rotation.y=.458;
+ for(let i=0;i<10;i++){
+   const z=-.416+.065*i;
+   const w=.487-.04*fade(.741,1,i/9);
+   deck(jetty,0,-.015,z,w,.03,.062,i%3===2?0xa25730:i%3===0?0xbb7138:0xce833d,i*.843);
+   for(const side of [-1,1])
+     oval(jetty,side*.174,.0001,z+.008*sin(i),.0064,.0026,.0064,0x604139,3,7)
+ }
+ for(const side of [-1,1]){
+   const x=.173*side;
+   beam(jetty,x,-.051,-.119,.051,.054,.628,wood,.004);
+   beam(jetty,x,-.169,-.339,.056,.32,.051,dark,.006);
+   board(jetty,[x,-.294,-.339],[x,-.068,.128],.04,.051,wood);
+   for(const z of [-.37,-.087]){
+     const b=group(jetty,'',side*.228,-.027,z);
+     cyl(b,0,.042,0,.022,.026,.213,wood,0,12,.004);
+     cyl(b,0,.14,0,.025,.025,.027,navy,0,12,.003);
+     ring(b,0,.134,0,.025,.0036,gold,3,16,5);
+     for(let i=0;i<3;i++)ring(b,0,.093+i*.009,0,.023,.0052,0xe7b974,0,15,6)
+   }
+   sweep(jetty,[[side*.228,.075,-.37],[side*.238,.041,-.217],[side*.228,.075,-.087]],
+     .0062,0xd69b56,0,14,6)
+ }
+ // Red and white life ring on the front beam.
+ const buoy=group(jetty,'',0,-.069,.194);
+ buoy.rotation.x=PI*.5;
+ beam(jetty,0,-.053,.17,.419,.051,.041,wood,.006);
+ ring(buoy,0,0,0,.065,.016,0xfff1ce,0,38,11);
+ ring(buoy,0,0,0,.087,.0039,0xeab463,0,38,6);
+ for(let j=0;j<4;j++){
+   const a=j*PI*.5+.786;
+   const tape=patch(buoy,7,12,(u,v)=>{
+     const t=a+.532*(u-.5),r=.065+.0171*cos(tau*v);
+     return [sin(t)*r,.0171*sin(tau*v),cos(t)*r]
+   },0xde4832);
+   smoothJoin(tape,7,12,false);
+   stick(buoy,[.077*sin(a),0,.077*cos(a)],[.088*sin(a),0,.088*cos(a)],.003,.004,cream,0,5)
+ }
+
+ // A puffin on the visitor jetty. Pivot the whole bird at the soles
+ // so a settled bird stays on the player's fingertip while it breathes.
+ const rider=group(root,'Puffin',.893,.355,1.357);
+ rider.rotation.y=-.563;
+ const jacket=group(rider,'Jacket',0,.142,0);
+ const collar=group(jacket,'Crown',0,.146,.042);
+ const iris=[],pins=[],palms=[],feet=[];
+ const shadowInk=0x101926,milk=0xfff6d7,plume=0xf0efe3;
+ const down=(m,d,phase=0)=>{
+   k.etch(m,d,(u,v,i,l)=>{
+     const p=tau*u,t=PI*v;
+     const whorl=4.2*sin(2*p-1.9*t+phase)*sin(t);
+     const shaft=sin(57*p+whorl+2.8*sin(9*t+2*p));
+     const fine=sin(139*p+3.1*cos(11*t+7*p)+whorl);
+     const fluff=sin(i*74.184+l*7.441+phase)*981.7;
+     return .989+sin(t)*(.043*shaft+.029*fine+.065*(fluff-Math.floor(fluff)-.5))
+   })
+ };
+ const coat=patch(jacket,54,44,(u,v)=>{
+   const a=tau*u,t=PI*v,f=pow(sin(t),.879),q=-cos(t);
+   const lateral=sin(a),front=cos(a);
+   const r=1+.011*cos(5*a+q)*sin(t)+.007*cos(7*t+2*a)*f;
+   const x=f*lateral*(.107-.018*q)*r;
+   const z=f*front*(.118-.011*q)*r+.014*q-.039*sq(1-v);
+   const y=.124*q+.024*f*front;
+   const dark=rgb(shadowInk,0x39536b,.226+.237*q+.139*cos(2*a+.365*q));
+   const chin=.11*sq(cos(4*a+3*q))-.137-.151*(1-q*q);
+   const edge=front+.28-.39*q+.038*sin(6*a+3*q)-.43*fade(.43,.926,q);
+   const c=rgb(dark,plume,fade(chin-.081,chin+.081,edge));
+   c.multiplyScalar(.843+.15*q+.108*front+.031*sin(8*t+5*a));
+   return [x,y,z,c]
+ },0xffffff);
+ smoothJoin(coat,54,44,true,true);
+ down(coat,3);
+ function dome(a,q){
+   const p=sqrt(max(0,1-q*q)),f=pow(p,.938);
+   const d=1+.077*fade(.74,-.38,q)+.012*cos(4*a+q)*p;
+   return [.1012*sin(a)*f*d,.098*q,.1061*cos(a)*f*d+.0054*q]
+ }
+ const mask=patch(collar,76,56,(u,v)=>{
+   const a=tau*u,t=PI*v,f=sin(t),q=-cos(t),side=abs(sin(a)),front=cos(a);
+   const [x,y,z]=dome(a,q);
+   const hood=rgb(0x101827,0x263e56,.283+.493*q+.153*cos(3*a+4*t));
+   const sideburn=.49+.201*side-.149*cos(3*a)+.093*front;
+   const line=sideburn-q-.721*fade(.08,-.72,front);
+   const face=fade(-.089,.079,line)*fade(-.698,-.273,front)*
+     fade(-.853,-.68,q+.16*front-.086*side);
+   const c=rgb(0xa4b9c7,0xfff9e5,.632+.242*front+.264*q+.194*side);
+   c.lerp(color(0xe48a56),.162*fade(.4,-.394,q)*fade(-.3,.593,front));
+   const tone=rgb(hood,c,face);
+   tone.multiplyScalar(.947+.073*q+.024*f*sin(5*a+11*t));
+   return [x,y,z,tone]
+ },0xffffff);
+ smoothJoin(mask,76,56,true,true);
+ down(mask,3,1.915);
+ // Each eye sits on a curved facial disc. A warm orbital rim, a slate
+ // triangular marking and a fine black line remain when the eyelid closes.
+ for(const side of [-1,1]){
+   const q=.089;
+   const socket=group(collar,'',...dome(side*.748,q));
+   socket.rotation.set(-.092,side*.77,-side*.086,'YXZ');
+   const orbit=group(socket,'Eye'+(side<0?'L':'R'),0,0,-.002);
+   orbit.scale.set(1,1,.618);
+   iris.push(orbit);
+   patch(orbit,14,6,(u,v)=>{
+     const w=(v*2-1)*(.0136*bell(u,.721)+.0041*(1-u));
+     return [side*(-.006+.012*u+w),.01-.041*u,.0037-.005*u*u+.0013*bell(v)]
+   },0x405063,0,side>0);
+   const brow=group(orbit,'',.001*side,.004,.00191);
+   brow.rotation.z=.079*side;
+   oval(brow,0,0,0,.0238,.0194,.0065,0x212c3b,0,21);
+   oval(brow,0,.0003,.0035,.0207,.0188,.0081,0xe6551d,0,21);
+   oval(brow,.0003*side,.0009,.007,.0179,.0175,.0088,0xffb243,1,22);
+   oval(brow,-.001*side,.001,.0081,.0172,.0168,.0101,0x0b1924,1,25);
+   oval(brow,-.003*side,.0017,.012,.0149,.0146,.0078,0x060c17,1,24);
+   oval(brow,-.0061,.0075,.0186,.00445,.00411,.0023,0xffffff,2,12);
+   oval(brow,.0036,-.0045,.0193,.00197,.00176,.00092,0x98eaff,2,9);
+   const line=[];
+   for(let i=-4;i<=4;i++){
+     const x=i/4;
+     line.push([x*.0184,.0029+.0057*(1-x*x),.0018-.001*x*x])
+   }
+   sweep(socket,line,u=>.0002+.00264*bell(u),shadowInk,0,17,8);
+   const accent=[];
+   for(let i=0;i<=5;i++){
+     const v=i/5;
+     accent.push([side*(.004+.029*v),.0284-.0146*v*v,-.0011-.0041*v*v])
+   }
+   sweep(socket,accent,u=>.00038+.0029*bell(u),0x354455,0,15,7)
+ }
+
+ // A vaulted, side-flattened upper plate. A separate lower mandible
+ // opens about the cheek patches, with a narrow dark inner lip.
+ const mandible=group(collar,'Bill',0,-.0235,.073);
+ const tangerine=0xf75e17;
+ function billPoint(a,v,upper){
+   const L=upper?.111:.104;
+   const l=cos(a);
+   const w=(.0571-.0322*v)*bell(pow(v,.648),.387);
+   const curve=.0041*sin(PI*v)-.0183*pow(v,4);
+   const h=upper?(.076-.037*v)*bell(pow(v,.68),.577):(.036-.013*v)*bell(v,.562);
+   const thick=l>0?h*l:.00135*l;
+   const y=curve+(upper?1:-1)*(.0014+thick);
+   return [sin(a)*w*(1-.563*max(0,l)**1.83),y,L*v]
+ }
+ for(const upper of [true,false]){
+   const p=upper?group(collar,'',0,-.0235,.073):mandible;
+   const bill=patch(p,36,52,(u,v)=>{
+     const a=tau*u,l=cos(a),[x,y,z]=billPoint(a,v,upper);
+     const b=v+.064*l-.033*sin(PI*v);
+     const stripes=.462*fade(.029,0,abs(b-.633))+.512*fade(.028,0,abs(b-.758));
+     const base=rgb(0x223d56,0x497681,.168+.613*l);
+     const c=rgb(upper?0xc63711:0x9f2912,0xff7620,upper?.62+.416*l:.47+.448*l);
+     c.lerp(color(0xffb42f),.817*stripes+.231*v);
+     c.lerp(color(0xffd353),.979*fade(.544,.429,b));
+     c.lerp(base,fade(.438,.376,b));
+     c.lerp(color(0xffb632),fade(.23,.184,b));
+     c.lerp(color(0x301a20),fade(.047,-.072,l));
+     return [x,y,z,c]
+   },0xffffff,1,!upper);
+   smoothJoin(bill,36,52,true,true);
+   for(const side of [-1,1]){
+     const lip=[];
+     for(let i=0;i<=11;i++){
+       const [x,y,z]=billPoint(side*PI*.5,.066+.93*i/11,upper);
+       lip.push([x,y,z])
+     }
+     sweep(p,lip,u=>.00026+.00163*bell(u),0x561f22,0,23,6);
+     if(upper){
+       const pore=[];
+       for(let j=0;j<=6;j++){
+         const [x,y,z]=billPoint(side*(.89+.049*j),.259+.0164*j,true);
+         pore.push([x+.00071*side,y,z])
+       }
+       sweep(p,pore,u=>.00024+.00213*bell(u),0x162e3f,0,14,8);
+       oval(p,.0481*side,-.003,.0098,.0138,.0117,.0128,0xe65c0f,0,16);
+       oval(p,.0497*side,-.001,.011,.0127,.0103,.0126,0xffb420,0,16)
+     }
+   }
+ }
+ // Short graduated tail feathers, with a pale ridge and darker tips.
+ // A short neck bridges the shifting skull and shoulder line when the
+ // bird extends its bill. The pale throat turns dark towards the nape.
+ const throat=patch(jacket,32,23,(u,v)=>{
+   const a=u*tau,t=PI*v,w=sin(t),q=cos(a);
+   const color=rgb(0x192536,0xe4e4db,fade(-.548,-.169,q));
+   color.multiplyScalar(.827+.116*q-.127*cos(t));
+   return [.0817*w*sin(a),.087-.072*cos(t),.024+.0818*w*q,color]
+ },0xffffff);
+ smoothJoin(throat,32,23,true,true);
+ down(throat,2);
+ // A small folded neckerchief and a brass compass pin, set just above
+ // the breast. The narrow pale stripe follows the curl in the hem.
+ const sailor=group(jacket,'Sailor');
+ const scarf=patch(sailor,68,31,(u,v,i,j)=>{
+   const a=tau*u,q=cos(a),p=sin(a);
+   const t=clamp((j-5)/22);
+   const rim=j<5?(5-j)/5:j>27?(j-27)/4:0;
+   const back=j<5?1:-1;
+   const drop=.036*pow(max(0,q),3.1)*t;
+   const y=.078-.038*t+.0042*sin(a-.601)-drop+back*.0054*sin(PI*rim);
+   const fold=(.0031*sin(3.98*PI*t+.73*sin(3*a))+.0021*cos(4*a-4.914*t))*bell(t);
+   const start=.109-.004*cos(3*a),end=.107-.0061*sq(q)+.006*sin(3*a);
+   const r=start*(1-t)+end*t+.0051*bell(t,.46)+fold-.046*rim*rim;
+   const z=.017-.014*t+r*q+.0081*t*sq(max(0,q));
+   const c=rgb(0x941c22,0xed4926,.484+.18*q+fold*54+.06*sin(4*a));
+   c.lerp(color(milk),.906*fade(.082,.019,abs(t-.792)));
+   c.lerp(color(0x842525),.756*fade(.878,1,t));
+   c.multiplyScalar(1-.277*rim);
+   return [p*r,y,z,c]
+ },0xffffff,0,true);
+
+ smoothJoin(scarf,68,31);
+ k.etch(scarf,3,(u,v,i,j)=>.994+.063*cos(471*u)*cos(317*v)+.036*cos(121*v+4*u));
+ const pin=group(sailor,'',0,.029,.1323);
+ cyl(pin,0,0,-.007,.0136,.017,.012,0xb65022,0,22).rotation.x=PI*.5;
+ pin.rotation.x=-.132;
+ cyl(pin,0,0,0,.0213,.0202,.007,0xf9ae38,3,25,.002).rotation.x=PI*.5;
+ cyl(pin,0,0,.004,.0168,.0162,.004,0x135357,1,23,.001).rotation.x=PI*.5;
+ for(let i=0;i<4;i++){
+   const a=tau*i/4;
+   oval(pin,.0056*sin(a),.0056*cos(a),.0065,.0031,.0091,.0027,0xffde79,3,9).rotation.z=-a
+ }
+ oval(pin,0,0,.008,.0049,.0046,.0025,milk,1,12);
+ oval(mandible,0,-.0017,.038,.0337,.0031,.041,0x61242a,0,22);
+ oval(mandible,0,.0006,.047,.0181,.0044,.028,0xe25b4c,0,19);
+ const rudder=group(jacket,'Fan',0,-.061,-.071);
+ for(let i=-3;i<=3;i++){
+   const p=group(rudder,'',.0055*i,0,0);
+   p.rotation.set(.119-.018*abs(i),-.091*i,-i*.124,'YXZ');
+   patch(p,15,8,(u,v)=>{
+     const c=rgb(shadowInk,0x45627a,.226+.393*bell(v)+.104*cos(u*4));
+     c.lerp(color(0xbcd4da),.297*fade(.88,1,u));
+     return [.0218*(2*v-1)*bell(u,.426),.0061*bell(v)+.0179*sq(u)-.0019*abs(i),
+       -u*(.139-.0067*abs(i)),c]
+   },0xffffff,0,true)
+ }
+
+ for(const side of [-1,1]){
+   const id=side<0?'L':'R';
+   const shoulder=group(jacket,'Pinion'+id,.072*side,.046,.019);
+   const wrist=group(shoulder,'Wrist'+id,side*.014,-.122,-.039);
+   shoulder.rotation.set(.573,.245*side,side*.018,'YXZ');
+   wrist.rotation.z=-.087*side;
+   pins.push(shoulder);palms.push(wrist);
+   const cover=patch(shoulder,22,23,(u,v)=>{
+     const a=tau*u,f=bell(v,.661);
+     const shade=rgb(0x13263a,0x486179,.396+.207*cos(6*a+v)+.214*(1-v));
+     shade.lerp(color(0x7f9aaf),.287*fade(.4,1,cos(a))*(1-v));
+     return [side*(.017*bell(v,.83)+.014*v+.0198*f*sin(a)),.023-.164*v,
+       f*.059*cos(a)-.047*v*v,shade]
+   },0xffffff,0,side>0);
+   smoothJoin(cover,22,23,true,true);
+   down(cover,3,1.42);
+   // Overlapping shingled coverts on the arm and distinct, tapered
+   // primaries that flex independently of the shoulder on the downstroke.
+   for(let j=0;j<3;j++){
+     const outer=j===2,parent=outer?wrist:shoulder;
+     const n=outer?9:8;
+     for(let i=0;i<n;i++){
+       const b=i/(n-1),z0=.043-.09*b;
+       const y0=outer?.015+.031*b:.006-.041*j-.016*sq(2*b-1);
+       const len=outer?.144-.054*b:.075+.032*b;
+       const reach=outer?.057+.024*b:.056;
+       const feather=patch(parent,14,6,(u,v)=>{
+         const a=2*v-1;
+         const w=(outer?.014:.016)*bell(u,.417);
+         const x=outer?.013*bell(u,.89)+.006*b:.031+.0147*bell(b,.78)+.0049*j-.009*sq(u);
+         const ridge=.0031*bell(v)+.0067*bell(u);
+         const c=rgb(outer?0x101622:0x192535,0x4e6681,.227+.097*bell(v)+.277*bell(u)+.093*b);
+         c.lerp(color(0x182a40),.892*fade(.614,.917,u));
+         c.lerp(color(0x9bb6c9),(outer?.473:.247)*fade(.827,.969,u));
+         return [side*(x+ridge),y0-len*u-w*a*.29,z0-reach*u+w*a,c]
+       },0xffffff,0,side>0);
+       k.etch(feather,3,(u,v)=>.941+.153*bell(v)+.053*sin(82*u+13*abs(v-.5)))
+     }
+   }
+   // The ankle folds independently so the orange webbing stays planted
+   // during a lean and tucks towards the tail during a hop.
+   const leg=group(rider,'Socks'+id,.044*side,.075,-.008);
+   feet.push(leg);
+   stick(leg,[0,.008,.006],[.003*side,-.045,-.019],.012,.008,0xe56117,0,11);
+   stick(leg,[.003*side,-.044,-.019],[.003*side,-.064,.006],.008,.009,0xe45713,0,11);
+   oval(leg,.003*side,-.045,-.019,.0086,.0094,.0091,0xc74810,0,11);
+   const ankle=group(leg,'',.003*side,-.065,.004);
+   ankle.rotation.y=.168*side;
+   oval(ankle,0,0,.005,.018,.0094,.0298,tangerine,0,15);
+   for(let j=-1;j<=1;j++){
+     const toe=group(ankle,'',0,-.003,.01);
+     toe.rotation.y=.552*j;
+     const L=.067-.009*abs(j);
+     sweep(toe,[[0,0,0],[0,.0024,L*.468],[0,-.001,L]],u=>.0069-.0037*u,0xff9225,0,12,7);
+     oval(toe,0,-.0023,L,.0031,.0027,.0067,0x794034,0,9);
+     if(j<1)patch(toe,10,9,(u,v)=>{
+       const a=v*.552,l=(L-.012*bell(v))*u;
+       return [sin(a)*l,.0032*sin(u*PI)-.0041*bell(v)-.0006,cos(a)*l,rgb(0xcf4010,0xff8019,u)]
+     },0xffffff)
+   }
+ }
+
  // Swirling birds turn tangentially to their orbit. A primary feather tip
  // can never reach the rim of the windmill, even at maximum extension.
  const birds=group(root,'Gulls'),flock=[];
@@ -1233,10 +1594,25 @@ scenes[118]=function(k){
  }
  const changeLight=k.previewLight([land,mill,treetop]);
  return {
+   waterfall:{forks,bows},
+   puffin:{rider,jacket,collar,mandible,pins,palms,feet,iris,rudder},
    fps:24,tap(){s.night=!s.night},
    draw(t){
      const night=!!s.night;
      changeLight(night);
+     const beat=t*3.92;
+     jacket.position.y=.142+.0024*sin(beat);
+     jacket.rotation.x=.028*cos(beat*.527);
+     const nod=.055*cos(t*2.18)-.021;
+     collar.position.set(0,.146+.051*max(0,nod),.042+.026*max(0,nod));
+     collar.rotation.set(nod,.247*sin(t*1.764),.059*sin(t*2.416),'YXZ');
+     const blink=.092+.908*fade(.032,.132,abs((t+.29)%4.112-.181));
+     for(let i=0;i<2;i++){
+       const side=2*i-1;
+       pins[i].rotation.set(.573,.245*side,side*(.021+.017*cos(beat)),'YXZ');
+       iris[i].scale.y=blink
+     }
+     rudder.rotation.x=.084*sin(t*2.69);
      mill.rotation.z=-t*.856;
      treetop.rotation.z=.042*sin(2.43*t);
      flag.rotation.y=.283*sin(4.736*t);flag.rotation.z=.077*cos(4.26*t);
