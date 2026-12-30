@@ -1,4 +1,4 @@
-// Windows companion for the three opt-in PC widgets. No persistent credentials or startup tasks.
+// Windows companion for the opt-in PC widgets. No persistent credentials or startup tasks.
 package main
 
 import (
@@ -58,6 +58,7 @@ type bridge struct {
 	inbound   *transfer
 	outbound  *transfer
 	metrics   map[string]any
+	tasks     taskReport
 	send      func(string) bool
 }
 
@@ -121,6 +122,7 @@ func (b *bridge) reset() {
 	b.inbound = nil
 	b.outbound = nil
 	b.keys = false
+	b.tasks = taskReport{}
 }
 func (b *bridge) handler(admin bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -200,8 +202,13 @@ func (b *bridge) handler(admin bool) http.HandlerFunc {
 		if admin {
 			switch r.URL.Path {
 			case "/local":
-				writeJSON(w, map[string]any{"pair": b.addr + " " + b.pin, "pending": b.candidate, "code": b.code, "paired": b.paired, "keys": b.keys, "in": b.inbound, "out": b.outbound, "metrics": b.metrics})
+				writeJSON(w, map[string]any{"pair": b.addr + " " + b.pin, "pending": b.candidate, "code": b.code, "paired": b.paired, "keys": b.keys, "in": b.inbound, "out": b.outbound, "metrics": b.metrics, "tasks": b.tasks})
 				return
+			case "/tasks":
+				b.tasks = taskReport{}
+				if r.Header.Get("X-Enable") == "1" {
+					b.tasks.Epoch = random(8)
+				}
 			case "/approve":
 				if b.pending == "" || r.Header.Get("X-Code") != b.code {
 					reject(w, 409)
@@ -223,10 +230,13 @@ func (b *bridge) handler(admin bool) http.HandlerFunc {
 			}
 		} else {
 			switch r.URL.Path {
+			case "/tasks":
+				reject(w, 403)
+				return
 			case "/disconnect":
 				b.reset()
 			case "/state":
-				writeJSON(w, map[string]any{"keys": b.keys, "in": b.outbound, "out": b.inbound, "metrics": b.metrics})
+				writeJSON(w, map[string]any{"keys": b.keys, "in": b.outbound, "out": b.inbound, "metrics": b.metrics, "tasks": b.tasks})
 				return
 			case "/key":
 				if !b.keys || time.Since(b.lastKey) < 180*time.Millisecond {
@@ -325,6 +335,7 @@ func main() {
 		log.Fatal(err)
 	}
 	go func() { log.Fatal(server(b.handler(false)).Serve(lan)) }()
+	go b.watchTasks()
 	go func() {
 		for {
 			m := sample()

@@ -13,7 +13,7 @@ adb -s $serial install -r app/build/outputs/apk/debug/app-debug.apk
 .\tools\Test-Headset.ps1 -Serial $serial -Online -PreviewDirectory .\build\preview
 ```
 
-- 不加 `-Online` 可跳过公开接口检查。不加 `-PreviewDirectory` 可跳过 400 张截图与 HTML 图册导出。导出请指定一个新的目录，每次会校验 4 组各 100 张原生 960 × 720 WebP 预览。图册数据取自 WidgetIndex.kt 和 [组件用法](widgets.md)。
+- 不加 `-Online` 可跳过公开接口检查。不加 `-PreviewDirectory` 可跳过 388 张截图与 HTML 图册导出。导出请指定一个新的目录，每次会校验 4 组各 97 张原生 960 × 720 WebP 预览。图册数据取自 WidgetIndex.kt 和 [组件用法](widgets.md)。
 - 测试结束后，确认包名为 `dev.goldpulse.qa` 再移除测试应用。重新运行 `.\gradlew.bat :app:assembleDebug :app:lintDebug` 或在这台电脑上运行 `Build.cmd --offline` 生成正常安装包。原电脑的本地构建脚本会把正常安装包复制到项目上级目录。
 - 在测试版执行 `adb -s $serial shell am instrument -w -e mode layout -e start 1 dev.goldpulse.qa/dev.goldpulse.WidgetCheck` 可重置**测试版**的模拟布局。参数 1 为便签与六爻两个独立窗口，2 为番茄、待办与宠物组成的顶栏。再启动 `dev.goldpulse.qa/dev.goldpulse.LaunchActivity`，可以在真实 Shared Space 中检查冷启动。布局命令会替换测试版偏好。
 
@@ -22,11 +22,14 @@ adb -s $serial install -r app/build/outputs/apk/debug/app-debug.apk
 | 测试 | 检查内容 |
 | --- | --- |
 | behavior | 待办、跨组件专注、四轮长休、日程、打卡、白板、便签、提词器、记忆卡、分账、二维码回读、颜色、时区、RSS、安全输入与奇趣组件等多步操作。 |
-| games | 十种游戏的状态转换。逐关执行 12 组推箱解和 16 个逻辑画图案。 |
+| games | 七种游戏的状态转换。逐关执行 12 组推箱解和 16 个逻辑画图案。 |
 | groups | 明暗主题、布局模板、空格、拖动缩放、恢复。用三组 18 张卡交换分组、回滚并重新读取位置，检查无效快照不会部分生效。 |
 | sky、gallery | 农历与节气、日期双向转换、全部 30 幅离线画作解码。 |
 | media、audio | 测试文件的相框轮播、锁定、音频读取与定位，检查 PCM 生成及节拍间距。使用静音 WAV，不读取用户相册和曲库。 |
 | device | 检查系统提供的电池、内存以及网络流量读数。 |
+| news、newsLive | 119 号今日要闻的多源解析、缓存、时间范围、跳页、地区与频道组合筛选、搜索、摘要和稍后读。联网模式另查实际报道、配图和明暗布局，保存计数至 `files/qa/news.txt`。 |
+| resets | 120 号 AI 重置福利的事件去重、重置卡筛选、预告与预测过期、原帖链接和刷新间隔。联网检查用 `internet 120 120` 单独请求 WhenReset，同一设备请至少间隔 5 分钟。 |
+| tasks | 121 号 AI 任务的 Codex 与 Antigravity 完成提醒、去重、静音开关和渲染。可选参数 `-e pair IP_校验码` 从已开启监测的电脑获取真实读数，需在 20 秒内核对测试包 `files/qa/check.txt` 的配对码并允许连接，测试结束即断开。 |
 | clicks | 每张新卡四种状态的绘制与触控区域边界校验。用独立数据逐个调用安全的卡面动作并重绘。跳过会进入授权、文件、网络播放、外部应用或远端操作的卡片。 |
 | wxcheck、places | 检查城市数据库、时区、旧编号、收藏数据结构、夏令时重叠时刻、极昼极夜、五个跟随组件、搜索排序和卡片触控区。 |
 | dials | 九款表盘与选择器、变色海湾、日界与城市切换、保存后重新加载。 |

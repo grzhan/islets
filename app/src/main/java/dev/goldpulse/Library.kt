@@ -268,7 +268,6 @@ internal fun Pad.example() {
         13->d.set("body" to "欢迎来到浮岛。\n在你身边的空间里，放上几张最常用的卡片。\n留一点位置给你的想象。")
         15->d.save(listOf(obj("text" to "收到，我来看一下。"),obj("text" to "会议结束后我会发出纪要。")))
         16->d.save(listOf(obj("q" to "「Serendipity」是什么意思？","answer" to "意外发现美好事物的幸运。")))
-        17->d.save(listOf(obj("name" to "山海经","pos" to 62,"total" to 212,"quote" to "探索古人眼中神奇的山川与万物。")))
         18->d.set("root" to "旅行计划","rows" to listOf("路线","交通","住宿","美食","行李","预算").mapIndexed {i,name->obj("id" to i.toString(),"title" to name)})
         20->d.set("entry$today" to "走出地铁时，正好碰见今天最后一抹夕阳。","dates" to listOf(today.toString()))
         21->{v.set("pct" to 78,"plugged" to false);d.save(List(23){obj("at" to now-(22-it)*240000L,"pct" to 100-it)})}
@@ -320,5 +319,8 @@ internal fun Pad.example() {
         94->d.set("moves" to listOf("60","59","70","71","50","40","72","61","37"))
         98->d.set("level" to 5)
         99->d.set("progress" to ".1.1.11111.111.**1.......".replace('*','.'))
+        119->news.sample(now)
+        120->d.set("feed" to resetExample(now))
+        121->store.pc.info=taskExample()
     }
 }

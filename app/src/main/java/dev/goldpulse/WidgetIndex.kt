@@ -35,7 +35,6 @@ internal val widgets=listOf(
     WidgetSpec(14,"语音速记","点一下录下灵感，自动按时间归档，点标题回放",1, "授权"),
     WidgetSpec(15,"常用短语","常用回复和命令分组收藏，点一下复制到头显剪贴板",1),
     WidgetSpec(16,"记忆闪卡","自建问答卡，翻面自测，生疏的内容更早复习",1),
-    WidgetSpec(17,"阅读书架","记下每本书读到的页码，下次打开时显示上次摘录",1),
     WidgetSpec(18,"思维导图","从中心主题展开分支，折叠细节，只看当前思路",1),
     WidgetSpec(19,"每日古诗","每天展示一首古诗，点开看注释，再遮住下句背诵",1),
     WidgetSpec(20,"一句话日记","每天写一句话，回看往年同一天的记录",1),
@@ -113,12 +112,9 @@ internal val widgets=listOf(
     WidgetSpec(92,"扫雷","点格排雷、插旗，记录不同难度的最佳时间",9),
     WidgetSpec(93,"记忆翻牌","找出成对的海岛图案，挑战更少的翻牌次数",9),
     WidgetSpec(94,"五子棋","双人轮流落子，标出最后一步和获胜连线",9),
-    WidgetSpec(95,"灯塔点灯","点一盏灯会改变相邻灯的状态，尝试点亮整座灯塔",9),
     WidgetSpec(96,"海岛拼图","交换打乱的图块，还原一幅原创海岛插画",9),
-    WidgetSpec(97,"二十四点","用四个数字和四则运算凑出 24，可查看一种解法",9),
     WidgetSpec(98,"迷你推箱子","把货箱推到码头指定位置，走错可撤销",9),
     WidgetSpec(99,"像素逻辑画","根据行列数字推理填格，揭开隐藏的像素图案",9),
-    WidgetSpec(100,"节奏回声","记住亮起的音符顺序，再依次点回，挑战更长旋律",9),
     WidgetSpec(101,"天气","搜索并收藏国内外城市，查看当地天气与五天预报",4, "联网", "上海 气温 地标 城市 天气预报"),
     WidgetSpec(102,"世界时钟","九款表盘可选，左右滑动换样式，点击下方切换时区",3,"离线","钟表 翻页 数字 表盘 指针 clock"),
     WidgetSpec(103,"月历","按月翻阅日期，点今天回到本月。",3),
@@ -137,8 +133,14 @@ internal val widgets=listOf(
     WidgetSpec(116,"太阳系","拨动轨道让星球转到眼前。点按看特写，再点返回。比例为示意。",11,keywords="太空 天文 土星 行星"),
     WidgetSpec(117,"桌面宠物","摸头击掌、拨尾巴、轻拂龙翼。点肚子逗它跳跃。",11,keywords="电子宠物 潮芽 云团兔 柑橘猫 星点鸮 糯糯龙"),
     WidgetSpec(118,"悬浮小岛","用手拨动风车，划过瀑布溅起水花。碰一碰小岛，海鸥会振翅。",11,keywords="风车 浮岛 小屋"),
+    WidgetSpec(119,"今日要闻","一览今日新闻，按地区和频道筛选，点开看摘要或存到稍后读",6, "联网", "头条 快讯 资讯 新闻 国内 国际 科技 财经 体育 文化 社会"),
+    WidgetSpec(120,"AI 重置福利","追踪 Gemini、GPT 和 Claude 的免费额度重置、发卡记录与下次预测",6, "联网", "订阅 重置卡 赠送 Tibo ChatGPT Codex OpenAI Antigravity Claude Code WhenReset"),
+    WidgetSpec(121,"AI 任务","查看电脑上正在进行和今日已完成的会话，完成时提醒",10,"电脑配合","Codex ChatGPT Desktop DSH DeepSeek Harness Claude Code Antigravity 编程 助手 进度"),
 )
+// IDs are persisted in window tags and storage keys. Keep retired IDs reserved.
+internal val retiredWidgetKeys=setOf("w17","w95","w97","w100")
+internal val widgetsById=widgets.associateBy { it.id }
 internal val widgetsByKey=widgets.associateBy { it.key }
-internal fun spec(id:Int)=widgets[id-1]
-internal val featuredIds=listOf(82,109,110,75,74,118,111,112,113,114,115,116,117,36,37,1,2,11,81,73,105,106,107,108,102,101,25,71,72,13,21,33,83,91,56,12,62)
+internal fun spec(id:Int)=widgetsById.getValue(id)
+internal val featuredIds=listOf(119,82,109,110,75,74,118,111,112,113,114,115,116,117,36,37,1,2,11,81,73,105,106,107,108,102,101,25,71,72,13,21,33,83,91,56,12,62)
 internal val originalIds=Island.entries.map { 101+it.ordinal }

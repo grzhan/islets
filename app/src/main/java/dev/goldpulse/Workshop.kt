@@ -56,6 +56,7 @@ internal class Workshop(val app:IsletsApp,val sandbox:Boolean=false) {
     private val records=mutableMapOf<Int,Record>()
     fun record(id:Int)=records.getOrPut(id){ Record(prefs,"w$id") }
     val memory=Record(prefs,"library")
+    val newsPreferences by lazy { Record(prefs,"newsPreferences") }
     // A workspace can move its own switcher into another window. Keep undo across that move.
     val previousSpaces=mutableMapOf<Boolean,JSONObject>()
     val pc by lazy { PcLink(this) }
@@ -65,7 +66,7 @@ internal class Workshop(val app:IsletsApp,val sandbox:Boolean=false) {
     }
     var opened by mutableStateOf(memory.strings("open").mapNotNull(widgetsByKey::get).filter { it.panel }.map{it.key}.toSet())
         private set
-    var favorites by mutableStateOf(memory.strings("favorites").toSet())
+    var favorites by mutableStateOf(memory.strings("favorites").filter { it in widgetsByKey }.toSet())
         private set
     var browsing by mutableStateOf(false)
     var shelf by mutableIntStateOf(-1)
@@ -97,7 +98,7 @@ internal class Workshop(val app:IsletsApp,val sandbox:Boolean=false) {
         shelf==-3->widgets.filter(::inUse)
         shelf==-4->widgets
         shelf==8->widgets.filter{it.category==shelf}.sortedByDescending{it.id in sceneIds}
-        shelf==6->widgets.filter{it.category==shelf}.sortedByDescending{it.legacy?.isTape==true}
+        shelf==6->widgets.filter{it.category==shelf}.sortedByDescending{it.legacy?.isTape==true || it.id==119}
         else->widgets.filter { it.category==shelf }
     }
     fun filter(s:Int,q:String="") {
@@ -109,12 +110,13 @@ internal class Workshop(val app:IsletsApp,val sandbox:Boolean=false) {
         app.bringHub()
     }
     fun started(a:WorkshopActivity,id:Int) {
-        if(widgets.getOrNull(id-1)?.panel!=true || app.groups.enabled)return
+        val w=widgetsById[id]?:return
+        if(!w.panel || app.groups.enabled)return
         pending.remove(id)?.cancel()
         live[id]=WeakReference(a)
         running[id]=true
         Log.i("Islets","Widget started $id")
-        rememberOpen(spec(id).key,true)
+        rememberOpen(w.key,true)
     }
     fun stopped(a:WorkshopActivity) {
         val id=a.widgetId

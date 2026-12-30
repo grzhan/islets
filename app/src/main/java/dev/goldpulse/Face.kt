@@ -26,6 +26,7 @@ internal class Face(val pad:Pad,val now:Long,palette:Palette,record:Boolean=true
     val day=today.toString()
     val actions=linkedMapOf<String,()->Unit>()
     var scene:SceneCard?=null
+    var newsImage:String?=null
     val contentBottom=290
     fun action(title:String,x:Int,y:Int,w:Int,h:Int,block:()->Unit) {
         val k="tap"+actions.size
@@ -138,8 +139,8 @@ internal class Face(val pad:Pad,val now:Long,palette:Palette,record:Boolean=true
         }
     }
     fun render():Face {
-        if(id==26 || id==77) {
-            musicCard()
+        if(id==26 || id==77 || id==119) {
+            if(id==119)newsCard() else musicCard()
             overlay()
             frame()
             picture?.endRecording()
@@ -165,9 +166,11 @@ internal class Face(val pad:Pad,val now:Long,palette:Palette,record:Boolean=true
             in 61..70->feeds()
             in 71..80->ambience()
             in 81..90->company()
-            in 91..100->games()
+            in 91..99->games()
             109->moneyTree()
             110->fishTank()
+            120->resetRadar()
+            121->computer()
         }
         finalize3D()
         overlay()
@@ -239,6 +242,9 @@ internal fun WidgetWindow(app:IsletsApp,item:WidgetSpec,modifier:Modifier,single
             pad.wake.trySend(Unit)
         }
         art.scene?.let { ScenePanel(pad,it,active) }
+        if(item.id==119 && active)art.newsImage?.let { url->
+            LaunchedEffect(pad,url){pad.news.loadImage(url)}
+        }
         if(pad.question==null && pad.pick==null) {
             InteractiveLayer(pad,art,active)
         }

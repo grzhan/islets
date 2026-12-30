@@ -12,6 +12,10 @@ button{border-radius:28px;border:0;padding:11px 19px;font:inherit;cursor:pointer
 button:hover{opacity:.83}button.secondary{background:var(--page);color:var(--color)}
 button:disabled{opacity:.4}textarea{resize:vertical;box-sizing:border-box;width:100%;background:var(--page);color:var(--color);border:1px solid var(--line);padding:12px;border-radius:12px;font:inherit}
 input{accent-color:var(--blue)}#status,#error{color:var(--accent)}#error{position:sticky;top:0;background:var(--page);white-space:pre-wrap}
+#taskTable{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+#taskTable td,#taskTable th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right}
+#taskTable th:first-child{text-align:left}#taskTable td:first-of-type,#taskSummary{color:var(--blue)}
+#taskNotice{color:var(--accent);font-weight:600}
 header,aside{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}#content{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto}
 </style>
 <header><h1>浮岛互联</h1><b id="status">正在连接本机服务</b></header>
@@ -29,6 +33,14 @@ header,aside{display:flex;justify-content:space-between;align-items:center;gap:1
 <p id="stats"></p>
 <div><label><input type="checkbox" id="keyboard"> 允许头显使用预设快捷键</label></div>
 <p>只支持音量、媒体、翻页、截图和切换窗口或桌面。快捷键作用于当前电脑，断开后自动关闭授权。</p></section>
+<section>
+<aside><h2>AI 任务 <small id="taskSummary"></small></h2><label><input type="checkbox" id="tasks"> 开启监测</label></aside>
+<p>读取本机的会话状态。配对后仅向头显同步计数和状态，断开后停止监测。</p>
+<div id="taskDetails" hidden>
+<table id="taskTable"><thead><tr><th>来源</th><th>进行中</th><th>今日完成</th></tr></thead><tbody id="taskRows"></tbody></table>
+<p id="taskNotice" role="status"></p>
+<small>每个会话按最新一轮统计，超过一小时无更新的进行中会话不计入。Antigravity 回到空闲计为完成。Claude Code 和 DSH 为试验支持。</small>
+</div></section>
 <main hidden id="drop">
 <section><h2>发往头显</h2><div><textarea placeholder="输入文字或链接" id="text" rows="2" maxlength="10000"></textarea></div>
 <aside><button id="push">发送文字</button><div><input type="file" id="file"><button class="secondary" id="send">发送文件</button></div></aside>
@@ -53,6 +65,31 @@ el('copy').onclick=async()=>{
   setTimeout(()=>el('copy').textContent='复制配对信息',2600)
 };
 let state={}, busy=false;
+const sources={codex:'Codex',antigravity:'Antigravity',claude:'Claude Code',dsh:'DSH'}
+function showTasks(report,previous){
+ const enabled=!!report?.epoch, rows=report?.rows
+ el('tasks').checked=enabled
+ el('taskDetails').hidden=!rows
+ el('taskSummary').textContent=enabled?'正在读取…':''
+ if(!rows){el('taskNotice').textContent='';return}
+ let running=0,done=0,available=0,alerts=[]
+ el('taskRows').replaceChildren()
+ for(const [key,name] of Object.entries(sources)){
+   const r=rows[key], tr=el('taskRows').insertRow()
+   const th=document.createElement('th')
+   th.textContent=name+(r.issue==='stale'?' · 有超时':'')
+   tr.append(th)
+   if(r.issue==='error'||r.issue==='missing'){
+     const td=tr.insertCell();td.colSpan=2;td.textContent=r.issue==='error'?'读取失败':'未检测到';continue
+   }
+   tr.insertCell().textContent=r.running
+   tr.insertCell().textContent=r.done
+   running+=r.running;done+=r.done;available++
+   if(previous?.epoch===report.epoch && r.alerts>previous.rows?.[key]?.alerts)alerts.push(name)
+ }
+ el('taskSummary').textContent=available?'　'+running+' 进行中 · '+done+' 今日完成':'　暂无可用来源'
+ if(alerts.length)el('taskNotice').textContent=new Date().toLocaleTimeString()+'　'+alerts.join('、')+' 已完成'
+}
 async function req(path,body=null,headers={},binary=false){
  const r=await fetch('/'+path,{method:'POST',headers:{Authorization:'Bearer '+secret,...headers},body});
  if(!r.ok)throw Error(r.status===409?'请先处理之前的请求':r.status===413?'内容为空或过大':'请求失败，请检查连接');
@@ -62,7 +99,7 @@ function name(f){try{return decodeURIComponent(f.name.replaceAll('+',' ')).repla
 async function refresh(){
  if(busy)return;busy=true
  try{
-  const s=await req('local');state=s;
+  const s=await req('local');showTasks(s.tasks,state.tasks);state=s;
   el('status').textContent=s.paired?'已连接':s.pending?'请核对验证码':'等待配对';
   if(el('address').textContent!==s.pair)el('address').textContent=s.pair
   el('pair').hidden=!!s.paired;
@@ -82,13 +119,14 @@ async function refresh(){
   el('cancel').hidden=!s.out;el('incoming').textContent=s.in?name(s.in)+'    '+s.in.size+' B':'暂无内容';
   el('get').hidden=el('dismiss').hidden=!s.in
   if(!s.paired){el('content').textContent='';if(s.pending){el('text').value='';el('file').value=''}}
- }catch{el('status').textContent='本机服务已断开';el('drop').hidden=el('session').hidden=el('pair').hidden=true}
+ }catch{showTasks(null);el('status').textContent='本机服务已断开';el('drop').hidden=el('session').hidden=el('pair').hidden=true}
  finally{busy=false}
 }
 function bind(id,fn){el(id).onclick=async()=>{el('error').textContent='';try{await fn()}catch(e){el('error').textContent=e.message}await refresh()}}
 bind('yes',()=>req('approve',null,{'X-Code':state.code}))
 for(const [id,url]of [['end','disconnect'],['no','reject'],['dismiss','dismiss'],['cancel','cancel']])bind(id,async()=>{await req(url);el('content').textContent=''})
 bind('keyboard',()=>req('keys',null,{'X-Enable':el('keyboard').checked?'1':'0'}))
+bind('tasks',()=>req('tasks',null,{'X-Enable':el('tasks').checked?'1':'0'}))
 bind('push',async()=>{if(!el('text').value.trim())throw Error('请输入文字');await req('put',el('text').value,{'X-Filename':'note.txt','X-Kind':'text'});el('text').value=''})
 bind('send',async()=>{const f=el('file').files[0];if(!f||!f.size||f.size>12582912)throw Error('请选择不超过 12 MB 的文件');await req('put',f,{'X-Filename':encodeURIComponent(f.name)});el('file').value=''})
 bind('get',async()=>{const f=state.in,h={'X-Item':f.id};const blob=await req('fetch',null,h,true);

@@ -215,6 +215,7 @@ internal fun Face.computer() {
     }
     btn("断开",265,12,85,43,0,16){pad.ask("断开电脑？","所有互联组件会同时断开，未接收的内容会被清空。","断开"){pc.disconnect()}}
     when(id){
+        121->taskMonitor(info)
         28->{
             val m=info.optJSONObject("metrics")?:JSONObject()
             fun value(name:String,unit:String)=if(m.has(name))fmt(m.optDouble(name),1)+unit else "—"

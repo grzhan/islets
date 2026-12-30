@@ -34,12 +34,53 @@ class WidgetCheck:android.app.Instrumentation() {
             var last="starting"
             try {
                 val s=Workshop(app,true)
-                check(widgets.size==118 && widgetsByKey.size==118)
-                widgets.forEachIndexed { i,w->check(w.id==i+1 && w.matches(w.title)) }
+                check(widgets.size==117 && widgetsByKey.size==widgets.size)
+                check(widgets.map{it.id}==(1..121).filterNot{it in setOf(17,95,97,100)})
+                widgets.forEach { w->check(spec(w.id)==w && w.matches(w.title)) }
                 check(spec(2).matches("Todo"))
-                check(widgets.count{it.requirement=="电脑配合"}==3)
+                check(widgets.count{it.requirement=="电脑配合"}==4)
                 if(mode in listOf("internet","hosts","pc","tapelive","marketbackup","overview"))delay(1400)
                 when(mode) {
+                    "tasks"->{
+                        val p=Pad(s,spec(121))
+                        check(p.item.matches("Codex") && p.item.matches("Antigravity"))
+                        p.example()
+                        p.checkTaskAlerts()
+                        check(p.notice.isEmpty())
+                        val rows=s.pc.info!!.getJSONObject("tasks").getJSONObject("rows")
+                        for((key,name) in listOf("codex" to "Codex","antigravity" to "Antigravity")){
+                            rows.getJSONObject(key).put("alerts",1)
+                            p.checkTaskAlerts()
+                            check(p.notice=="$name 已完成")
+                            p.notice=""
+                            p.checkTaskAlerts()
+                            check(p.notice.isEmpty())
+                        }
+                        val face=Face(p,now,palette).render()
+                        face.tap(face.targets.first{it.label=="提示音开"}.key)
+                        check(p.d.b("silent"))
+                        val pair=args.getString("pair")
+                        if(pair!=null)withContext(Dispatchers.IO){
+                            val session=checkNotNull(PcSession.parse(pair.replace('_',' ')))
+                            val first=org.json.JSONObject(session.request("pair").decodeToString())
+                            File(folder,"check.txt").writeText(first.getString("code"))
+                            try{
+                                val state=withTimeout(20000){
+                                    var data:org.json.JSONObject?=null
+                                    while(data?.optJSONObject("tasks")?.has("rows")!=true){
+                                        delay(500)
+                                        data=runCatching { org.json.JSONObject(session.request("state").decodeToString()) }.getOrNull()
+                                    }
+                                    checkNotNull(data)
+                                }
+                                s.pc.info=state
+                            }finally{session.request("disconnect")}
+                        }
+                        val art=Face(p,now,palette).render()
+                        validate(art)
+                        write("tasks",art)
+                        p.close()
+                    }
                     "sessionFields"->sessionFields(app,folder)
                     "players"->playerLooks(app){name,art->validate(art);write(name,art)}
                     "playerWindow"->verifyPlayer(app,folder,start==1)
@@ -59,7 +100,7 @@ class WidgetCheck:android.app.Instrumentation() {
                         s.detail=start
                         write("detail",libraryArt(s,palette))
                         s.detail=0
-                        s.filter(-4);s.page=17
+                        s.filter(-4);s.page=widgets.lastIndex/6
                         write("end",libraryArt(s,palette))
                     }
                     "pc"->withContext(Dispatchers.IO){
@@ -142,6 +183,8 @@ class WidgetCheck:android.app.Instrumentation() {
                     "wxcheck"->catalogAudit(app,File(folder,"checks.txt"))
                     "wxwindow"->checkWeatherWindow(app,File(folder,"window.txt"))
                     "behavior"->fullBehavior(app)
+                    "news","newsLive"->checkNews(app,mode=="newsLive",folder,::write)
+                    "resets"->checkResets(s,::write)
                     "games"->gameChecks(app)
                     "layout"->{
                         // Only these isolated QA preferences are seeded. Launch in a new process afterwards.
@@ -187,6 +230,7 @@ class WidgetCheck:android.app.Instrumentation() {
                                     if(i==65)check(data.optInt("sources")==4)
                                     if(i==69)check(data.optInt("matched")>0 && data.list().any{it.optString("score").isNotBlank()} && data.list().any{it.optLong("ms")>now})
                                     if(i==62)check(data.list().isNotEmpty())
+                                    if(i==120)check(resetServices.all { data.getJSONObject(it.key).list().isNotEmpty() })
                                     pad.d.set("feed" to data,"fWhen" to System.currentTimeMillis(),"fKey" to req.key)
                                     val face=Face(pad,System.currentTimeMillis(),palette).render()
                                     validate(face);write("source$i",face)
@@ -206,9 +250,11 @@ class WidgetCheck:android.app.Instrumentation() {
                         }
                     }
                     "groups"->checkGroupPreview(app)
-                    "render"->for(i in start..end) {
+                    "render"->for(w in widgets) {
+                        val i=w.id
+                        if(i !in start..end)continue
                         last="render $i"
-                        val pad=Pad(s,spec(i))
+                        val pad=Pad(s,w)
                         if(demo)pad.example()
                         val face=Face(pad,now,palette).render()
                         validate(frame=face)

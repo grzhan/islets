@@ -114,7 +114,7 @@ private fun checkWorkspaces(app:IsletsApp) {
             .putBoolean("showLeft",true).putBoolean("showTop",true).commit())
         val groups=Groups(app,test)
         val all=app.cards().associateBy {it.key}
-        val ids=listOf(25,1,2,11,81,82,74,75,80,12,13,15,83,85,87,91,92,100)
+        val ids=listOf(25,1,2,11,81,82,74,75,80,12,13,15,83,85,87,91,92,99)
         val keys=ids.map{spec(it).key}
         val grids=listOf(Grid(2,3),Grid(3,2),Grid(1,6))
         for(r in Rail.entries){
@@ -147,5 +147,9 @@ private fun checkWorkspaces(app:IsletsApp) {
             check(reloaded.plan(r).grid==grids[r.ordinal])
             check(reloaded.tiles(r)==expected.getValue(r)){"Lost positions on $r"}
         }
+        val oldLayout=org.json.JSONObject(saved.toString().replace("\"w99\"","\"w100\""))
+        reloaded.restoreGroupLayout(oldLayout) { _,_-> }
+        check(reloaded.tiles(Rail.Top)==expected.getValue(Rail.Top).filterNot{it.key=="w99"})
+        check(reloaded.plan(Rail.Top).keys==keys.takeLast(6).dropLast(1))
     } finally {app.deleteSharedPreferences(test)}
 }

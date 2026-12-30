@@ -12,8 +12,8 @@ internal fun Pad.onVisible() {
         pause={music.pause()}
         release={music.stop()}
     }
-    if(id in listOf(72,75,78,79,85,100)) {
-        pause={sequenceJob?.cancel();synth.stop();v.set("playing" to false,"recording" to false,"lit" to -1)}
+    if(id in listOf(72,75,78,79,85)) {
+        pause={synth.stop();v.set("playing" to false,"recording" to false)}
         release={synth.stop()}
     }
 }
@@ -30,7 +30,8 @@ internal fun Pad.advance(ms:Long):Long {
     if(id==80 && imageJob?.isActive!=true)startGallery()
     if(id==79 && v.b("recording") && ms-v.l("recordAt")>=16000L)finishLoop(ms)
     if(id==44 || id==45 || id==49)lifestyleTick(ms)
-    if(id in 28..30)store.pc.refresh()
+    if(id in 28..30 || id==121)store.pc.refresh()
+    if(id==121)checkTaskAlerts()
     return when(id) {
         40->if(d.l("start")>0)60 else 30000
         44->if(d.l("end")>ms)1000 else 30000
@@ -47,10 +48,9 @@ internal fun Pad.advance(ms:Long):Long {
         88->if(ms-v.l("roll")<500)62 else 30000
         92->if(d.l("start")>0 && d.n("status")==0)500 else 30000
         93->if(ms<v.l("hide"))100 else 30000
-        100->if(v.b("playing") || ms-v.l("at")<360)47 else 30000
         21->15000
         22->5000
-        23,28,29,30->1000
+        23,28,29,30,121->1000
         27->3000
         13->prompterTick(ms)
         59->if(d.s("instant").isEmpty())1000 else 30000

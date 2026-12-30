@@ -184,6 +184,7 @@ internal class Groups(private val app:IsletsApp,storage:String="groups") {
             for(i in 0 until json.length()) {
                 val o=json.optJSONObject(i)?:continue
                 val t=Tile(o.optString("key"),o.optDouble("x").toFloat(),o.optDouble("y").toFloat(),o.optDouble("w").toFloat())
+                if(t.key in retiredWidgetKeys)continue
                 if(t.key.isNotBlank() && t.width.isFinite() && t.x.isFinite() && t.y.isFinite() &&
                     size<LIMIT && keys.add(t.key)) add(t)
             }
@@ -404,13 +405,15 @@ internal class Groups(private val app:IsletsApp,storage:String="groups") {
             val p=o.getJSONObject("plan")
             val grid=Grid(p.getInt("rows"),p.getInt("cols"))
             val a=p.getJSONArray("slots")
-            val order=Plan(grid,List(a.length()){a.getString(it)})
+            var order=Plan(grid,List(a.length()){a.getString(it)})
             if(order.keys.size>LIMIT || grid !in templates(order.keys.size) || grid.capacity!=a.length())return "布局不兼容"
+            for(key in order.keys)if(key in retiredWidgetKeys)order=order.without(key,r)
             if(order.keys.any {it !in all || !used.add(it)})return "有组件未绑定或重复"
             val tiles=o.getJSONArray("tiles")
-            val positions=List(tiles.length()){
+            val positions=(0 until tiles.length()).mapNotNull {
                 val t=tiles.getJSONObject(it)
                 val k=t.getString("key")
+                if(k in retiredWidgetKeys)return@mapNotNull null
                 if(k !in order.keys)return "布局数据不完整"
                 Tile(k,t.getDouble("x").toFloat(),t.getDouble("y").toFloat(),t.getDouble("w").toFloat()).fit(dim,all.getValue(k))
             }
@@ -438,7 +441,7 @@ internal class Groups(private val app:IsletsApp,storage:String="groups") {
         val all=app.cards().associateBy { it.key }
         if(!enabled) {
             val keys=snap.getJSONArray("keys")
-            val desired=List(keys.length()){keys.getString(it)}.toSet()+spec(25).key
+            val desired=List(keys.length()){keys.getString(it)}.toSet()-retiredWidgetKeys+spec(25).key
             if(desired.any {it !in all})return "有组件未绑定，请检查"
             val active=app.selected.map {it.name}.toSet()+app.workshop.opened+app.external.opened
             switching=true

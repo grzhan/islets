@@ -20,6 +20,7 @@ internal fun download(url:String,limit:Int=2*1024*1024,timeout:Int=9500):ByteArr
         conn.readTimeout=timeout;conn.connectTimeout=6500
         conn.setRequestProperty("User-Agent","Islets-PICO/4.2 (Android 14; private dashboard)")
         val code=conn.responseCode
+        if(code==429)throw RateLimited(conn.getHeaderField("Retry-After"))
         if(code!=200)throw IOException("HTTP $code")
         if(conn.contentLengthLong>limit)throw IOException("size")
         return conn.inputStream.use { input->
@@ -36,7 +37,7 @@ internal fun download(url:String,limit:Int=2*1024*1024,timeout:Int=9500):ByteArr
     }finally {conn.disconnect()}
 }
 internal fun remoteText(url:String,limit:Int=2*1024*1024)=download(url,limit).decodeToString()
-internal data class Request(val key:String,val minutes:Int,val load:()->JSONObject)
+internal data class Request(val key:String,val minutes:Int,val load:suspend ()->JSONObject)
 internal fun Pad.request():Request?=when(id) {
     41,42->conditions(id,currentPlace())
     53->rates()
@@ -47,9 +48,11 @@ internal fun Pad.request():Request?=when(id) {
     65->calendarData()
     69->football(d.n("league"))
     70->television(d.follows())
+    119->newsRequest(d.sub("feed"))
+    120->resetRequest()
     else->null
 }
-internal val onlineIds=setOf(41,42,53,61,62,63,64,65,69,70)
+internal val onlineIds=setOf(41,42,53,61,62,63,64,65,69,70,119,120)
 internal fun Pad.refreshData(force:Boolean=false) {
     if(store.sandbox)return
     val req=request()
@@ -63,6 +66,7 @@ internal fun Pad.refreshData(force:Boolean=false) {
         return
     }
     if(!force && recent)return
+    if(id==120 && !beginResetFetch(t,force))return
     netJob?.cancel()
     v.set("loading" to true,"attempt" to t,"lastKey" to req.key,"failure" to null)
     netJob=scope.launch {
@@ -71,9 +75,11 @@ internal fun Pad.refreshData(force:Boolean=false) {
             if(req.key==request()?.key) {
                 d.set("fWhen" to System.currentTimeMillis(),"fKey" to req.key,"feed" to data)
                 v.set("loading" to false)
+                if(id==119)wake.trySend(Unit)
             }
         }catch(e:CancellationException){throw e}
         catch(e:Exception) {
+            if(id==120)deferResetFetch(e)
             val reason=when {
                 e is IOException && e.message?.startsWith("HTTP ")==true->e.message
                 e is java.net.SocketTimeoutException->"请求超时"

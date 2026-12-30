@@ -233,7 +233,8 @@ class IsletsApp : Application() {
                 }
             ) {
                 val id=bundle?.getInt("widgetId",0)?:0
-                if(widgets.getOrNull(id-1)?.panel==true) PicoTheme { WidgetWindow(this@IsletsApp,spec(id),fixed(WW,WH),single=true) }
+                val w=widgetsById[id]
+                if(w?.panel==true) PicoTheme { WidgetWindow(this@IsletsApp,w,fixed(WW,WH),single=true) }
             }
             WindowContainer(
                 id=CARD,form=Form.Planar,defaultSize=WindowContainerSize(width=470.dp,height=297.dp),
