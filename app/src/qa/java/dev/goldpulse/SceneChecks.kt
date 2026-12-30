@@ -253,6 +253,58 @@ internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Pale
         check(pad.v.lunarPass()==null && !pad.v.b("replaying") && pad.v.n("delta")==0)
         log("Eclipse peak, playback, scrub, contact times, browse and return OK")
     }
+    suspend fun checkTree(id:Int,pad:Pad,page:WebView){
+        check(pad.d.n("growth")==1 && pad.d.n("care")==1)
+        suspend fun live(p:WebView)=p.inspect("""JSON.stringify((()=>{
+           const s=window.currentScene, get=id=>s.root.getObjectByName(id)
+           return {spray:get("WateringCan").visible,dew:get("Dew0").visible,
+             wet:s.state.water,n:s.state.growth,pot:s.state.pot,bud:get("Sprig0").scale.y,
+             first:get("Sprig0").visible,second:get("Sprig1").visible,
+             yaw:s.view.yaw,backend:window.renderState.backend,
+             chosen:[0,1,2,3].filter(i=>get('Glaze'+i).visible).join(',')}
+        })())""")
+        delay(470)
+        snap("watering")
+        val poured=live(page)
+        log("Watering $poured")
+        check(poured.getBoolean("spray") && !poured.getBoolean("second"))
+        check(poured.getInt("wet")==90 && poured.getInt("n")==1)
+        check(kotlin.math.abs(poured.getDouble("yaw"))>.1)
+        withTimeout(7000){
+            while(true){
+                val after=live(page)
+                if(!after.getBoolean("spray")&&after.getBoolean("dew")&&after.getBoolean("first")){
+                    log("Sprouted $after")
+                    check(after.getDouble("bud") in .73..1.17)
+                    break
+                }
+                delay(173)
+            }
+        }
+        tap(id,"浇水")
+        check(pad.d.n("growth")==1 && pad.d.n("total")==2 && pad.d.n("care")==1)
+        delay(380)
+        val second=live(page)
+        check(second.getInt("wet")==100&&!second.getBoolean("second"))
+        if(test==109){
+            withTimeout(6000){while(live(page).getBoolean("spray"))delay(181)}
+            for((i,label) in listOf("暖瓷白","朱砂红","霁蓝","翡翠青").withIndex()){
+                tap(id,"换花盆")
+                delay(210)
+                val before=SystemClock.uptimeMillis()
+                tap(id,label)
+                ready()
+                check(content.pages().single()===page)
+                val state=live(page)
+                check(state.getString("chosen")==((i+1)%4).toString())
+                check(kotlin.math.abs(state.getDouble("yaw")-poured.getDouble("yaw"))<.0001)
+                log("Glaze $label ready and camera retained at ${SystemClock.uptimeMillis()-before}ms check")
+                check(state.getInt("pot")==((i+1)%4) && state.getInt("n")==1 && state.getInt("wet")==100)
+                check(state.getBoolean("first") && !state.getBoolean("second") && !state.getBoolean("spray"))
+                snap("porcelain$i")
+            }
+        }
+    }
     suspend fun checkCard(id:Int){
         show=listOf(id);ready();delay(410)
         val pad=all.getValue(id)
@@ -278,7 +330,7 @@ internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Pale
         touch(x,173f)
         when(id){
             74,110->checkTank(id,pad,page)
-            109->{check(pad.d.n("growth")==1);delay(470);snap("watering")}
+            109->checkTree(id,pad,page)
             75->checkHearth(id,pad,page)
             37->{
                 suspend fun checkDome(guide:Int){

@@ -248,7 +248,7 @@ internal fun Face.moneyTree() {
         v.set("spray" to ms)
     }
     view3D("浇水",obj("water" to moisture,"growth" to growth,"pot" to pot,"event" to v.l("spray")),
-        pot,"pot$pot",20,62,232,218){_,_->water()}
+        pot,"pachira",20,62,232,218){_,_->water()}
     label(when{moisture<28->"有点渴了";growth==6->"枝繁叶茂";day in d.strings("days")->"喝饱了水";else->"小树向阳"},272,98,181,23,ink,670)
     label("土壤湿度  $moisture%",272,137,181,17,muted)
     progressBar(272,148,173,moisture/100.0,colors.tone("097F76","73E3BC"),8)

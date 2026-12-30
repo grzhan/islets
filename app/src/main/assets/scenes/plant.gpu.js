@@ -1,8 +1,8 @@
 gpuPipelines[109]=s=>({
  shadow:1024,softShadow:64,focus:[0,1.473,0],sun:[-4.46,5.64,2.478],radius:4.126,bias:'0.0103',
  ao:{radius:.371,power:2.93,size:860},
- update(a){a.set([s.state.water??68,s.state.pot||0,0,0])},
- bindings:`
+ update(a){a.set([s.state.water??68,s.state.pot||0,s.view.pitch,0])},
+ bindings:plantPigments(true)+plantLandscape(true)+`
    fn grain(p:vec2f)->f32{
      var v=fract(vec3f(p.xyx)*vec3f(.1031,.103,.0973));
      v+=dot(v,v.yzx+33.33);
@@ -28,7 +28,9 @@ gpuPipelines[109]=s=>({
  material:`
    let p=v.world;
    let leaf=gloss==7.;
-   let clearcoat=gloss==1.;
+   let clearcoat=gloss==1.||gloss==11.;
+   let dUV=fwidth(v.uv);
+   let dP=fwidth(p);
    let metal=gloss==3.;
    let oak=gloss==9.;
    let radiance=vec3f(1.017,.817,.562);
@@ -44,32 +46,41 @@ gpuPipelines[109]=s=>({
    let floorDist=length(p.xz);
    var base=albedo;
    var shine=vec3f(0.);
-   if(leaf){
+   if(gloss==8.){
+     let silky=pow(sat(1.-abs(dot(H,N))),2.86);
+     let fold=haze(vec2f(p.x*379.+p.y*18.,p.z*379.+p.y*13.));
+     base*=.931+.193*fold;
+     shine=vec3f(1.,.272,.108)*(.099*silky+.183*edge+.089*pow(sat(dot(N,H)),41.))*(.613+.387*light);
+   }else if(gloss==10.){
+     base=barkPigment(v.uv,base,dUV);
+     shine=vec3f(1.,.487,.214)*edge*.045;
+   }else if(gloss==12.){
+     let rim=pow(sat(1.-dot(N,V)),2.749);
+     let point=pow(sat(dot(N,H)),114.);
+     let glassy=glass(R);
+     base=mix(base,vec3f(.62,.967,.971),rim*.897);
+     shine=vec3f(.759,.909,1.)*(.111+1.916*point+1.23*glassy.x+.317*glassy.y);
+   }else if(leaf){
      // The fan of secondary veins bends upward as the blade narrows.
      let middle=abs(v.uv.y-.5)*2.;
-     let u=v.uv.x;
-     let q=fract((u-middle*.137-.052*middle*middle)*9.61+.124*sin(5.*u));
-     let line=1.-smoothstep(.003,.082,abs(q-.5));
-     let vein=line*sat(1.-middle*.981)*smoothstep(.027,.217,u);
-     let grain=haze(v.uv*vec2f(96.,24.))-.5;
-     base*=vec3f(1.)+vec3f(.459,.337,.121)*vein+.147*grain;
+     let wet=sat(f.extra[0].x/70.);
+     base=leafPigment(v.uv,base,wet,dUV);
+
      let back=pow(sat(dot(west,-N)),1.33);
      let glow=sat(.079+.661*backlit+.268*back);
      let transmit=base*vec3f(2.17,1.752,.652)*glow*(.409+.591*light);
      let hit=pow(sat(dot(H,N)),37.);
      let glint=pow(sat(dot(reflect(-west,N),V)),12.);
      let border=pow(sat(middle),14.);
-     let wet=sat(f.extra[0].x/70.);
-     base=mix(base*vec3f(1.41,.924,.469),base,wet);
-     shine=transmit+vec3f(.941,1.,.704)*(.16*hit*light+.112*glint+.032*border+.067*edge)*(.611+.389*wet);
+     let roll=pow(sat(dot(reflect(-west,N),V)),27.);
+     shine+=vec3f(1.,.9,.718)*(.067+.316*wet)*roll;
+     shine+=transmit+vec3f(.941,1.,.704)*(.16*hit*light+.112*glint+.032*border+.067*edge)*(.611+.389*wet);
    }else if(oak){
      let loc=select(p.xy,p.xz,p.y<.13);
      let vein=vec2f(loc.x*1.133,loc.y*14.824);
      let knot=haze(vein*.533);
-     let short=haze(vein*vec2f(1.642,8.97)+knot*1.425);
-     let wave=sin(37.92*vein.y+6.852*knot+7.176*short);
-     let silhouette=1.-.623*(1.-smoothstep(.617,1.624,floorDist));
-     base*=silhouette*(.493+.342*knot+.236*short+.073*wave);
+     let silhouette=1.-.627*(1.-smoothstep(.613,1.604,floorDist));
+     base*=silhouette*furniture(loc,select(dP.xy,dP.xz,p.y<.13));
      let glaze=pow(sat(dot(R,west)),14.);
      shine=vec3f(1.,.461,.126)*(.129*glaze+.027*knot)*silhouette*light;
    }else if(clearcoat||metal){
@@ -80,7 +91,8 @@ gpuPipelines[109]=s=>({
        base*=.623+.726*horizon;
        shine=vec3f(1.,.648,.237)*(.106*edge+.145*horizon+.743*pane.x+.215*pane.y+.659*sheen);
      }else{
-       let iridescence=.92+.08*sin(42.3*p.y+4.85*p.x);
+       if(gloss==11.){base=glazePigment(v.uv,base);}
+       let iridescence=.972+.028*sin(42.3*p.y+4.85*p.x);
        let pot=p.y>.048&&p.y<.973;
        base*=iridescence;
        shine=vec3f(.89,.94,1.)*(.283*pane.x+.131*pane.y+.407*sheen+.073*edge);
@@ -101,28 +113,7 @@ gpuPipelines[109]=s=>({
    return vec4f(encode(select(mapped*ao,albedo,gloss==2.))*vignette,1.);
  `,
  sky:`
-   // A warm ink wash in the distance. Defocus keeps the leaves sharp.
-   let p=(uv-.5)*vec2f(f.clock.y,1.);
-   let t=f.clock.x*.079;
-   var wall=mix(vec3f(1.,.919,.73),vec3f(.294,.591,.641),smoothstep(-.209,.562,p.y));
-   let star=length(p+vec2f(min(.616,f.clock.y*.348),-.214));
-   wall+=vec3f(.511,.317,.131)*exp(-4.1*star);
-   wall=mix(wall,vec3f(1.,.987,.852),1.-smoothstep(.074,.082,star));
-   for(var j=0;j<5;j++){
-     let i=f32(j);
-     let x=p.x*1.769+2.123*i;
-     let wash=haze(vec2f(6.*x,2.15*i));
-     let h=-.014-.061*i+.097*sin(4.7*x+i)+.063*cos(x*7.66+i*3.)+.017*sin(x*19.+i)+.063*(wash-.38);
-     let ink=mix(vec3f(.111,.396,.428),vec3f(.776,.763,.604),.7-.14*i+.107*wash);
-     wall=mix(wall,ink,(.517+.077*i)*(1.-smoothstep(h-.021,h+.017,p.y)));
-     wall+=vec3f(.093,.072,.041)*exp(-12.7*abs(h-p.y))*(1.-sin(6.*x+t)*.5);
-   }
-   let mist=haze(p*vec2f(2.6,15.1)+vec2f(t*.29,0.));
-   wall+=vec3f(.045,.043,.041)*mist;
-   let sunray=max(0.,sin(21.*p.x+5.71*p.y+2.13*mist+t*.41));
-   wall+=.012*sunray;
-   let v=uv-.5;
-   wall*=1.-.227*dot(v,v);
-   return vec4f(wall,1.);
+   return vec4f(riverValley(uv,f.clock.y,f.clock.x,f.extra[0].z),1.);
+
  `
 });

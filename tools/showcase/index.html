@@ -405,7 +405,7 @@ function controls(){
    button('投喂',gesture,true,'food')
  }else if(id===109||id===113){
    if(id===109){
-     menu('花盆',['翡翠青','暖瓷白','朱砂红','霁蓝'],s.pot,pot=>state({pot},true));
+     menu('花盆',['翡翠青','暖瓷白','朱砂红','霁蓝'],s.pot,pot=>state({pot}));
      slider('新芽',s.growth,0,6,growth=>send({growth}),n=>'新芽 '+n+'/6')
    }else group('季节',[['春樱',2],['夏绿',0],['秋枫',1],['冬梅',3]],s.season,season=>state({season},true));
    button(id===109?'浇水':'洒水',gesture,true,'water')
