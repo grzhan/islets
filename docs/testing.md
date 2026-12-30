@@ -116,7 +116,7 @@ foreach ($span in @(@(111,113),@(114,116),@(117,118))) {
 - `scenes` 的第 1 组运行七个平面组件的交互与放大检查。第 2 组四开宠物、壁炉、水族箱与发财树。第 3 组四开银龙鱼、月相、星空与宠物。月相和星空在没有操作时按需绘制，空闲帧数可以为零。
 - 结果在测试包的 `files/qa/scenes1.txt` 至 `scenes3.txt`。图片从测试应用自己的虚拟显示器获取，包含实际 WebView 图层。浅色与深色会使用相同文件名，保存图片时请按轮次分别导出。
 - `miniPrepare` 重设测试包的已开窗口和演示数据。该命令的 `dark` 参数沿用测试入口，表示是否在分组模式中打开摆件。`mini` 在 Shared Space 创建立体窗口，检查模型载入、动作节点、暂停和资源释放，不抓取房间画面。若窗口位于后台，测试会直接推进动画时钟。单独指定 `113 113` 或 `117 117` 会连续跑两轮换季或换伙伴，记录每轮内存和旧实体状态。
-- 在项目根目录运行 `node tools/check-sky.cjs`、`node tools/check-island.cjs`、`node tools/check-orbits.cjs`、`node tools/check-tanks.cjs`，检查星图取景、岛上结构、行星空间与鱼群路径。离线模型预览的生成方式见[三维场景](3d.md)。
+- 在项目根目录运行 `node tools/check-sky.cjs`、`node tools/check-island.cjs`、`node tools/check-orbits.cjs`、`node tools/check-tanks.cjs`，检查星图取景、岛上结构、行星空间与鱼群路径。`node tools/check-atlas.cjs` 检查纹理边界与昼夜贴图颜色。小岛的检查还包括风车扫过的范围、海鸥与飞沫的运动范围和完整一圈取景。离线模型预览的生成方式见[三维场景](3d.md)。
 - `node tools/check-lunar.cjs` 检查月食、放大和拖动。`node tools/check-sky.cjs` 也检查两种窗口的标注位置与点选。完成一次调试编译后，可用 JDK 17 或更新版本执行 `java -cp CLASSPATH tools/SkyDirections.java`，类路径含 `app/build/tmp/kotlin-classes/debug` 和 Kotlin 标准库。它对照当日赤道坐标与 J2000 投影。`tools/LunarSeries.java` 使用同一类路径，文件开头列出了全年抽样和图鉴食相数据的生成命令。
 - 运行 `node tools/check-hearth.cjs` 检查三档火势与反复拨火的 9,600 帧，验证火尖、余烬和控制条的间距，以及场景退出时的纹理释放。运行 `node tools/check-pets.cjs` 检查五只宠物在摆件和卡片中的动作与底座装饰是否相交。运行 `node tools/check-reef.cjs --long` 检查鱼群在常态与连续投喂时是否穿过玻璃、礁石与邻近鱼身。
 - 在 PICO Space Pro 和 TTWebView 138 上实际运行时，七个平面场景均选用了 WebGPU。桌面另行检查 WebGL 2 回退、图形上下文恢复和拖动后保持视角。头显设备的固件、同时打开的窗口数量和是否佩戴都会影响结果。建议佩戴时确认立体窗口的相对大小、遮挡、可点击范围和长期舒适度。

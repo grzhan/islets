@@ -517,30 +517,61 @@ internal class MiniMotion(private val root:Entity) {
         if(!night)rotate("SunFlag",y=16.215f*sin(4.736f*t),z=4.412f*cos(4.26f*t))
         rotate("Mist",y=t*3.209f%360f)
         rotate("Gulls",y=t*15.985f%360f)
+        // Alternate a gliding posture with wingbeats. The wrist lags
+        // the shoulder and the neck can turn separately from the bank.
         for(i in 0 until 3){
             val a=-.331f+i*.354f
-            val q=7.638f*t+i*2.236f
-            val h=1.619f+.141f*sin(i*3.891f)+.061f*sin(t*1.768f+i)+.016f*cos(q)
-            at("Gull$i",1.761f*sin(a),h,1.761f*cos(a))
-            rotate("Gull$i",x=4.526f*sin(q*.473f),y=90f+a*DEG,z=7.047f*sin(t*2.11f+i))
-            rotate("Port$i",z=-19.825f*sin(q))
-            rotate("Starboard$i",z=19.825f*sin(q))
+            val q=t*(9.41f-.286f*i)+i*2.236f
+            val phase=.867f*t+i*2.063f
+            val pulse=smooth((sin(phase)+.178f)/.658f)
+            val lift=.156f+.481f*pulse*sin(q)+.052f*cos(phase*2f)
+            val flex=-.179f+pulse*(.459f*sin(q-.916f)-.381f*sin(q))
+            val h=1.628f+.119f*sin(i*3.891f)+.064f*sin(t*1.516f+i)+.016f*pulse*cos(q)
+            at("Gull$i",1.839f*sin(a),h,1.839f*cos(a))
+            rotate("Gull$i",x=DEG*(-.032f+.058f*sin(phase+.31f)),y=90f+a*DEG,z=DEG*(.083f+.114f*sin(t*1.395f+i)))
+            rotate("Gaze$i",x=DEG*(.179f+.166f*cos(phase)),y=DEG*.216f*sin(t*2.061f+i))
+            rotate("Port$i",z=-DEG*lift)
+            rotate("Starboard$i",z=DEG*lift)
+            rotate("PortTip$i",z=-DEG*flex)
+            rotate("StarTip$i",z=DEG*flex)
         }
+
         if(night)for(i in 0 until 12){
             val a=i*2.399f+t*.136f
             at("Firefly$i",1.338f*sin(a)+.122f*sin(i+t),.534f+.183f*sin(i*2.222f+t*1.64f),1.037f*cos(a))
             val flicker=.5f+.5f*cos(2.493f*t+3.187f*i)
             size("Firefly$i",.132f+.896f*flicker*flicker)
         }
-        for(i in 0 until 6){
-            val u=(t*.426f+i/6f)%1f
-            at("Puff$i",1.1859f+.357f*u*u,1.442f+.519f*u,-.0586f+.088f*u+.032f*u*sin(t*3.1f+i))
-            size("Puff$i",.013f+sin(u*PI.toFloat()).coerceAtLeast(0f).pow(.67f)*(.429f+1.273f*u))
+        for(i in 0 until 9){
+            val u=(t*.384f+i/9f)%1f
+            val phase=3.23f*t-6.179f*u
+            at("Puff$i",1.1859f+.327f*u*u+.051f*u*sin(phase),1.442f+.56f*u,-.0586f+.123f*u+.044f*u*cos(phase))
+            val w=.012f+sin(u*PI.toFloat()).coerceAtLeast(0f).pow(.67f)*(.473f+1.388f*u)*(if(night).834f else 1f)
+            size("Puff$i",w*(.769f+.611f*u),w*(1.326f-.359f*u),w)
+            rotate("Puff$i",z=DEG*(-.076f-1.293f*u+.264f*sin(phase)))
         }
-        for(i in 0 until 13){
-            val u=(t*(.638f+i%3*.101f)+i*.371f)%1f
-            at("Fall$i",.097f+.168f*sin(2.381f*i),.145f-1.591f*u*u,1.353f+.173f*u+.017f*sin(3f*i))
-            size("Fall$i",.02f+sin(PI.toFloat()*u).coerceAtLeast(0f).pow(.67f)*(.654f+.141f*(i%4)))
+
+        // Track the tangent to the parabolic fall. A trail lengthens as
+        // it accelerates, then fades into the cloud before wrapping.
+        for(i in 0 until 19){
+            val u=(t*(.675f+i%4*.061f)+i*.371f)%1f
+            val b=sin(PI.toFloat()*u).coerceAtLeast(0f)
+            val f=b.pow(.67f)
+            val x=.09694986f+sin(2.381f*i)*(.181f-.035f*b+.029f*u*u)+.019f*u
+            val y=.216f-.095f*u-1.236f*u*u
+            val z=1.269f+.386f*u+.023f*sin(3f*i)+.025f*f
+            val scale=.022f+f*(.689f+.139f*(i%4))
+            at("Fall$i",x,y,z)
+            rotate("Fall$i",x=-atan2(.386f,.095f+2.472f*u)*DEG)
+            size("Fall$i",scale,scale*(.592f+.978f*u),scale)
+        }
+        for(i in 0 until 7){
+            val u=(t*(1.14f+i%3*.094f)+i*.3746f)%1f
+            val side=if(i%2==1)1 else -1
+            at("Spindrift$i",.11594986f+side*(.118f+.233f*u),
+                -1.006f+(.532f+.134f*cos(i*5.93f))*u-.88f*u*u,
+                1.626f+.149f*sin(i*2.395f)+.105f*u)
+            size("Spindrift$i",.023f+sin(PI.toFloat()*u).coerceAtLeast(0f).pow(.67f)*(.644f+.237f*(i%3)))
         }
     }
 

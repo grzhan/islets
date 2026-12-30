@@ -253,6 +253,8 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
                 116->Vector3(11.72f,8.64f,11.72f)
                 // Ears and the waving tail clear the window during a full hop.
                 117->Vector3(3.22f,2.8f,3.16f)
+                // Swept footprint of the gulls, rotating clouds and waterfall.
+                118->Vector3(4.32f,4.04f,4.32f)
                 else->bounds.size
             }
             val center=when(id){
@@ -260,6 +262,7 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
                 114->Vector3(0f,-.121f,0f)
                 116->Vector3(0f,0f,0f)
                 117->Vector3(0f,1.32f,0f)
+                118->Vector3(0f,.48f,0f)
                 else->bounds.center
             }
             val height=max(spanLocal.y,.05f)

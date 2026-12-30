@@ -265,6 +265,56 @@ function studio(T,id,volume,initial={}) {
     return t
   }
 
+  // A monochrome layer sampled more finely than the mesh. The volume
+  // baker multiplies it into both colour atlases. Browser previews pack it
+  // once per batch so the material can still switch day and night colours.
+  function etch(m,step,sample){
+    const grid=m.geometry.userData.grid;
+    if(!grid||step<2)return m;
+    const w=(grid[0]-1)*step+1,h=(grid[1]-1)*step+1;
+    const ink=new Uint8ClampedArray(w*h);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      ink[y*w+x]=160*sample(y/(h-1),x/(w-1),x,y)
+    }
+    grid.push({step,ink});
+    return m
+  }
+  function emboss(geo,mat,charts){
+    const tilesToPack=[];
+    for(const [base,n,m,detail] of charts)if(detail){
+      const {step,ink}=detail;
+      tilesToPack.push({base,n,m,step,ink,w:(n-1)*step+1,h:(m-1)*step+1})
+    }
+    if(!tilesToPack.length)return;
+    const area=tilesToPack.reduce((a,t)=>a+(t.w+4)*(t.h+4),0);
+    const width=2**Math.ceil(Math.log2(max(128,sqrt(area),...tilesToPack.map(t=>t.w+4))));
+    let x=0,y=6,row=0;
+    tilesToPack.sort((a,b)=>b.h-a.h||b.w-a.w);
+    for(const t of tilesToPack){
+      if(x+t.w+4>width){x=0;y+=row;row=0}
+      t.x=x+2;t.y=y+2;x+=t.w+4;row=max(row,t.h+4)
+    }
+    const height=2**Math.ceil(Math.log2(y+row));
+    const data=new Uint8Array(width*height*4).fill(160);
+    const uv=new Float32Array(geo.attributes.position.count*2);
+    for(const t of tilesToPack){
+      for(let v=-2;v<t.h+2;v++)for(let u=-2;u<t.w+2;u++){
+        const value=t.ink[clamp(v,0,t.h-1)*t.w+clamp(u,0,t.w-1)];
+        const j=4*((t.y+v)*width+t.x+u);
+        data[j]=data[j+1]=data[j+2]=value;data[j+3]=255
+      }
+      for(let j=0;j<t.m;j++)for(let i=0;i<t.n;i++){
+        const off=2*(t.base+j*t.n+i);
+        uv[off]=(t.x+.5+i*t.step)/width;uv[off+1]=(t.y+.5+j*t.step)/height
+      }
+    }
+    for(let i=3;i<data.length;i+=4)data[i]=255;
+    const texture=new T.DataTexture(data,width,height,T.RGBAFormat);
+    texture.minFilter=texture.magFilter=T.LinearFilter;
+    texture.needsUpdate=true;tiles.push(texture);
+    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    mat.map=texture;mat.color.multiplyScalar(255/160)
+  }
   function dir(col,intensity,x,y,z){
     const l=new T.DirectionalLight(col,intensity);l.position.set(x,y,z);scene.add(l);return l
   }
@@ -357,11 +407,12 @@ function studio(T,id,volume,initial={}) {
       if(volume)geo.userData.charts=b.charts;
       if(b.uv)geo.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2));
       const mat=material(0xffffff,k).clone();mat.vertexColors=true;
+      if(volume&&typeof window!=='undefined')emboss(geo,mat,b.charts);
       const merged=mesh(node,geo,mat);merged.userData.baked=true
     }
     for(const child of node.children.slice())if(child.isGroup && !child.name && !child.children.length)node.remove(child)
   }
-  const kit={T,scene,root,camera,volume,state,view,id,mapTile,rnd,PI,tau,sin,cos,abs,pow,sqrt,max,min,clamp,vec,color,rgb,group,material,mesh,oval,box,cyl,ring,stick,arc,patch,rock,turn,smoothJoin,sweep,cluster,aura,previewLight,dir,lights,shader,plain,backdrop,shade,orbit};
+  const kit={T,scene,root,camera,volume,state,view,id,mapTile,etch,rnd,PI,tau,sin,cos,abs,pow,sqrt,max,min,clamp,vec,color,rgb,group,material,mesh,oval,box,cyl,ring,stick,arc,patch,rock,turn,smoothJoin,sweep,cluster,aura,previewLight,dir,lights,shader,plain,backdrop,shade,orbit};
   const controller=scenes[id](kit)||{};
   scene.updateMatrixWorld(true);
   batch(root);

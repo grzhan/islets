@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');
 
 function atlas(){
  const charts=[],swatches=new Map(),border=2;
- let channels=3;
+ let channels=3,etched=false;
  function convert(c){
    return c.map(x=>Math.max(0,Math.min(255,Math.round(255*(x<=.0031308?12.92*x:1.055*x**(1/2.4)-.055)))))
  }
@@ -43,15 +43,38 @@ function atlas(){
    }
    return tile(width,height,rgb)
  }
+ // Subdivide regular charts at their original sample locations. Vertex
+ // shading is linearly interpolated on the same diagonal as the surface;
+ // the high-resolution pigment is shared by both light states.
+ function engrave(w,h,source,{step,ink}){
+   const width=(w-1)*step+1,height=(h-1)*step+1;
+   assert.equal(width*height,ink.length);
+   etched=true;
+   const colors=new Array(width*height);
+   const gains=Array.from({length:256},(_,v)=>Math.pow(v/160,1/2.2));
+   for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+     const a=Math.min(w-2,Math.floor(x/step)),b=Math.min(h-2,Math.floor(y/step));
+     const u=x/step-a,v=y/step-b,i=b*w+a;
+     const [j,k,l,pu,pv]=u+v<=1?[i,i+1,i+w,u,v]:[i+w+1,i+w,i+1,1-u,1-v];
+     const A=source[j],B=source[k],C=source[l],out=new Array(A.length);
+     const gain=gains[ink[y*width+x]];
+     for(let c=0;c<A.length;c++){
+       const value=A[c]+pu*(B[c]-A[c])+pv*(C[c]-A[c]);
+       out[c]=Math.min(255,Math.max(0,Math.round(c===3?value:value*gain)))
+     }
+     colors[y*width+x]=out
+   }
+   return tile(width,height,colors)
+ }
  function grid(info,colors,fabric=false){
    const cells=new Int32Array(colors.length).fill(-1);
    const uv=new Int32Array(colors.length);
-   for(const [index,w,h] of info){
+   for(const [index,w,h,detail] of info){
      assert(Number.isInteger(w)&&Number.isInteger(h)&&w>1&&h>1&&index>=0&&index+w*h<=colors.length);
      const data=colors.slice(index,index+w*h);
-     if(data.every(c=>c.every((v,i)=>v===data[0][i])))continue;
-     const step=fabric&&w*h>=970&&data[0].length===3?4:1;
-     const chart=step>1?nap(w,h,data,step):tile(w,h,data);
+     if(!detail&&data.every(c=>c.every((v,i)=>v===data[0][i])))continue;
+     const step=detail?detail.step:fabric&&w*h>=970&&data[0].length===3?4:1;
+     const chart=detail?engrave(w,h,data,detail):step>1?nap(w,h,data,step):tile(w,h,data);
      for(let i=0;i<w*h;i++){
        assert.equal(cells[index+i],-1);
        cells[index+i]=chart;
@@ -81,6 +104,31 @@ function atlas(){
    swatches.set(key,ref);
    return ref
  }
+ // Reserve exactly the occupied skyline, including both gutters.
+ // A long cliff chart used to waste nearly a whole row above the smaller
+ // charts. The two light states must use the exact same placements.
+ function interlock(charts,width){
+   const skyline=new Uint32Array(width),q=new Int32Array(width);
+   let height=0;
+   for(const t of charts){
+     const tw=t.w+border*2,th=t.h+border*2;
+     assert(tw<=width);
+     let best=Infinity,left=-1,back=0,front=0;
+     for(let j=0;j<width;j++){
+       while(front<back&&skyline[q[back-1]]<=skyline[j])back--;
+       q[back++]=j;
+       if(q[front]<=j-tw)front++;
+       if(j+1>=tw&&skyline[q[front]]<best){
+         best=skyline[q[front]];left=j+1-tw;
+         if(!best)break
+       }
+     }
+     t.x=left+border;t.y=best+border;
+     skyline.fill(best+th,left,left+tw);
+     height=Math.max(height,best+th)
+   }
+   return height
+ }
  function build(png,alternate=false){
    const power2=x=>2**Math.ceil(Math.log2(Math.max(1,x)));
    const sorted=charts.slice().sort((a,b)=>b.h-a.h||b.w-a.w);
@@ -93,7 +141,7 @@ function atlas(){
      t.x=x+border;t.y=y+border;
      x+=tw;row=Math.max(row,th)
    }
-   const h=power2(y+row);
+   const h=power2(etched?interlock(sorted,w):y+row);
    assert(h<=4096&&w<=4096,'Atlas overflow '+w+'x'+h);
    const pixels=Buffer.alloc(w*h*channels);
    for(const t of sorted){

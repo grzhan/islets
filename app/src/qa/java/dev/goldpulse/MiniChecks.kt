@@ -179,6 +179,26 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
                         check(toy.rig===main)
                     }
                     part("Port1");part("Firefly8");part("Puff4")
+                    fun pose(name:String)=checkNotNull(part(name).components[TransformComponent::class.java])
+                    val smoke=pose("Puff8").scaleVector
+                    val drop=pose("Fall18").position
+                    val plume=pose("Spindrift6").position
+                    val eye=pose("Gaze1").eulerAngles
+                    animate(6.84f)
+                    check(pose("Puff8").scaleVector!=smoke)
+                    check(pose("Fall18").position!=drop && pose("Spindrift6").position!=plume)
+                    check(pose("Gaze1").eulerAngles!=eye)
+                    // Wingbeats are interrupted by long glides. Sample
+                    // the absolute animation clock, not the last tap.
+                    for((time,expected) in listOf(1.5f to 10.256f,2f to 10.256f,
+                            3.35f to -5.588f,3.93f to 17.404f,5.1f to 22.11f)){
+                        toy.draw(time)
+                        val left=pose("PortTip2").eulerAngles.roll
+                        val right=pose("StarTip2").eulerAngles.roll
+                        log("Gull wrist t=$time $left $right")
+                        check(kotlin.math.abs(left-expected)<.1f && kotlin.math.abs(left+right)<.1f)
+                    }
+                    part("StarTip0")
                 }
             }
             toy.clock=old+4f
