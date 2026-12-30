@@ -1,0 +1,160 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1440 440" width="1440" height="440" role="img" aria-labelledby="title desc">
+  <title id="title">浮岛 Islets · PICO Space Pro 空间组件</title>
+  <desc id="desc">清晨，海面上悬着一座有风车和红顶小屋的岛。瀑布落进薄云，海鸥飞过橘色的太阳。</desc>
+  <defs>
+    <linearGradient id="dawn" x2=".1" y2="1">
+      <stop stop-color="#86d9fa"/><stop offset=".52" stop-color="#bcf5f5"/><stop offset=".84" stop-color="#fff5d8"/>
+    </linearGradient>
+    <radialGradient id="light" cx=".845" cy=".46" r=".51">
+      <stop stop-color="#ffe7a6"/><stop offset=".47" stop-color="#fff6d7" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sun" x2="0" y2="1">
+      <stop stop-color="#ff773e"/><stop offset=".65" stop-color="#ffad51"/><stop offset="1" stop-color="#ffe17c"/>
+    </linearGradient>
+    <linearGradient id="sea" x2="0" y2="1">
+      <stop stop-color="#95e7ec"/><stop offset="1" stop-color="#34a8e1"/>
+    </linearGradient>
+    <linearGradient id="cliff" x2=".6" y2="1">
+      <stop stop-color="#287798"/><stop offset=".65" stop-color="#164e7f"/><stop offset="1" stop-color="#327faa"/>
+    </linearGradient>
+    <linearGradient id="grass" x2=".9" y2=".1">
+      <stop stop-color="#3baf8d"/><stop offset=".52" stop-color="#8acf78"/><stop offset="1" stop-color="#e5e879"/>
+    </linearGradient>
+    <linearGradient id="water" x2="0" y2="1">
+      <stop stop-color="#38ccf2"/><stop offset=".72" stop-color="#80ebff"/><stop offset="1" stop-color="#fff" stop-opacity=".5"/>
+    </linearGradient>
+    <linearGradient id="sky" x1=".22" y1="0" x2=".7" y2="1">
+      <stop stop-color="#C4FCEF"/><stop offset=".5" stop-color="#99EBFF"/><stop offset="1" stop-color="#68BAFF"/>
+    </linearGradient>
+    <linearGradient id="island" x1=".22" y1="0" x2=".7" y2="1">
+      <stop stop-color="#088BDA"/><stop offset="1" stop-color="#1D42D8"/>
+    </linearGradient>
+    <linearGradient id="foam" x1=".22" y1="0" x2=".7" y2="1">
+      <stop stop-color="#FFFFFF"/><stop offset="1" stop-color="#E6FBFF"/>
+    </linearGradient>
+    <path id="cloud" d="M0 39Q7 34 24 34Q32 21 48 24C55 7 78 6 89 19C108-11 148-2 157 24Q179 19 187 33Q219 34 225 39Z"/>
+    <path id="bird" d="M-25-7Q-10-9 0 1Q11-10 25-8Q8-3 0 7Q-8-3-25-7Z"/>
+    <g id="pine">
+      <path d="M-2-17H2V4H-2Z" fill="#265364"/>
+      <path d="M0-81L-13-46L-8-47L-19-26L-11-28L-24-6Q0 0 24-6L11-28L19-26L8-47L13-46Z" fill="#106675"/>
+      <path d="M0-81L13-46L8-47L19-26L11-28L24-6L10-10L2-26L9-24L-1-47L4-45Z" fill="#55bc86"/>
+      <path d="M-13-46L0-52L5-46L-3-48Z M-19-26L0-35L6-27L-4-31Z" fill="#218b7e"/>
+    </g>
+    <g id="bush">
+      <path d="M-27 3Q-29-12-15-13Q-8-30 7-19Q20-18 20-7Q30-7 29 3Z" fill="#258e73"/>
+      <path d="M-12-14Q-4-29 7-19Q19-19 20-7Q27-7 29 1L17-1Q13-10 6-7Q2-17-12-14" fill="#a9d767"/>
+    </g>
+    <g id="sail">
+      <path d="M-2-12L-4-90L-22-90L-16-27Z" fill="#fff8df" stroke="#ab4d33" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M-2 0L-4-93M-20-76H-3M-19-63H-3M-18-50H-3M-17-37H-3" fill="none" stroke="#bc5b3d" stroke-width="3"/>
+    </g>
+    <clipPath id="frame"><rect width="1440" height="440" rx="26"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <path fill="url(#dawn)" d="M0 0H1440V440H0Z"/>
+    <path fill="url(#light)" d="M0 0H1440V440H0Z"/>
+    <circle cx="1215" cy="155" r="113" fill="#ffefc3" opacity=".35"/>
+    <circle cx="1215" cy="155" r="80" fill="url(#sun)"/>
+    <g fill="#fff" opacity=".65">
+      <use xlink:href="#cloud" transform="translate(-99 34) scale(1.22 .96)"/>
+      <use xlink:href="#cloud" transform="translate(483 41) scale(.7 .43)"/>
+      <use xlink:href="#cloud" transform="translate(736 166) scale(.72 .70)"/>
+      <use xlink:href="#cloud" transform="translate(1275 97) scale(1.32 .93)"/>
+    </g>
+    <g fill="#fff8df">
+      <use xlink:href="#cloud" transform="translate(1146 153) scale(1.59 1.07)"/>
+      <path d="M1128 196Q1168 189 1259 192L1440 187V196Z"/>
+    </g>
+    <path fill="#b4e7e9" d="M0 344L84 333L110 336L180 347L312 341L402 343L517 330L566 330L642 310L672 314L766 271L805 281L842 265L934 277L1230 270L1353 221L1392 224L1440 202V357H0Z"/>
+    <path fill="#80c8de" d="M0 312L33 319L80 344L156 353H430L557 343L637 326L678 327L768 303L801 308L879 289L1018 328L1172 307L1270 288L1295 295L1368 265L1440 249V358H0Z"/>
+    <path fill="#53accf" d="M0 326L57 340L93 354H0ZM586 354L710 337L725 326L773 324L803 333L867 345L930 354ZM1110 354L1235 331L1290 329L1318 315L1352 314L1440 281V354Z"/>
+    <path d="M0 352H1440V440H0Z" fill="url(#sea)"/>
+    <path fill="#d4fbfa" d="M0 352H1440L1410 355H711L630 358L312 356L0 359ZM115 367H490L335 370H156ZM540 378H771L586 382ZM0 396L228 393L142 399H0ZM598 409H827L735 413ZM227 425H450L411 429H232ZM1334 383H1440V387H1370Z"/>
+    <path fill="#fff4c7" d="M1102 352H1317L1281 355L1293 357L1170 359L1254 361L1213 363L1276 366L1112 367L1186 364L1148 360L1162 357ZM1141 373H1248L1193 376ZM1178 380H1280L1264 383H1154ZM1116 393L1214 391L1196 395ZM1212 405H1328L1275 409Z"/>
+    <path fill="#2797ca" opacity=".58" d="M746 381Q935 365 1120 379L1080 385L1113 389L943 392L879 389H931ZM21 411H293L143 415ZM334 383H461L423 386ZM986 421H1135L1097 425Z"/>
+    <g transform="translate(534 375)">
+      <path d="M-27-5H25L16 2H-15Z" fill="#246399"/>
+      <path d="M-1-43V-9H-21Z" fill="#fff"/><path d="M3-33V-9H20Z" fill="#ff8a4d"/>
+      <path d="M-31 3H37L-10 6Z" fill="#e1ffff"/>
+    </g>
+    <g fill="#267aa1">
+      <use xlink:href="#bird" transform="translate(779 113) rotate(-13) scale(.92)"/>
+      <use xlink:href="#bird" transform="translate(839 88) rotate(10) scale(.55)"/>
+      <use xlink:href="#bird" transform="translate(1270 98) rotate(-16) scale(.68)"/>
+      <use xlink:href="#bird" transform="translate(1304 75) rotate(8) scale(.35)"/>
+    </g>
+    <!-- Floating island -->
+    <path fill="url(#cliff)" d="M832 243L888 221L1174 212L1234 237L1218 278L1196 282L1187 302L1150 318L1135 307L1112 346L1080 352L1067 339L1032 364L1000 342L964 347L938 319L904 317L890 292L851 285Z"/>
+    <path fill="#143b69" d="M834 245L973 268L913 277L904 309L890 292L851 285ZM994 262L1057 271L1067 339L1032 364L1008 340L1032 309ZM1103 273L1163 262L1136 302L1112 346L1080 352Z"/>
+    <path fill="#358099" d="M861 275L874 264L889 272L890 291L877 277ZM915 277L943 281L938 319L904 317ZM1032 364L1052 317L1063 318L1067 339ZM1096 320L1129 299L1112 346L1080 352ZM1180 253L1234 237L1218 278L1196 282L1187 302L1150 318Z"/>
+    <path fill="#55b3a5" d="M1206 248L1234 237L1218 278L1196 282ZM1170 284L1196 269L1187 302L1150 318ZM1110 326L1128 315L1112 346L1080 352Z"/>
+    <path d="M832 243Q841 205 912 205L1008 188L1122 196Q1207 192 1234 237L1213 254L1174 258L1153 279L1124 273L1089 298L1084 282L1043 294L1003 278L974 293L947 280L910 286L892 265L855 263Z" fill="#13776f"/>
+    <path d="M832 242Q841 205 912 205L1008 188L1122 196Q1207 192 1234 237L1196 248L1163 243L1128 260L1087 255L1056 270L1012 266L949 260L900 253L882 242Z" fill="url(#grass)"/>
+    <path d="M976 203Q1088 208 1125 224T1183 229Q1122 244 1094 230T976 203" fill="#ffe69b"/>
+    <path d="M1027 213C1026 229 1081 234 1062 244S1007 244 992 267L945 263C982 238 1025 252 1040 242S1007 229 1016 212Z" fill="#38b3ce"/>
+    <path d="M946 262Q955 255 992 264C1004 295 982 327 1001 393H913C953 335 932 298 946 262Z" fill="url(#water)"/>
+    <path d="M946 262Q955 255 992 264L993 271Q973 264 969 268L962 333L962 271L951 270Q945 341 932 355Q943 326 940 301Z M982 267Q993 285 980 368Q987 280 982 267Z" fill="#e7ffff"/>
+    <path d="M919 295L919 307M1022 324L1020 342M1083 316L1082 336M1186 267L1185 274" stroke="#45c696" stroke-width="5" stroke-linecap="round"/>
+    <g fill="#e5ffff">
+      <use xlink:href="#cloud" transform="translate(860 365) scale(.72 .73)"/>
+      <use xlink:href="#cloud" transform="translate(952 374) scale(.55 .5)"/>
+      <use xlink:href="#cloud" transform="translate(748 271) scale(.73 .61)"/>
+      <use xlink:href="#cloud" transform="translate(1102 296) scale(.9 .79)"/>
+    </g>
+    <path d="M838 396H1056L973 401H884ZM1090 326H1318L1191 330Z" fill="white"/>
+    <use xlink:href="#pine" transform="translate(934 215) scale(1.05)"/>
+    <use xlink:href="#pine" transform="translate(888 219) scale(.83)"/>
+    <use xlink:href="#pine" transform="translate(1168 213) scale(1.27)"/>
+    <use xlink:href="#pine" transform="translate(1205 229) scale(.85)"/>
+    <use xlink:href="#bush" transform="translate(867 224) scale(.8)"/>
+    <use xlink:href="#bush" transform="translate(906 227) scale(1.15)"/>
+    <!-- Cottage and windmill -->
+    <path d="M1143 160C1156 133 1122 140 1127 121Q1128 113 1137 108" fill="none" stroke="#fff" stroke-width="7" opacity=".9" stroke-linecap="round"/>
+    <path fill="#823e37" d="M1135 155H1149V181H1135Z"/>
+    <path fill="#fff1ca" d="M1079 188L1105 154L1160 186V220H1079Z"/>
+    <path fill="#dda668" d="M1129 186L1160 182V220H1129Z"/>
+    <path fill="#fc6b35" d="M1105 151L1144 155L1168 190H1129Z"/>
+    <path d="M1071 192L1105 151L1134 191" fill="none" stroke="#97403a" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+    <path fill="#204f72" d="M1094 220V201A9 9 0 0 1 1112 201V220ZM1138 195H1150V209H1138Z"/>
+    <circle cx="1104" cy="178" r="5" fill="#295475"/>
+    <path d="M963 219L985 131H1030L1053 219Z" fill="#fff6d7"/>
+    <path d="M963 219L985 131H1015L996 219Z" fill="#dac39d"/>
+    <path d="M967 199H1047L1053 219H963Z" fill="#c26c41"/>
+    <path d="M971 192H1045M981 157H1039" stroke="#865444" stroke-width="4"/>
+    <path d="M975 138Q978 106 1007 91Q1038 104 1043 138Z" fill="#fb6236"/>
+    <path d="M975 138Q978 106 1007 91Q993 109 998 138Z" fill="#af3f33"/>
+    <path d="M971 138H1046" stroke="#823f36" stroke-width="7" stroke-linecap="round"/>
+    <path d="M1001 219V202A10 10 0 0 1 1021 202V219ZM1015 180V168H1026V180Z" fill="#164669"/>
+    <g transform="translate(1007 134) rotate(28)">
+      <use xlink:href="#sail"/><use xlink:href="#sail" transform="rotate(90)"/>
+      <use xlink:href="#sail" transform="rotate(180)"/><use xlink:href="#sail" transform="rotate(270)"/>
+      <circle r="12" fill="#913d37"/><circle r="7" fill="#ffb333"/><circle r="3" fill="#ffed9e"/>
+    </g>
+    <use xlink:href="#bush" transform="translate(960 223) scale(1.2)"/>
+    <use xlink:href="#bush" transform="translate(1072 222) scale(.69)"/>
+    <use xlink:href="#bush" transform="translate(1182 227)"/>
+    <use xlink:href="#bush" transform="translate(1113 257) scale(1.1)"/>
+    <use xlink:href="#bush" transform="translate(1142 253) scale(.66)"/>
+    <use xlink:href="#bush" transform="translate(914 255) scale(.78)"/>
+    <path d="M985 243Q1021 218 1063 246" stroke="#94523a" stroke-width="8" fill="none"/>
+    <path d="M985 237Q1021 212 1063 240" stroke="#ffe29c" stroke-width="5" fill="none"/>
+    <path d="M986 244V225M1062 245V226M1008 235V217M1038 237V217M984 227Q1021 204 1064 230" fill="none" stroke="#8b4c38" stroke-width="3"/>
+    <g fill="#ffbd42">
+      <circle cx="902" cy="213" r="5"/><circle cx="887" cy="222" r="3"/><circle cx="961" cy="214" r="5"/>
+      <circle cx="947" cy="207" r="4"/><circle cx="1105" cy="244" r="4"/><circle cx="1120" cy="250" r="5"/>
+    </g>
+    <!-- Wordmark and sunrise mark from design/islets.svg -->
+    <g transform="translate(100 112) scale(.121)">
+      <circle cx="512" cy="512" r="512" fill="url(#sky)" stroke="#edffff" stroke-width="12"/>
+      <circle cx="664" cy="321" r="94" fill="#FF8039"/>
+      <path fill="url(#island)" d="M280 499L414 327C459 271 515 268 569 333L748 547C780 586 737 633 661 636L349 607C272 598 235 557 280 499Z"/>
+      <path fill="url(#island)" d="M355 747C347 734 356 728 375 731Q514 752 648 731C670 727 676 735 666 750C620 817 403 818 355 747Z"/>
+      <path fill="url(#foam)" d="M219 564C300 478 374 464 492 529C599 588 684 596 784 530C808 514 839 529 827 571C796 674 598 688 503 688C319 688 147 637 219 564Z"/>
+    </g>
+    <g font-family="'Noto Sans SC','Microsoft YaHei','PingFang SC',sans-serif" fill="#092f57">
+      <text x="248" y="210" font-family="'Microsoft YaHei','PingFang SC','Noto Sans SC',sans-serif" font-size="102" font-weight="700" letter-spacing="2">浮岛</text>
+      <text x="484" y="210" font-family="'Segoe UI',Arial,sans-serif" font-weight="700" font-size="92" letter-spacing="-3">Islets</text>
+      <text x="104" y="294" font-size="36" font-weight="500" fill="#1a5476" letter-spacing="1">为 PICO Space Pro 打造的空间组件</text>
+    </g>
+  </g>
+</svg>
