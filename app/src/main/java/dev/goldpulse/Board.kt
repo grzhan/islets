@@ -92,31 +92,56 @@ internal class Editor(val gs:Groups,val r:Rail) {
 }
 
 @Composable
-internal fun Board(app:IsletsApp,r:Rail,m:Modifier) {
-    val gs=app.groups
+internal fun Board(app:IsletsApp,r:Rail,modifier:Modifier) {
+    val nav=com.pico.spatial.ui.platform.containers.LocalSpatialNavigator.current
+    BoardContent(app,r,modifier,{ rail,on->app.groups.display(nav,rail,on) },
+        { card->app.focusCard(card); app.bringHub() }) { LiveCard(app,it) }
+}
+
+@Composable
+internal fun BoardContent(app:IsletsApp,r:Rail,modifier:Modifier,display:DisplayRail,detail:(Card)->Unit,
+                          gs:Groups=app.groups,colors:Palette=app.colors,content:@Composable (Card)->Unit) {
     val ext=app.external
     val all=remember(ext.sources,ext.linked) { app.cards().associateBy { it.key } }
     val membership=gs.tiles(r).map { it.key }.toSet()
     val dim=gs.size(r)
     val current=gs.plan(r)
-    var picker by remember(r,current) { mutableStateOf<Plan?>(null) }
+    var menu by remember(r,current,membership,gs.revision) { mutableStateOf<RailAnchor?>(null) }
+    var picker by remember(r,current,membership,gs.revision) { mutableStateOf<Plan?>(null) }
     var selected by remember(picker) { mutableStateOf<Int?>(null) }
     var failed by remember(picker) { mutableStateOf(false) }
-    val editor=remember(r,membership,dim,current,gs.revision) { Editor(gs,r) }
+    var keepEditing by remember(r,gs.revision) { mutableStateOf(false) }
+    val editor=remember(r,membership,dim,current,gs.revision) {
+        Editor(gs,r).also {
+            it.editing=keepEditing
+            // Do not silently arm a different card after removal and reflow.
+            if(keepEditing)it.selected=null
+        }
+    }
     val list=editor.tiles
     val count=list.size
     val editing=editor.editing
     val canUndo=editor.undo.isNotEmpty()
-    val colors=app.colors
-    val bar=remember(colors,editing,count,canUndo,dim,current.grid) { barArt(colors,r,editing,count,canUndo,dim,current.grid) }
-    Box(m.size(dim.w.dp,(dim.h+BAR).dp).onSizeChanged {
+    val change=gs.actions.recent()?.takeIf { r in it.after }
+    val bar=remember(colors,editing,count,canUndo,dim,current.grid,change) {
+        barArt(colors,r,editing,count,canUndo,dim,current.grid,change)
+    }
+    Box(modifier.size(dim.w.dp,(dim.h+BAR).dp).onSizeChanged {
         android.util.Log.i("Islets","Board ${r.name} ${dim.name} measured ${it.width}x${it.height}")
     }) {
+        if(count==0) {
+            EmptyRail(r,dim,colors,change,{ if(change!=null)gs.actions.undo(change,display) },
+                { if(change!=null)gs.actions.finish(change) else if(gs.tiles(r).isEmpty())display(r,false) })
+            return@Box
+        }
         CanvasPanel(bar,Modifier,r.title) { k->
             if(k=="home") { app.workshop.browsing=false;ext.androidPage=false;app.bringHub() }
             else if(k=="layout")picker=current
-            else editor.run(k,all)
+            else if(k=="undoChange" && change!=null)gs.actions.undo(change,display)
+            else if(k=="dismissChange" && change!=null)gs.actions.finish(change)
+            else { editor.run(k,all);keepEditing=editor.editing }
         }
+        if(change!=null && !editing)UndoClock(change,colors,Modifier.offset((undoOrigin(dim.w)+143).dp,20.dp))
         Box(Modifier.offset(y=BAR.dp).size(dim.w.dp,dim.h.dp)) {
             if(editing) Canvas(Modifier.fillMaxSize()) {
                 drawRoundRect(Color(if(colors.dark)0xE0212226 else 0xDDD9DADD),cornerRadius=CornerRadius(27.dp.toPx()))
@@ -127,10 +152,33 @@ internal fun Board(app:IsletsApp,r:Rail,m:Modifier) {
                 val c=all[raw.key]?:return@forEach
                 val t=raw.fit(dim,c)
                 key(raw.key) {
-                    Box(Modifier.offset(t.x.dp,t.y.dp).inTile(t,c)) { LiveCard(app,c) }
+                    val request:(Hit)->Unit=remember(raw.key,r,current,gs.revision) {
+                        { h->menu=RailAnchor(raw.key,h) }
+                    }
+                    Box(Modifier.offset(t.x.dp,t.y.dp).inTile(t,c)) {
+                        CompositionLocalProvider(LocalRailMenu provides request) { content(c) }
+                    }
                 }
             }
-            if(editing) Handles(dim,editor,all,colors)
+            if(editing) {
+                Handles(dim,editor,all,colors)
+                val active=list.firstOrNull { it.key==editor.selected }
+                val card=all[active?.key]
+                if(active!=null && card!=null && editor.draft==null) {
+                    val t=active.fit(dim,card)
+                    val badge=remember(colors,card,t.width){editRemove(colors,card,t.width.roundToInt())}
+                    key(active.key) {
+                        CanvasPanel(badge,Modifier.offset((t.x+2).dp,(t.y+2).dp),"移出当前分组") {
+                            gs.actions.change(active.key,r,null,display)
+                        }
+                    }
+                }
+            }
+        }
+        if(!editing && picker==null)menu?.let { anchor->
+            val c=all[anchor.key]?:return@let
+            val t=list.firstOrNull { it.key==anchor.key }?.fit(dim,c)?:return@let
+            RailMenu(anchor,gs,r,t,c,all,colors,display,detail) { menu=null }
         }
         picker?.let { p->
             Box(Modifier.fillMaxSize().background(Color(if(colors.dark)0x99000000 else 0x99313539)).clickable { picker=null },

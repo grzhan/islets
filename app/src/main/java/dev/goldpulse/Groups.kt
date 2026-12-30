@@ -224,13 +224,16 @@ internal class Groups(private val app:IsletsApp,storage:String="groups") {
         if(current.grid==g)return current
         return readPlan(slot(r,g),tiles(r))?.takeIf { it.grid==g }?:planFor(g,current.keys)
     }
-    private fun install(r:Rail,next:Plan,dim:BoardSize,target:List<Tile>) {
+    internal fun install(r:Rail,next:Plan,dim:BoardSize,target:List<Tile>) {
         val old=plan(r)
         val ed=prefs.edit()
         if(old.keys.isNotEmpty()) {
             val key=slot(r,old.grid)
             ed.putString(key,encodePlan(old)).putString(key+"/tiles",encode(tiles(r))).putString(key+"/size",size(r).name)
         }
+        // A visible empty window lives only for the current undo grace period.
+        // Persist the empty state atomically, and persist visibility again on undo.
+        if(visible(r))ed.putBoolean("show"+r.name,target.isNotEmpty())
         ed.putString("current/"+r.name,encodePlan(next)).putString("size/"+r.name,dim.name)
             .putString(r.name,encode(target)).apply()
         sizes[r]=dim
@@ -266,7 +269,7 @@ internal class Groups(private val app:IsletsApp,storage:String="groups") {
         if(p.keys.any { it !in all })return tiles(r)
         return pack(p,all).map { it.fit(size(r),all.getValue(it.key)) }
     }
-    private fun updateMembers(r:Rail,p:Plan,all:Map<String,Card>) {
+    internal fun updateMembers(r:Rail,p:Plan,all:Map<String,Card>) {
         val dim=p.grid.board
         val same=plan(r).grid==p.grid && size(r)==dim
         val previous=tiles(r).filter { it.key in p.keys }
@@ -281,7 +284,7 @@ internal class Groups(private val app:IsletsApp,storage:String="groups") {
         if(preserve || fresh.isEmpty())install(r,p,if(fresh.isEmpty())size(r) else dim,previous+additions)
         else install(r,p,dim,fresh)
     }
-    private fun mark(r:Rail,on:Boolean) {
+    internal fun mark(r:Rail,on:Boolean) {
         shown[r]=on
         prefs.edit().putBoolean("show"+r.name,on).apply()
     }
@@ -307,6 +310,10 @@ internal class Groups(private val app:IsletsApp,storage:String="groups") {
             .onFailure { live[r]?.finish() }
         if(remember) mark(r,false)
     }
+    val actions=GroupActions(this,app)
+    fun display(nav:SpatialNavigator,r:Rail,on:Boolean) {
+        if(on)open(nav,r) else close(nav,r)
+    }
     fun toggle(nav:SpatialNavigator,r:Rail) {
         note=""
         if(visible(r)) close(nav,r) else open(nav,r)
@@ -319,15 +326,22 @@ internal class Groups(private val app:IsletsApp,storage:String="groups") {
             else { mark(r,false); live[r]?.finish() }
         }
     }
-    fun assign(nav:SpatialNavigator,k:String,r:Rail) {
+    fun assign(nav:SpatialNavigator,k:String,r:Rail,remove:Boolean=false) {
         val all=app.cards().associateBy { it.key }
         if(k !in all)return
         note=""
-        if(owner(k)==r) { remove(k,nav); return }
+        val from=owner(k)
+        if(remove) {
+            if(from==r)actions.change(k,r,null) { rail,on->display(nav,rail,on) }
+            return
+        }
+        if(from!=null) {
+            if(from!=r)actions.change(k,from,r) { rail,on->display(nav,rail,on) }
+            return
+        }
         if(tiles(r).size>=LIMIT) { note="每组最多 6 个，请先移出一个";return }
         if(tiles(r).any { it.key !in all }) { note="请先确认组件可用";return }
         val next=plan(r).add(k,r)
-        remove(k,nav)
         updateMembers(r,next,all)
         if(!visible(r))open(nav,r)
     }
@@ -407,6 +421,7 @@ internal class Groups(private val app:IsletsApp,storage:String="groups") {
             val (order,dim,tiles,_)=parts[r.ordinal]
             install(r,order,dim,tiles)
         }
+        actions.discard()
         revision++
         onApplied()
         for(r in Rail.entries) {
@@ -453,6 +468,7 @@ internal class Groups(private val app:IsletsApp,storage:String="groups") {
         app.scope.launch {
             try {
                 note=""
+                actions.finish()
                 if(!enabled)initialize()
                 enabled=!enabled
                 prefs.edit().putBoolean("mode",enabled).apply()

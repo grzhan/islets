@@ -30,9 +30,11 @@ internal fun catalog(app:IsletsApp):Art=Art(900,568,app.colors).apply {
         val bound=widget.linked.containsKey(s.key)
         val on=if(app.groups.enabled)app.groups.owner(s.key)!=null else s.key in widget.opened
         val pending=widget.toRemove==s.key
+        val focus=widget.focused==s.key
         g.save();g.translate(x.toFloat(),y.toFloat())
         tint(0f,0f,416f,114f,24f,if(on)colors.tone("E7EEF5","333F4A") else colors.paper, colors.tone("E0E2E4","292B30"))
-        rect(1f,1f,414f,112f,23f,if(on)colors.tone("A6377AC6","C17EBCFF") else colors.rim,1.4f)
+        if(focus)rect(2f,2f,412f,110f,22f,colors.actionInk,3f)
+        else rect(1f,1f,414f,112f,23f,if(on)colors.tone("A6377AC6","C17EBCFF") else colors.rim,1.4f)
         rect(18f,25f,64f,64f,17f,colors.buttonFill)
         if(s.icon!=null)g.drawBitmap(s.icon,null,RectF(22f,29f,78f,85f),null)
         else text(s.owner.take(1),50f,65f,25f,colors.primaryText,660,center)
@@ -40,9 +42,9 @@ internal fun catalog(app:IsletsApp):Art=Art(900,568,app.colors).apply {
             text("解除此组件的绑定？",99f,42f,18f,colors.primaryText,650)
             text("取消",142f,86f,17f,colors.secondaryText,600,center)
             rect(240f,55f,146f,44f,22f,col("20EC553E"))
-            text("确认移除",313f,83f,17f,colors.alertInk,650,center)
+            text("确认解绑",313f,83f,17f,colors.alertInk,650,center)
             hit("cancel","取消",x+86,y+50,133,59)
-            hit("remove"+s.key,"确认移除",x+230,y+50,166,59)
+            hit("remove"+s.key,"确认解绑",x+230,y+50,166,59)
         } else {
             val label=cutLabel(s.name,if(s.name.any{it.code>255})10 else 16)
             text(label,98f,49f,19f,colors.primaryText,640)
@@ -55,7 +57,7 @@ internal fun catalog(app:IsletsApp):Art=Art(900,568,app.colors).apply {
             hit("use"+s.key,label2+s.name,x+5,y+3,289,105)
             hit("use"+s.key,label2+s.name,x+294,y+2,117,if(bound)60 else 107)
             if(bound) {
-                text("移除",352f,90f,15.5f,colors.alertInk,600,center)
+                text("解除绑定",352f,90f,15.5f,colors.alertInk,600,center)
                 hit("ask"+s.key,"解除绑定",x+294,y+63,117,49)
             }
         }

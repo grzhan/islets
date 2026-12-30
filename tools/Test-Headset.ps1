@@ -24,7 +24,7 @@ function Invoke-WidgetTest {
         & $Adb -s $Serial shell run-as $package cat files/qa/summary.txt
     }
 }
-foreach ($test in @('behavior', 'games', 'groups', 'sky', 'gallery', 'media', 'audio', 'device', 'wxcheck', 'places', 'dials', 'tapecheck', 'clicks')) {
+foreach ($test in @('behavior', 'games', 'groups', 'railChecks', 'sky', 'gallery', 'media', 'audio', 'device', 'wxcheck', 'places', 'dials', 'tapecheck', 'clicks')) {
     Invoke-WidgetTest $test
 }
 if ($Online) {

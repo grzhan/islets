@@ -230,10 +230,14 @@ internal fun CanvasPanel(art:Art,modifier:Modifier,name:String,action:(String)->
             }
         } else Image(remember(art){art.bmp.asImageBitmap()},contentDescription=name,
             modifier=Modifier.fillMaxSize(),contentScale=ContentScale.FillBounds)
+        val manage=LocalRailMenu.current
         // A loading/retry target may disappear during a press. Keep the remaining buttons stable.
         for(h in art.targets) key(h.key,h.x,h.y) {
+            val menu=if(h.key=="hub")manage else null
             Box(Modifier.offset(h.x.dp,h.y.dp).size(h.w.dp,h.h.dp)
-                .clickable(onClickLabel=h.label) { action(h.key) })
+                .clickable(onClickLabel=if(menu!=null)"管理此组件" else h.label) {
+                    if(menu!=null)menu(h) else action(h.key)
+                })
         }
     }
 }

@@ -278,6 +278,7 @@ internal fun Hub(app:IsletsApp,modifier:Modifier) {
     CanvasPanel(art,modifier,"浮岛组件中心") { k->
         if(groups.switching || restoring || !app.restored) return@CanvasPanel
         app.warning=""
+        ext.focused=null
         when(k) {
             "library"->{app.workshop.browsing=true;app.workshop.message="";groups.note=""}
             "appearance"->menu=true
@@ -287,6 +288,9 @@ internal fun Hub(app:IsletsApp,modifier:Modifier) {
                 menu=false
             }
             "groups"->groups.switch(nav)
+            "undoChange"->groups.actions.recent()?.let { edit->
+                groups.actions.undo(edit) { rail,on->groups.display(nav,rail,on) }
+            }
             "previousGroup"->{groups.note="";groups.page=(groups.page-1).coerceAtLeast(0)}
             "nextGroup"->{groups.note="";groups.page++}
             "hide"->host?.finish()
@@ -305,10 +309,11 @@ internal fun Hub(app:IsletsApp,modifier:Modifier) {
                     }
                 }
             } else if(groups.enabled) {
-                val r=Rail.entries.firstOrNull { k.startsWith(it.id) }
+                val action=k.removePrefix("remove/")
+                val r=Rail.entries.firstOrNull { action.startsWith(it.id) }
                 if(r!=null) {
-                    val key=k.removePrefix(r.id)
-                    if(key.isEmpty())groups.toggle(nav,r) else groups.assign(nav,key,r)
+                    val key=action.removePrefix(r.id)
+                    if(key.isEmpty())groups.toggle(nav,r) else groups.assign(nav,key,r,remove=action!=k)
                 }
             } else Island.entries.firstOrNull { it.name==k }?.let { app.toggle(nav,it) }
         }

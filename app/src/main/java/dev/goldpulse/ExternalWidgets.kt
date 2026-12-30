@@ -102,6 +102,7 @@ internal class ExternalWidgets(val app:IsletsApp) {
     var androidPage by mutableStateOf(false)
     var index by mutableIntStateOf(0)
     var onlyLinked by mutableStateOf(false)
+    var focused by mutableStateOf<String?>(null)
     fun catalogItems()=if(onlyLinked) sources.filter { it.key in linked } else sources
     var toRemove by mutableStateOf<String?>(null)
     private val attached=mutableSetOf<WidgetSurface>()
@@ -312,7 +313,7 @@ private fun Context.activityForCard():AndroidCardActivity? {
 }
 
 @Composable
-internal fun AndroidPanel(app:IsletsApp,id:Int,s:Source?,m:Modifier,w:Int,h:Int) {
+internal fun AndroidPanel(app:IsletsApp,id:Int,s:Source?,modifier:Modifier,w:Int,h:Int) {
     val context=LocalContext.current
     val remote=app.external
     val activity=context.activityForCard()
@@ -328,7 +329,7 @@ internal fun AndroidPanel(app:IsletsApp,id:Int,s:Source?,m:Modifier,w:Int,h:Int)
             frame()
         }
     }
-    Box(m.size(w.dp,h.dp)){
+    Box(modifier.size(w.dp,h.dp)){
         CanvasPanel(bg,Modifier,"Android 小组件"){app.external.androidPage=true;app.bringHub()}
         if(s!=null && id>0 && remote.linked[s.key]==id) {
             key(id) {

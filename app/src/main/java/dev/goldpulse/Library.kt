@@ -70,9 +70,8 @@ private fun Art.libraryTile(shop:Workshop,w:WidgetSpec,x:Int,y:Int,showPreview:B
     hit("use/${w.id}",if(inUse)"管理"+w.title else title+w.title,x+161,y+99,115,45)
 }
 
-internal fun libraryArt(shop:Workshop,theme:Palette=shop.app.colors):Art=Art(900,568,theme,true).apply {
+internal fun libraryArt(shop:Workshop,theme:Palette=shop.app.colors,gr:Groups=shop.app.groups):Art=Art(900,568,theme,true).apply {
     val app=shop.app
-    val gr=app.groups
     val detail=shop.detail
     val msg=shop.message.ifEmpty { if(gr.enabled)gr.note else app.warning }
     val mode=if(gr.enabled)"分组模式" else "独立模式"
@@ -131,8 +130,24 @@ internal fun libraryArt(shop:Workshop,theme:Palette=shop.app.colors):Art=Art(900
             libraryButton("use/$detail",if(placed)"收起摆件" else "＋  摆放到空间",582,450,293,!placed,57,19)
         }else if(gr.enabled) {
             val owner=gr.owner(w.key)
-            text(if(owner==null)"添加到分组" else "已在"+owner.title+"，再点一次移出",588f,431f,16f,colors.primaryText,530)
-            for(r in Rail.entries)libraryButton("assign/${r.ordinal}",r.title,584+r.ordinal*100,452,93,owner==r,55)
+            val change=gr.actions.recent()?.takeIf { it.card.key==w.key }
+            text(if(owner==null)"添加到分组" else "当前在"+owner.title,588f,431f,16f,colors.primaryText,530)
+            if(change!=null)libraryButton("undoChange","撤销",785,397,88,false,45,16)
+            for(r in Rail.entries) {
+                val x=584+r.ordinal*100
+                when {
+                    owner==r->{
+                        rect(x.toFloat(),452f,93f,55f,27f,fade(colors.alertInk,28))
+                        text("移出",x+46.5f,486f,17f,colors.alertInk,640,center)
+                        hit("remove/"+r.ordinal,"移出",x,452,93,55)
+                    }
+                    gr.tiles(r).size>=LIMIT->{
+                        rect(x.toFloat(),452f,93f,55f,27f,fade(colors.quietText,15))
+                        text(r.title.take(2)+"已满",x+46.5f,485f,16f,colors.quietText,580,center)
+                    }
+                    else->libraryButton("assign/"+r.ordinal,r.title,x,452,93,false,55)
+                }
+            }
         } else {
             val on=shop.inUse(w)
             libraryButton("use/$detail",if(on)"关闭窗口" else "＋  打开独立窗口",582,450,293,!on,57,19)
@@ -207,7 +222,10 @@ internal fun Library(app:IsletsApp,modifier:Modifier,restoring:Boolean) {
                 "view"->shop.detail=n
                 "fav"->shop.favorite(spec(n))
                 "use"->if(gs.enabled && !spec(n).volume)shop.detail=n else shop.toggle(nav,spec(n))
-                "assign"->gs.assign(nav,spec(shop.detail).key,Rail.entries[n])
+                "assign","remove"->gs.assign(nav,spec(shop.detail).key,Rail.entries[n],remove=key.startsWith("remove/"))
+                "undoChange"->gs.actions.recent()?.takeIf { it.card.key==spec(shop.detail).key }?.let { edit->
+                    gs.actions.undo(edit) { rail,on->gs.display(nav,rail,on) }
+                }
                 "filter"->shop.filter(n)
                 "next","prev"->{
                     val pages=max(1,(shop.collect().size+5)/6)

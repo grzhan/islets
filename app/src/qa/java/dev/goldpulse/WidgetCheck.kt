@@ -46,6 +46,8 @@ class WidgetCheck:android.app.Instrumentation() {
                     "bookChecks"->bookChecks(app,folder)
                     "playerFilm"->playerFilm(app,folder)
                     "songRaces"->songRaces(app,folder)
+                    "railChecks"->railChecks(app,folder)
+                    "railWindows"->checkRailWindows(app,folder)
                     "sound"->soundChecks(app,folder)
                     "scenes"->sceneChecks(app,folder,start,palette)
                     "renderBench"->sceneChecks(app,folder,start,palette,true)
@@ -143,8 +145,8 @@ class WidgetCheck:android.app.Instrumentation() {
                     "games"->gameChecks(app)
                     "layout"->{
                         // Only these isolated QA preferences are seeded. Launch in a new process afterwards.
-                        val grouped=start==2 || start==4
-                        val ids=when(start){3->emptyList();4->listOf(101,41,73);2->listOf(1,2,82);else->listOf(11,81)}
+                        val grouped=start==2 || start==4 || start==5
+                        val ids=when(start){5->listOf(1,2,11);3->emptyList();4->listOf(101,41,73);2->listOf(1,2,82);else->listOf(11,81)}
                         val saved=ids.map{spec(it).key}
                         val tiles=org.json.JSONArray()
                         for((j,k) in saved.withIndex())tiles.put(obj("key" to k,"x" to 14+j*440,"y" to 25,"w" to 428))
