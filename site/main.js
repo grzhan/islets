@@ -88,11 +88,14 @@
   const normalize = text => text.normalize('NFKC').toLowerCase().trim()
   const searchIndex = new Map(cards.map(card => [card.id, normalize([
     card.title, card.desc, card.kw, groups[card.category], card.kind, badge(card.edition),
+    card.kind === '电脑配合' ? 'pc windows' : '',
     card.scene ? '3d 三维 立体 互动 ' + card.scene : '平面组件',
     card.views?.map(v => v[0]).join(' ')
   ].join(' '))]))
   function matches(card, token) {
     if (/^#?\d+$/.test(token)) return card.id === Number(token.replace('#', ''))
+    // Short names such as AI must not match the middle of pinyin or "rain".
+    if (/^[a-z]{2}$/.test(token)) return searchIndex.get(card.id).split(/[^a-z0-9]+/).includes(token)
     return searchIndex.get(card.id).includes(token) || normalize(card.title).replaceAll(' ', '').includes(token)
   }
   function tile(card, index) {
@@ -115,11 +118,12 @@
     stopClip()
     const [kind, format, edition, order] = options.map(select => select.value)
     const query = normalize(q.value)
-    const tokens = query.replace(/(3d)(?=[\u3400-\u9fff])/g, '$1 ').split(/\s+/).filter(Boolean)
+    const tokens = query.replace(/^#\s+/, '#').replace(/(3d)(?=[\u3400-\u9fff])/g, '$1 ')
+      .split(/\s+/).map(word => word.replace(/小?组件$/, '')).filter(Boolean)
     results = cards.filter(card => {
       if (edition === 'legacy' || edition === 'preview') {
         if (card.edition !== edition) return false
-      } else if (!edition && card.edition === 'legacy' && !query) return false
+      } else if (!edition && card.edition === 'legacy' && !tokens.length) return false
       if (category === '3d' ? !card.scene : category !== 'all' && card.category !== Number(category)) return false
       if (kind === 'offline' ? !['离线', '联网可选'].includes(card.kind) : kind && kind !== card.kind) return false
       if (format && format !== (card.scene || '平面组件')) return false
