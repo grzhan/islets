@@ -36,8 +36,21 @@ internal fun weatherName(code:Int)=when(code){
     in 80..82->"阵雨"; in 95..99->"雷雨";else->"天气未知"
 }
 internal data class Outlook(val date:LocalDate,val low:Int,val high:Int,val code:Int)
+// Meteorological bearings describe where the wind comes FROM. The
+// bottle's blue north marker points down its local -Z axis. +X is east.
+internal data class SurfaceWind(val from:Float,val speed:Float){
+    val bearing get()=90f-from
+    val label get()=if(speed<.3f)"静风" else
+        listOf("北","东北","东","东南","南","西南","西","西北")[((from+22.5f)/45f).toInt()%8]+"风"
+}
+internal fun surfaceWind(current:JSONObject):SurfaceWind? {
+    val from=current.optDouble("wind_direction_10m",Double.NaN)
+    val ms=current.optDouble("wind_speed_10m",Double.NaN)
+    if(from !in 0.0..360.0 || ms !in 0.0..160.0)return null
+    return SurfaceWind((from%360).toFloat(),ms.toFloat())
+}
 internal data class Weather(val city:Int,val at:Long,val temp:Int,val feels:Int,val code:Int,
-    val day:Boolean,val humidity:Int,val days:List<Outlook>) {
+    val day:Boolean,val humidity:Int,val days:List<Outlook>,val wind:SurfaceWind?=null) {
     val description get()=weatherName(code)
     fun stale(now:Long)=now-at>3600 || now<at-900
 }
@@ -55,11 +68,11 @@ internal fun weatherData(place:City,s:String):Weather {
     }
     return Weather(place.id,stamp,c.getDouble("temperature_2m").roundToInt(),
         c.getDouble("apparent_temperature").roundToInt(),c.getInt("weather_code"),
-        c.getInt("is_day")==1,c.getInt("relative_humidity_2m"),days)
+        c.getInt("is_day")==1,c.getInt("relative_humidity_2m"),days,surfaceWind(c))
 }
 internal fun downloadWeather(city:City)=remoteText(
     "https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}"+
-        "&current=temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m"+
+        "&current=temperature_2m,apparent_temperature,weather_code,is_day,relative_humidity_2m,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms"+
         "&daily=temperature_2m_max,temperature_2m_min,weather_code&timezone=${enc(city.tz)}&forecast_days=5",128*1024)
 
 internal data class Focus(val minutes:Int=25,val remaining:Long=minutes*60000L,val until:Long=0L) {

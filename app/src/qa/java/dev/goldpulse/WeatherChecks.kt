@@ -63,6 +63,7 @@ private suspend fun checkLive(cities:List<City>,daily:Daily,palette:Palette,writ
         }
         batch.forEach { (city,response)->
             val q=response.getOrThrow()
+            checkNotNull(q.wind){"missing wind for "+city.name}
             check(q.city==city.id && !q.stale(now/1000) && q.days.size==5){"stale $city $q $now"}
             check(q.days.first().date==city.localTime(now).toLocalDate())
             check(q.days.all{it.low<=it.high})

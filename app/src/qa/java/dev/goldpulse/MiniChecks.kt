@@ -132,6 +132,13 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
                     check(!visible("LunarOrbit") && !visible("MoonPath") && !visible("Clouds") && !visible("MoonHand"))
                 }
                 115->{
+                    check(surfaceWind(obj("temperature_2m" to 9))==null)
+                    check(surfaceWind(obj("wind_speed_10m" to 2,"wind_direction_10m" to -1))==null)
+                    for((j,label) in listOf("北风","东北风","东风","东南风","南风","西南风","西风","西北风","北风").withIndex()){
+                        val wind=checkNotNull(surfaceWind(obj("wind_speed_10m" to 3.4,"wind_direction_10m" to 45*j)))
+                        check(wind.label==label && wind.bearing==90f-45f*(j%8))
+                        check(wind.copy(speed=0f).label=="静风")
+                    }
                     for(n in 1..5)for(night in listOf(false,true)){
                         toy.d.set("weather" to n,"night" to night)
                         toy.draw(.21f)
@@ -140,9 +147,48 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
                         check(visible("MoonBay")==night && visible("Headland")!=night)
                         check(visible("Snowcap")==(!night && n==4)&&visible("MoonIce")== (night&&n==4))
                         check(visible("Bolt")== (n==5))
+                        check(visible("Sounding") && !visible("Breakwater"))
+                        check(visible("NightBeam")==night)
+                        check(visible("Sloop")!=night && visible("MoonSloop")==night)
+                        check(toy.bottleWind==null)
+                        val vane=checkNotNull(part("WeatherVane").components[TransformComponent::class.java])
+                        val beak=vane.eulerAngles
+                        checkNotNull(part("Crest2").components[TransformComponent::class.java])
+                        checkNotNull(part("Pennant").components[TransformComponent::class.java])
+                        check(visible("LitPuff")!=night && visible("MoonPuff")==night)
+                        check(visible("LitAnvil")!=night && visible("MoonAnvil")==night)
                         check(visible("Sun")== (!night&&n<3)&&visible("Night")== (night&&n<3))
                         toy.draw(.63f)
+                        check(vane.eulerAngles!=beak)
                         check(!visible("Bolt"))
+                        if(rain){
+                            fun pose(name:String)=checkNotNull(part(name).components[TransformComponent::class.java])
+                            val beacon=pose("Beacon").eulerAngles
+                            for(j in 0..7){
+                                val freq=.864f+.061f*(j%5)
+                                val phase=.7548777f*j+.0127f*j*j
+                                val hit=(7.74f-phase)/freq
+                                toy.draw(hit-.001f)
+                                check(visible("Rain$j") && !visible("Splash$j"))
+                                val bead=pose("Rain$j").position
+                                toy.draw(hit+.043f)
+                                check(!visible("Rain$j") && visible("Splash$j"))
+                                val circle=pose("Splash$j").position
+                                check(kotlin.math.abs(bead.x-circle.x)<.003f &&
+                                    kotlin.math.abs(bead.z-circle.z)<.003f && bead.y<circle.y)
+                                check(pose("Splash$j").scaleVector.x>.2f)
+                            }
+                            toy.draw(6.61f)
+                            check(visible("Bolt")== (n==5))
+                            check(visible("Breakwater") && !visible("Sounding"))
+                            check(pose("Beacon").eulerAngles!=beacon)
+                        }
+                        if(n==4){
+                            val flake=checkNotNull(part("Snow22").components[TransformComponent::class.java])
+                            val pos=flake.position
+                            toy.draw(.957f)
+                            check(flake.position!=pos && flake.scaleVector.x>0f)
+                        }
                     }
 
                 }

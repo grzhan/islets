@@ -171,6 +171,7 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
         }
     }
     val thunder get()=d.n("weather")==5 || d.n("weather")==0 && (app.daily.weather?.code?:0)>=95
+    val bottleWind get()=if(d.n("weather")==0)app.daily.weather?.wind else null
     val weatherNight get()=if(d.n("weather")==0)app.daily.weather?.day==false else d.b("night")
     fun nextVariant(){
         eventTime=-60f
@@ -346,7 +347,7 @@ internal fun MiniatureWindow(app:IsletsApp,id:Int,modifier:Modifier){
             }
         }
     }
-    if(id==115 && !session.playing)LaunchedEffect(session.ready,visible,session.weather,session.weatherNight,session.thunder){
+    if(id==115 && !session.playing)LaunchedEffect(session.ready,visible,session.weather,session.weatherNight,session.thunder,session.bottleWind){
         if(visible && session.ready)session.draw(session.clock)
     }
     if(id==115)LaunchedEffect(visible,app.daily.city.id,session.d.n("weather")){
@@ -367,7 +368,11 @@ private fun MiniatureSession.title():String=when(id){
         val mode=d.n("weather").coerceIn(weatherModes.indices)
         if(mode!=0) "天气预览"
         else if(w==null)"等待天气"
-        else day.city.name.take(6)+" · "+w.temp+"°"+if(w.stale(System.currentTimeMillis()/1000L))" 缓存" else ""
+        else day.city.name.take(6)+" · "+w.temp+"°"+when{
+            w.stale(System.currentTimeMillis()/1000L)->" 缓存"
+            w.wind!=null->" "+w.wind.label
+            else->""
+        }
     }
     116->if(d.b("focus") && d.n("planet")==0)"太阳" else worlds[d.n("planet").coerceIn(0,8)]
     117->pets[variant]

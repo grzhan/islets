@@ -8,6 +8,8 @@ import kotlin.math.*
 
 private const val TAU=6.2831853f
 private const val DEG=57.29578f
+private val RIPPLE_X=floatArrayOf(-.532f,-.365f,.038f,.193f,.415f,.637f,.805f,.878f)
+private val RIPPLE_Z=floatArrayOf(.874f,.965f,1.022f,.759f,.819f,.78f,.568f,.266f)
 private fun smooth(x:Float):Float {
     val a=x.coerceIn(0f,1f)
     return a*a*(3-2*a)
@@ -374,34 +376,69 @@ internal class MiniMotion(private val root:Entity) {
         show("Sun",mode in 1..2 && !night)
         show("Night",night && mode in 1..2)
         show("Cloud",mode!=1);show("FairCloud",!rain);show("RainCloud",rain)
+        show("LitPuff",!night);show("MoonPuff",night)
+        show("LitAnvil",!night);show("MoonAnvil",night)
         show("Drops",rain);show("Flurry",snow)
         show("Snowcap",snow&&!night);show("MoonIce",snow&&night)
         show("Bolt",rain && toy.thunder && t%6.4f in .125f.. .324f)
+        show("Sounding",t%12.8f<6.4f);show("Breakwater",t%12.8f>=6.4f)
         rotate("Sun",z=t*15f%360f)
         rotate("Beacon",y=t*67.609f%360f)
-        at("Boat",.472f,.615f+.012f*sin(t*2.68f),.51f)
+        show("NightBeam",night)
+        at("Boat",.472f,.608f+.009f*sin(t*2.68f),.51f)
+        for(i in 0 until 3){
+            val a=t*(1.461f+.217f*i)+2.11f*i
+            at("Crest$i",.024f*sin(a),-.003f+.006f*cos(1.21f*a),.018f*sin(.867f*a))
+        }
         rotate("Boat",x=4.297f*sin(t*2.19f),y=-65.775f+10.772f*sin(t*.91f),z=4.87f*cos(2.38f*t))
-        size("Wake",.907f+.161f*cos(2.16f*t))
+        show("Sloop",!night);show("MoonSloop",night)
+        rotate("Wake",y=-65.775f+10.772f*sin(t*.91f))
+        size("Wake",1f+.074f*cos(2.16f*t))
+        rotate("Pennant",y=11.23f*sin(t*5.61f)+5.558f*sin(t*3.77f))
         val high=rain || snow
         at("Cloud",(if(high)0f else .273f)+.108f*sin(.88f*t),(if(high)2.301f else 2.22f)+.038f*sin(t*1.93f),.119f)
         size("Cloud",if(high)1.141f else .854f)
-        if(high)for(i in 0 until 20){
-            val a=i*2.396f
-            val u=(t*(if(snow).287f else 1.038f)+i*.4937f)%1f
-            val drift=if(snow).107f*sin(4*u+i+t) else -.129f*u
-            val name=if(snow)"Snow$i" else "Rain$i"
-            val end=.664f+.043f*cos(a+.321f)
-            at(name,(.361f+(i%3)*.146f)*sin(a)+drift,2.113f-(2.113f-end)*u,.613f*cos(a)+.141f)
-            size(name,.36f+(if(snow).933f else .732f)*sin(PI.toFloat()*u).coerceAtLeast(0f).pow(.481f))
-            if(snow)rotate(name,x=17.762f*cos(i+t),y=34.95f*sin(a+t),z=(t*62.453f+i*37.071f)%360f)
+        if(rain)for(i in 0 until 28){
+            val phase=(t*(.864f+.061f*(i%5))+.7548777f*i+.0127f*i*i)%1f
+            val name="Rain$i"
+            if(i<RIPPLE_X.size){
+                val x=RIPPLE_X[i];val z=RIPPLE_Z[i]
+                val u=(phase/.74f).coerceIn(0f,1f);val f=.51f*u+.49f*u*u
+                show(name,phase<.74f)
+                at(name,x*.61f+.079f+(x*.39f-.079f)*u,2.113f-1.526f*f,.153f+.18f*z+(.82f*z-.153f)*u)
+                size(name,.451f+.513f*smooth(u/.46f))
+                val splash="Splash$i"
+                val a=((phase-.74f)/.26f).coerceIn(0f,1f)
+                val r=(.119f+.996f*a)*(.022f+.978f*smooth((1f-a)/.07f))
+                show(splash,phase>=.74f)
+                size(splash,r,.031f+.977f*sin(PI.toFloat()*a).coerceAtLeast(0f).pow(.973f),r)
+            }else{
+                val a=i*2.396f;val r=.364f+i%3*.113f
+                val u=.552f*phase+.448f*phase*phase
+                val x=r*sin(a);val z=.139f+.573f*cos(a)
+                val roof=x<-.012f && z>-.153f && z<.441f
+                val tower=x>.16f && z<-.222f
+                val h=when{tower->1.799f;roof->1.373f;else->.773f}
+                at(name,x+.068f-.194f*phase,2.113f-(2.113f-h)*u,z*(.658f+.342f*phase))
+                size(name,.042f+.843f*sin(PI.toFloat()*phase).coerceAtLeast(0f).pow(.527f))
+            }
         }
-        if(rain)for(i in 0 until 6){
-            val u=(t*1.336f+i*.612f)%1f
-            val r=.124f+.961f*u
-            at("Splash$i",-.294f+i*.207f,.612f,.781f-.116f*sin(i*1.723f)-.021f*i)
-            size("Splash$i",r,.027f+sin(PI.toFloat()*u).coerceAtLeast(0f).pow(.67f),r)
+        if(snow)for(i in 0 until 23){
+            val a=i*2.396f;val u=(t*(.211f+.023f*(i%5))+i*.61803f)%1f
+            val x=(.219f+i%4*.159f)*sin(a)+.122f*sin(4*u+i+t)
+            val z=.61f*cos(a)+.153f+.091f*sin(t*.52f+i+u*6.05f)
+            val name="Snow$i"
+            at(name,x,2.118f-1.469f*u,z)
+            size(name,.022f+(.733f+.133f*(i%4))*sin(PI.toFloat()*u).coerceAtLeast(0f).pow(.47f))
+            rotate(name,x=17.762f*cos(i+t),y=45.264f*sin(a+t),z=(t*62.453f+i*37.071f)%360f)
         }
-        rotate("WeatherVane",y=sin(.79f*t)*52.884f)
+
+        val wind=toy.bottleWind
+        rotate("WeatherVane",y=when{
+            wind!=null->wind.bearing+min(3f,.41f*wind.speed)*sin(1.37f*t)
+            toy.d.n("weather")!=0->sin(.79f*t)*52.884f
+            else->0f
+        })
     }
 
     // In scaled cloud coordinates Jupiter is a sphere. Cast the moon's
