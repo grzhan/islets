@@ -2022,6 +2022,10 @@ scenes[109]=scenes[113]=function(k){
  // the pieces are still separate. No per-frame raycasts or device readback.
  base.updateWorldMatrix(true,true);
  if(!volume){
+   // Winding roots can fill a large bounding sphere while staying close
+   // to one side of the trunk. Reject the other rays with tighter boxes.
+   sprayer.far=.586;
+   base.traverse(o=>{if(o.geometry)o.geometry.computeBoundingBox()});
    // Sample a full circuit, so a turn made before watering still lands
    // on the exact moss and root geometry at the front of the planter.
    for(let i=0;i<73;i++){
