@@ -38,7 +38,7 @@ internal fun motionTape(toy:MiniatureSession,log:(String)->Unit){
     toy.eventTime=-99f
     val h=toy.touch
     val fps=30
-    val seconds=when(id){112,115->8;111->4;else->6}
+    val seconds=when(id){112,115->8;111->15;else->6}
     val n=seconds*fps
     val start=when(id){
         112->1.67f
@@ -79,7 +79,10 @@ internal fun motionTape(toy:MiniatureSession,log:(String)->Unit){
             when(id){
                 111->{
                     draw(.54f,1.364f,""){u->Tip(-.65f+1.34f*u,1.024f+.29f*sin(u*3.14f),.561f)}
-                    draw(2.05f,2.835f,""){u->Tip(.61f-1.27f*u,1.24f-.28f*sin(u*3.14f),.551f)}
+                    if(j==60)toy.toggleToast()
+                    draw(2.64f,3.417f,"Skewer"){u->Tip(1.159f-.421f*u,1.978f+.49f*u,1.279f-.061f*u)}
+                    draw(4.113f,4.729f,"Skewer"){u->Tip(.784f+.402f*u,2.421f-.496f*u,1.181f-.089f*u)}
+                    draw(8.714f,8.882f,"Skewer"){Tip(1.195f,1.982f,1.128f)}
                 }
                 112->{
                     draw(.462f,2.87f,""){u->Tip(-2.75f+5.723f*u,.326f+.41f*sin(u*6.28f),2.043f)}
@@ -153,6 +156,10 @@ internal fun motionTape(toy:MiniatureSession,log:(String)->Unit){
     check(!h.pressed)
     toy.cancelContact()
     toy.eventTime=-60f
+    if(id==111){
+        check(toy.fireToast?.ready==true)
+        toy.toggleToast()
+    }
     if(id==115)d.set("weather" to previous)
     toy.playing=old
     log("replay $label frames=$n gestures=$gestures joints=${nodes.size} bytes=${path.length()}")

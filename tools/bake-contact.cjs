@@ -6,7 +6,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const settings={
- 111:{radius:.46,skip:/^(Flame|Ember|Glow)/},
+ 111:{radius:.46,skip:/^(Flame|Ember|Glow|Skewer|Kindle)/},
  112:{radius:1.04,skip:/^(Bubble|Swimmer|Feed|Silt|Shine|Ray|Valve|Pearl|Hermit)/},
  113:{radius:.51,skip:/^(Rain|Moisture|Drop|Butterfly|Drift|WinterLid|PoolWave)/},
  114:{radius:.086,skip:/^(Axis|Tilt|SunHand|MoonHand)/},

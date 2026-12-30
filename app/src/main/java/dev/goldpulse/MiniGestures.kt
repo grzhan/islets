@@ -69,6 +69,7 @@ internal fun MiniatureSession.sample(pointer:Long,entity:Entity?,view:Vector3,ti
 internal fun MiniatureSession.letGo(pointer:Long,time:Long){
     if(!ready || closed || !touch.end(pointer,time))return
     when(touch.zone.part){
+        Skewer->turnToast()
         Glass->if(playing)mainAction(2)
         Pond->if(playing)mainAction()
         Belly->if(playing)mainAction()
@@ -92,7 +93,11 @@ internal fun MiniatureSession.cancelContact(){
 }
 
 internal fun MiniatureSession.handHint()=when(id){
-    111->"拂过火焰带起火星"
+    111->when{
+        fireToast==null->"拂过火焰带起火星"
+        toastStage==4->"点烤串 · 换一串"
+        else->"拖烤串 · 点翻面"
+    }
     112->"划动引鱼 · 点喂 · 按住贝壳"
     113->"拂枝 · 点池浇水"
     114->"拨地球或月球"

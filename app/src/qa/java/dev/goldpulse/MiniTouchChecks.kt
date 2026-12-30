@@ -65,6 +65,7 @@ internal suspend fun verifyContacts(toy:MiniatureSession,log:(String)->Unit) {
         }
         check(toy.touch.moved!=tap)
         val effect=when(part){
+            Skewer->"Skewer"
             Planet,Moon,Earth,Pond->"TouchWave0"
             Beacon->"Glint"
             Vane->"Breeze0"
@@ -91,6 +92,35 @@ internal suspend fun verifyContacts(toy:MiniatureSession,log:(String)->Unit) {
                 check(abs(pose("Flame0").eulerAngles.roll-still)>2f)
             }
             check(heat==d.n("heat",1))
+            check(!visible("Skewer"))
+            toy.toggleToast()
+            fun onRod(x:Float):Tip {
+                val p=entity("Skewer").convertPositionTo(Vector3(x,0f,0f),rig)
+                return Tip(p.x,p.y,p.z)
+            }
+            val toast=checkNotNull(toy.fireToast)
+            stroke("Skewer",Skewer,onRod(1.223f),-.585f,.441f){
+                check(!visible("TouchDot0") && visible("Sugar0Step0") && visible("Sugar1Step0"))
+                check(toast.x<-.25f && toast.y>2f && toast.roll==0f)
+                check(abs(pose("Flame0").eulerAngles.roll-still)<.01f)
+            }
+            stroke("Skewer",Skewer,onRod(.184f),.713f,-.551f)
+            check(toast.y<1.91f && toast.stage==1)
+            fun cook(){
+                repeat(254){toy.clock+=.052f;toy.draw(toy.clock)}
+            }
+            cook()
+            check(toy.toastStage==3 && visible("Sugar0Step7") && visible("Sugar1Step0"))
+            stroke("Skewer",Skewer,onRod(1.343f),tap=true)
+            check(toast.roll>3f && !toast.ready)
+            cook()
+            check(toast.ready && toast.y>2.29f && visible("Sugar1Step7") && !visible("Sugar0Step0"))
+            contactPose(toy,Skewer,"Toasted")
+            stroke("Skewer",Skewer,onRod(-.17f),tap=true)
+            check(!checkNotNull(toy.fireToast).ready && visible("Sugar0Step0"))
+            toy.toggleToast()
+            check(!visible("Skewer") && toy.fireToast==null && heat==d.n("heat",1))
+            toy.clock=31f
         }
         112->{
             val hermit=pose("Hermit").position.x

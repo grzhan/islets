@@ -151,6 +151,21 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
     var effects:MiniEffects?=null
     var touch=MiniTouch(1f)
     var touching by mutableStateOf(false)
+    var fireToast by mutableStateOf<CampToast?>(null)
+    var toastStage by mutableIntStateOf(1)
+    fun toggleToast(){
+        cancelContact()
+        fireToast=if(fireToast==null)CampToast() else null
+        draw(clock)
+    }
+    fun turnToast(){
+        val toast=fireToast?:return
+        if(toast.ready){
+            cancelContact()
+            fireToast=CampToast()
+        }else toast.flip(!playing)
+        draw(clock)
+    }
     var feedAt:Float?=null
     val sound=if(id==111)Pad(app.workshop,spec(id)) else null
     var compact:Boolean
@@ -395,6 +410,13 @@ internal fun MiniatureWindow(app:IsletsApp,id:Int,modifier:Modifier){
 private val worlds=listOf("太阳系","水星","金星","地球","火星","木星","土星","天王星","海王星")
 private val weatherModes=listOf("自动","晴天","多云","下雨","下雪","雷雨")
 private fun MiniatureSession.title():String=when(id){
+    111->if(fireToast==null)spec(id).title else when(toastStage){
+        0->"移到火上"
+        1->"烘烤中"
+        2->"逐渐上色"
+        3->"该翻面啦"
+        else->"两面烤好了"
+    }
     113->listOf("夏绿","秋枫","春樱","冬梅")[variant]
     115->{
         val day=app.daily
@@ -434,6 +456,8 @@ private fun ToyControls(toy:MiniatureSession,close:()->Unit){
                 when(toy.id) {
                     111->{
                         Control("火势 "+listOf("微","中","旺")[d.n("heat",1)]){toy.mainAction()}
+                        Control(if(toy.fireToast==null)"烤棉花糖" else "收串"){toy.toggleToast()}
+                        if(toy.fireToast!=null)Control(if(toy.toastStage==4)"新一串" else "翻面"){toy.turnToast()}
                         val pad=checkNotNull(toy.sound)
                         Control(if(pad.v.b("playing"))"静音" else "柴火声"){pad.sound(!pad.v.b("playing"))}
                     }

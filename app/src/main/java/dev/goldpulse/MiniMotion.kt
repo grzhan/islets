@@ -58,22 +58,49 @@ internal class MiniMotion(private val root:Entity) {
             118->island(toy,t)
         }
     }
+    private var draft:FireDraft?=null
     private fun fire(toy:MiniatureSession,t:Float,age:Float) {
         val h=toy.d.n("heat",1)
         val hand=toy.touch
-        val pulse=hand.amount
-        val wind=pulse*(hand.sweep*1.19f+.32f*hand.dx-.33f*hand.point.x).coerceIn(-1f,1f)
-        val gust=pulse*(hand.push*1.17f-.38f*hand.point.z).coerceIn(-1f,1f)
-        val fan=pulse*(.5f+.19f*hand.lift+.25f*abs(hand.sweep))
-        val height=.097f*fan+.694f+h*.219f+.162f*(1-age/1.42f).coerceIn(0f,1f)
+        val toast=toy.fireToast
+        show("Skewer",toast!=null)
+        if(toast!=null){
+            toast.draw(t,hand,h)
+            at("Skewer",toast.x,toast.y,toast.z)
+            rotate("Skewer",y=toast.yaw*DEG,z=toast.pitch*DEG)
+            rotate("Roll",x=toast.roll*DEG)
+            repeat(2){i->repeat(8){j->show("Sugar${i}Step$j",toast.level[i]==j)}}
+            toy.toastStage=toast.stage
+        }
+        val flow=draft?:FireDraft().also{draft=it}
+        flow.step(hand)
+        val wind=flow.wind
+        val gust=flow.gust
+        val fan=flow.fan
+        val height=.694f+h*.219f+.162f*(1-age/1.42f).coerceIn(0f,1f)
         repeat(12){i->
             val a=t*4.76f+2.13f*i
-            val surge=height*(.927f+.122f*cos(1.513f*a)+.091f*sin(a))
+            val surge=(height+.116f*flow.heat[i])*(.927f+.122f*cos(1.513f*a)+.091f*sin(a))
             val y=min(surge,1f+.316f*(surge-1f))
             size("Flame$i",1f+.088f*sin(.944f*a),y,1f+.105f*cos(a*.81f))
-            val flex=if(i<=3)1f else .74f
-            rotate("Flame$i",7.79f*sin(a)+9.3f*flex*gust,
-                40.68f*sin(t*1.61f+i)+23f*wind,7.96f*cos(a*.74f)-13.4f*flex*wind)
+            val flex=if(i<=3)1f else .856f
+            val yaw=40.68f*sin(t*1.61f+i)+13.5f*flow.x[i]
+            // PICO applies YXZ angles. Undo yaw before resolving the wind
+            // into local pitch and roll so every tongue leans downwind.
+            val c=cos(yaw/DEG);val s=sin(yaw/DEG)
+            val localX=flow.x[i]*c-flow.z[i]*s
+            val localZ=flow.z[i]*c+flow.x[i]*s
+            rotate("Flame$i",7.79f*sin(a)+16.74f*flex*localZ,
+                yaw,7.96f*cos(a*.74f)-20.4f*flex*localX)
+        }
+        repeat(5){i->
+            val a=i*TAU/5+1.116f
+            val b=8.37f*t+4.41f*i
+            val w=.693f+.111f*h+.179f*max(fan,(1-age/1.42f).coerceIn(0f,1f))
+            val draft=wind*sin(a)+gust*cos(a)
+            size("Kindle$i",1f,w*(1f+.237f*cos(b)+.114f*sin(2.366f*b)),1f)
+            rotate("Kindle$i",7.219f*sin(b)+8.82f*draft,-a*DEG+7.678f*sin(b*.422f),
+                10.886f*cos(b*.61f)-12.66f*(wind*cos(a)-gust*sin(a)))
         }
         repeat(9){i->
             val u=(t*(.73f+i%5*.089f)+i*.28473f)%1f

@@ -192,7 +192,7 @@ internal class MiniEffects(private val rig:Entity,private val layer:Entity,priva
         val f=(h.age-i*delay)/duration
         val loop=f.toInt()
         val u=f-loop
-        if(f<0f || h.release>u*duration+.294f || part==Pond || part==Beacon || part==Vane || flurry){
+        if(f<0f || h.release>u*duration+.294f || part==Skewer || part==Pond || part==Beacon || part==Vane || flurry){
             q.on=false
             return
         }
@@ -215,8 +215,12 @@ internal class MiniEffects(private val rig:Entity,private val layer:Entity,priva
         val speed=.769f+.274f*sin(4.318f*i+.38f)
         when(id){
             111->{
-                val x=p.x.coerceIn(-.958f,.958f)+.61f*cos(a)*u+.827f*q.vx*v
-                val z=p.z.coerceIn(-.883f,.883f)+.486f*sin(a)*u+.591f*q.vz*v
+                // A cinder keeps the air speed at release. Drag slows the
+                // horizontal drift, without pulling it back to the finger.
+                val drift=1f-exp(-3.153f*u)
+                val curl=bell*.158f*sin(a+u*4.728f)
+                val x=(p.x.coerceIn(-.958f,.958f)+.463f*cos(a)*u+.932f*q.vx*drift+curl).coerceIn(-2.09f,2.09f)
+                val z=(p.z.coerceIn(-.883f,.883f)+.476f*sin(a)*u+.767f*q.vz*drift-curl).coerceIn(-2.09f,2.09f)
                 val y=p.y.coerceIn(.423f,2.312f)+(.83f+.94f*speed)*u+.397f*bell
                     -max(0f,p.y-1.672f).coerceAtMost(.65f)*u
                 q.draw(x,y,z,.068f*v*speed,12.1f*sin(a),83f*cos(4*u),-37f*q.vx+21.77f*sin(a+5*u))

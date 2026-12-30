@@ -25,12 +25,61 @@ root.traverse(o=>{
   if(!o.isMesh)return;
   let node=o;
   while(node.parent!==root)node=node.parent;
-  if(node.name==='Hearth')return;
-  assert.match(node.name,/^(Ember|Flame|FlameJet)\d+$/);
+  if(node.name==='Hearth'||node.name==='Skewer')return;
+  assert.match(node.name,/^(Ember|Flame|FlameJet|Kindle)\d+$/);
   o.geometry.computeBoundingBox();
   moving.push(o)
 });
 const pulse=[],tip=new T.Vector3(),test=new T.Box3();
+const {carrier,roll,states}=fire.roast;
+assert(!carrier.visible);
+assert.equal(states.length,2);
+const corners=[];
+roll.traverse(m=>{
+  if(!m.isMesh)return;
+  // A circumscribed 24-sided cylinder encloses the actual rod or
+  // candy through a full flip. A rotated cuboid overstates the radius.
+  const rel=roll.matrixWorld.clone().invert().multiply(m.matrixWorld);
+  let low=Infinity,high=-Infinity,radius=0;
+  const attr=m.geometry.attributes.position;
+  for(let i=0;i<attr.count;i++){
+    tip.fromBufferAttribute(attr,i).applyMatrix4(rel);
+    low=Math.min(low,tip.x);
+    high=Math.max(high,tip.x);
+    radius=Math.max(radius,Math.hypot(tip.y,tip.z))
+  }
+  const r=radius/Math.cos(Math.PI/24);
+  for(const x of [low,high])for(let i=0;i<24;i++){
+    const a=i*Math.PI/12;
+    corners.push(new T.Vector3(x,r*Math.sin(a),r*Math.cos(a)))
+  }
+});
+for(const side of states){
+  assert.equal(side.length,8);
+  assert.deepEqual(side.map(q=>q.visible),[true,false,false,false,false,false,false,false]);
+}
+const box=new T.Box3();
+let spins=0;
+for(const x of [-.904,.5])for(const y of [1.756,1.922,2.241,2.521]){
+  for(const z of [.113,.276,.489,.704,.955,1.12,1.241]){
+    carrier.position.set(x,y,z);
+    carrier.rotation.set(0,-.499-.168*(z-.704),.156-.078*(y-1.794),'YXZ');
+    carrier.updateMatrixWorld(true);
+    for(let n=0;n<40;n++){
+      roll.rotation.x=n*Math.PI/20;
+      roll.updateMatrixWorld();
+      for(const p of corners)box.expandByPoint(tip.copy(p).applyMatrix4(roll.matrixWorld));
+      spins++
+    }
+  }
+}
+for(const point of [box.min,box.max]){
+  const world=point.clone().sub(center).multiplyScalar(factor).add(new T.Vector3(0,.046,0));
+  assert(world.toArray().every(c=>Math.abs(c)<.47),'Skewer clearance '+world.toArray())
+}
+const wood=new T.Box3().setFromObject(root.getObjectByName('Hearth'),true);
+assert(box.min.y>wood.max.y+.018,'Clearance from logs '+(box.min.y-wood.max.y));
+console.log('Skewer poses',spins,box.min.toArray(),box.max.toArray());
 for(let h=0;h<=2;h++){
   const box=rest.clone();
   fire.state.heat=h;

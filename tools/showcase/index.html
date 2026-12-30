@@ -234,7 +234,7 @@ const defaults={
  115:{weather:3,night:false},116:{planet:6,focus:false},117:{species:4},118:{night:false}
 };
 const handCues={
- 111:'划过火苗，把火星带向一侧。',
+ 111:'扫过火苗带起火星，拿起烤串，轻点翻面。',
  112:'沿玻璃划动引鱼，轻点投喂。按住贝壳看珍珠，和寄居蟹打招呼。',
  113:'轻拂枝叶，点水池浇水。',
  114:'拨动地球或月球，松手滑转。',
@@ -244,7 +244,7 @@ const handCues={
  118:'拨风车，触瀑布，碰小岛惊起海鸥。'
 };
 const tips={
- 75:'拖动看炉膛和蜡烛，轻点添一把火。',111:'拖动绕着篝火看，轻点让火星飞起来。',
+ 75:'拖动看炉膛和蜡烛，轻点添一把火。',111:'拖动画面绕着篝火看，点「烤棉花糖」试试小吃。',
  74:'轻点水面撒鱼食，拖动看看礁石后面的鱼。',110:'拖动画面改变视角，轻点引银龙鱼游过来。',
  82:'拖动看看伙伴的尾巴，轻点逗它开心。',109:'轻点浇水，看看树冠上的新芽和铜钱。',
  36:'轻点月海或环形山放大，再点一次回到全貌。',37:'拖动环顾。开启星名后可点亮星查看方位和高度，点空白处重新对准星座。',
@@ -386,13 +386,22 @@ function lunarControls(){
  }
  button(win()?.currentScene?.view?.zoom>1?'还原':'放大月面',gesture,!replay)
 }
+let roastStage=1;
 function controls(){
  choices.replaceChildren();
  const {id}=active;
  const night=()=>group('时段',[['白天',false],['夜晚',true]],s.night,night=>state({night}));
  if(id===75||id===111){
    group('火势',['微火','正旺','烈火'],s.heat,heat=>{wake();state({heat})});
-   button('添柴',gesture,true,'flame')
+   button('添柴',gesture,true,'flame');
+   if(id===111){
+     button(s.spit?'收串':'烤棉花糖',()=>{wake();roastStage=1;state({spit:!s.spit})},false,'',!!s.spit);
+     if(s.spit)button(roastStage===4?'新一串':'翻面',()=>{
+       state({turn:(s.turn||0)+1})
+     },roastStage===3||roastStage===4);
+     $('#hint').textContent=s.spit?
+       ['已离火，往下拖回火焰上方。','烘烤中，拖动木柄可调整位置。','渐渐上色，烤到金黄再翻面。','这一面烤好了，点木柄翻面。','两面金黄，点烤串再来一串。'][roastStage]:tips[111]
+   }
  }else if(id===82||id===117){
    menu('伙伴',['潮芽','云团兔','柑橘猫','星点鸮','糯糯龙'],s.species,species=>{
      state({species,skin:[0,3,1,2,0][species],asleep:false},true)
@@ -544,7 +553,12 @@ function key(e){
 }
 addEventListener('keydown',key);
 addEventListener('message',e=>{
- if(frame&&e.source===win()&&e.data?.event==='preview'&&e.data.id===active.id)onTap()
+ if(!frame||e.source!==win()||e.data?.id!==active.id)return;
+ if(e.data.event==='preview')onTap();
+ if(e.data.event==='roast'&&active.id===111&&s.spit&&Number.isInteger(e.data.stage)&&e.data.stage>=0&&e.data.stage<=4){
+   roastStage=e.data.stage;
+   controls()
+ }
 });
 addEventListener('pagehide',dispose);
 addEventListener('pageshow',e=>{if(e.persisted)loadFrame()});

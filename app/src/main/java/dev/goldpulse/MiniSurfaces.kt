@@ -46,9 +46,12 @@ internal class MiniSurfaces(
 
     init {
         when(id){
-            111->bind("",Coals,0,
-                box(2.28f,.48f,2.28f,y=.22f),sphere(.98f,y=.78f),
-                sphere(.716f,y=1.47f),sphere(.39f,y=2.058f))
+            111->{
+                bind("",Coals,0,box(2.28f,.48f,2.28f,y=.22f),sphere(.98f,y=.78f),
+                    sphere(.716f,y=1.47f),sphere(.39f,y=2.058f))
+                bind("Skewer",Skewer,0,box(.953f,.478f,.469f),
+                    box(.966f,.25f,.272f,x=1.115f),box(.317f,.154f,.154f,x=.545f))
+            }
             112->bind("",Glass,0,box(9.09f,4.42f,4.09f,y=-.058f))
             113->{
                 bind("",Pond,0,box(2.55f,.51f,2.49f,y=.253f),
@@ -162,7 +165,7 @@ internal class MiniSurfaces(
                 }
             }
             Pond->Tip(0f,1f,0f)
-            Belly,Sails->Tip(0f,0f,1f)
+            Belly,Sails,Skewer->Tip(0f,0f,1f)
             Water,Beacon,Bottle->{
                 val r=sqrt(p.x*p.x+p.z*p.z)
                 if(r>.1f)Tip(p.x/r,0f,p.z/r) else null

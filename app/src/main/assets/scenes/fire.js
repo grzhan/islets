@@ -8,7 +8,7 @@ scenes[75]=scenes[111]=function(k) {
  const {turn,sweep,smoothJoin,pow}=k;
  const fade=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)};
  const candles=[];
- const base=group(root,'Hearth'),sparks=[],tongues=[],jets=[];
+ const base=group(root,'Hearth'),sparks=[],tongues=[],jets=[],roots=[];
  const fireLight=new T.PointLight(0xff8226,11,7.4,1.66);
  fireLight.position.set(.07,1.18,.26);
  scene.add(fireLight);
@@ -611,6 +611,29 @@ scenes[75]=scenes[111]=function(k) {
  }
  // A bed of charcoal peeking through grey ash. The light part is confined
  // to fissures, so black embers and the wood still read in a bright fire.
+ // Map warped charcoal seams in the local coordinates of each coal.
+ // The same seams cut the crust, darken the ash and expose hot material.
+ function fissure(p,q,r,phase){
+   const twist=.72*sin(2.21*p+3.613*q+4.82*r+phase);
+   const a=4.17*p+1.62*r+.92*q+twist+.211*sin(8.33*r+4.83*p+phase)+phase;
+   const b=4.17*r-1.929*p+2.975*q-.543*twist+.215*cos(9.88*p+5.64*q+phase)+.623*phase;
+   const x=abs(sin(a+.183*sin(1.083*a+3.53*b)));
+   const y=abs(sin(b+.123*cos(1.91*a-3.43*b)));
+   return min(x,y+.038)
+ }
+ function charcoal(p,q,r,i,heat,bright){
+   const a=2.381*i+.127,split=fissure(p,q,r,a);
+   const spot=.49+.316*cos(2*p+3.65*r-2.32*q+a)+.206*sin(5.734*p+4.395*q+r*4.29-a);
+   const layer=.5+.5*cos(6.1*p+3.13*q+2.71*r+1.78*sin(5*q+i));
+   const burn=clamp(1.14-1.17*split+.526*spot-.91*fade(-.52,.97,q));
+   const ash=fade(.16,.911,q+.384*layer+.131*cos(17*p+3*r))*(.79-.52*spot);
+   const chip=rgb(0x24171b,0x6a524b,.14+.362*layer);
+   chip.lerp(color(0xb7a498),ash*fade(.086,.633,split));
+   if(!bright)return chip;
+   const flame=rgb(0xd42d09,0xff6e0e,fade(.24,.86,heat*.36+.71*spot));
+   flame.lerp(color(0xffdb6a),fade(.38,.94,.52*heat+.19*spot+.38*burn)*(1-fade(.018,.39,split)));
+   return rgb(chip,flame,burn*(.674+.31*heat))
+ }
  function bedHeight(x,z){
    return .214+.031*sin(x*8+sin(7*z))+.019*cos(z*19+2*x)+.052*fade(1.232,.14,sqrt(x*x+z*z))
  }
@@ -645,18 +668,12 @@ scenes[75]=scenes[111]=function(k) {
    const bright=rnd()<(volume?.79:.59),heat=rnd(),e=volume?bedHeight(x,z):.119;
    const c=rgb(0xd22d08,0xffb421,.84*heat);
    const o=rock(base,x,e+b*.274*rnd(),z,b,b*.764,b*1.14,(p,q,v,f)=>{
+     if(volume)return charcoal(p,q,v,i,heat,bright);
      const dark=rgb(0x1a0f14,0x917568,.613*max(0,q)**3);
-     if(volume){
-       const ridge=abs(sin(6.18*p-3.7*q+4.3*v+heat*4+.6*sin(4.5*p+4.5*v)));
-       const layer=.5+.5*cos(7.8*p+4.73*q+4.21*v+3.8*sin(5*q+i));
-       const gem=rgb(0x9d1f06,0xffbf48,heat*pow(layer,.729));
-       const chip=rgb(0x24171d,0xac8973,.173*layer+.637*max(0,q)**4);
-       const burn=fade(-.652,.774,.38-ridge+.258*layer)*(.832+.168*heat);
-       return bright?rgb(chip,gem,clamp(burn+.43*fade(.28,-.72,q))):chip
-     }
+
      const stripe=.5+.5*sin(6.26*p-4.83*q+3.81*v+heat*4);
      return bright?rgb(dark,c,.091+.907*fade(.317,.94,stripe)*(.831-.216*q)):dark
-   });
+   },volume&&b>.093?1:0);
    if(volume){
      const g=o.geometry,pts=g.attributes.position,phase=a+.178*i;
      for(let j=0;j<pts.count;j++){
@@ -667,7 +684,19 @@ scenes[75]=scenes[111]=function(k) {
      }
      g.computeVertexNormals();
      const [rows,cols]=g.userData.grid;
-     smoothJoin(o,cols-1,rows-1,true,true)
+     smoothJoin(o,cols-1,rows-1,true,true);
+     k.etch(o,b>.093?4:3,(u,v,j,l)=>{
+       const t=PI*v,p=sin(tau*u)*sin(t),q=-cos(t),r=cos(tau*u)*sin(t);
+       const ash=sin(21.274*p-11.217*r+i+1.435*sin(19.77*q+7.683*p));
+       const vein=fissure(p,q,r,2.381*i+.127);
+       const grain=sin(5.672*l+14.981*j+11.493*i)*777.11;
+       const mote=grain-Math.floor(grain);
+       const light=1-fade(.036,.377,vein+.045*ash);
+       const spark=1-fade(.037,.092,vein);
+       const fleck=pow(mote,9)*(1-.83*light);
+       return (bright?.596:.811)+.191*mote+.067*ash-.259*fleck+
+         (bright?.648:-.315)*light+(bright?.151:-.089)*spark
+     })
    }
    if(bright){
      o.material=material(0xffffff,2).clone();o.material.vertexColors=true
@@ -769,7 +798,7 @@ scenes[75]=scenes[111]=function(k) {
      const wick=layer===0,glow=layer===2;
      const warm=wick?[255,255,223]:glow?[255,107,14]:[255,221,99];
      const rust=wick?[255,103,6]:glow?[219,27,3]:[255,46,3];
-     return k.mapTile(144,88,(u,v)=>{
+     return k.mapTile(184,112,(u,v)=>{
        const a=tau*v+seed,p=u*7.8+seed;
        const eddy=.37*sin(p*1.93+3*a)+.22*cos(2*a-4.15*p+1.201*sin(3*a+p))+.057*sin(7*a+8.4*p);
        const line=a+.473*sin(1.4*p)+.2*cos(3.311*p+a)+.33*eddy;
@@ -792,7 +821,7 @@ scenes[75]=scenes[111]=function(k) {
    }
    function plume(p,h,r,angle,d,layer,seed,free=false){
      const wick=layer===0,halo=layer===2;
-     const I=free?28:41,J=free?14:22;
+     const I=free?32:49,J=free?18:28;
      const m=new T.MeshBasicMaterial({map:flareMap(seed,layer),side:T.DoubleSide,
        transparent:true,opacity:halo?.173:wick?.716:free?.537:.462,depthWrite:false});
      m.userData.finish=2;
@@ -826,6 +855,37 @@ scenes[75]=scenes[111]=function(k) {
      if(j%2===0)plume(p,h*1.06,r,a,d,2,seed);
      tongues.push(p)
    }
+   // Thin blue roots follow the exposed coals in each of the five gaps.
+   // Fade at the foot and along the shredded crest so the light is viewed
+   // as gas even from behind or directly over the bowl.
+   for(let i=0;i<5;i++){
+     const a=i*tau/5+1.116,span=.263+.034*sin(2.24*i);
+     const p=group(root,'Kindle'+i,.911*cos(a),.282,.911*sin(a));
+     const map=k.mapTile(160,94,(u,v)=>{
+       const x=u*9.71+2.352*i;
+       const lane=x+.233*sin(2.81*x+v*2.46)+.325*sin(1.42*x-3.71*v);
+       const f=.502+.38*sin(2.973*lane-2.83*v)+.136*sin(6.31*lane+.97*v)+.098*cos(3.37*lane+4.62*v);
+       const g=.21+.507*f+.147*cos(1.19*lane+4.174*v);
+       const z=sin(u*PI),height=v+.112*sin(2.45*lane-5.52*v)-.164*z;
+       const edge=.72*fade(g-.027,g+.107,height)*(1-fade(g+.055,g+.173,height));
+       const hot=fade(.218,.594,v-.134*f)*(1-.222*edge);
+       const glass=fade(-.011,.142,v)*fade(0,.34,z)*(1-fade(.735,1,v));
+       const opacity=(.349*(1-fade(g-.28,g+.12,height))+.479*edge+.172*f)*glass;
+       return [99+177*hot+33*edge,112+116*hot+113*edge,255-208*hot+36*edge,clamp(opacity)]
+     });
+     const m=new T.MeshBasicMaterial({map,side:T.DoubleSide,transparent:true,opacity:.647,depthWrite:false});
+     m.userData.finish=2;
+     const r=patch(p,46,19,(u,v)=>{
+       const b=span*(2*u-1)+.129*v*sin(5.67*v+i+.7*u);
+       const f=.89+.131*sin(14.239*u+2.37*i+1.846*v)+.073*sin(26.87*u+4.21*v);
+       const h=.479*v*f*(.529+.471*pow(sin(u*PI),.61));
+       const radial=.943-.132*v+.063*sin(7.41*u+v*4.11+i)+.03*cos(16.9*u-2.14*v);
+       return [radial*cos(b)-.911,h,radial*sin(b)]
+     },m);
+     r.userData.optics=[.021,.979,false];
+     p.rotation.y=-a;
+     roots.push(p)
+   }
    // Separately advected jets peel away from the attached flame sheet.
    // The displaced origin of each jet travels with its own updraft.
    for(let i=0;i<9;i++){
@@ -851,9 +911,148 @@ scenes[75]=scenes[111]=function(k) {
    }
    sparks.push(p)
  }
+ // The handle and toast rotate together about the rod's X axis. The
+ // pivot stays still when the player turns it to expose the other side.
+ let roast;
+ if(volume){
+   const carrier=group(root,'Skewer',0,1.82,0);
+   const roll=group(carrier,'Roll');
+   carrier.visible=false;
+   const copper=0xc67643,gilt=0xffd181,navy=0x1b5359,edge=0x603527;
+   const steel=0xb6a694;
+   const grain=(x,z)=>{const q=sin(x*43.97+z*72.34)*12574.92;return q-Math.floor(q)};
+   function lathe(p,points,tint,material=1,n=48){
+     const o=turn(p,0,0,0,points,tint,material,n);
+     o.rotation.z=-PI*.5;return o
+   }
+   function band(x,r,d,c,material=3){
+     const o=ring(roll,x,0,0,r,d,c,material,48,9);
+     o.rotation.set(0,PI*.5,0);return o
+   }
+   lathe(roll,[[.001,-.557],[.018,-.504],[.018,.814],[.029,.893],[.036,.955],[.001,.96]],steel,3,22);
+   lathe(roll,[[.021,.728],[.047,.741],[.049,.765],[.042,.777],[.07,.811],[.074,.876],
+     [.081,.898],[.089,.941],[.092,.992],[.083,1.02],[.04,1.03]],copper,3);
+   for(const x of [.751,.828,.859,.937])band(x,x>.9?.09:x>.79?.075:.047,.0053,gilt);
+   const grip=patch(roll,49,64,(u,v)=>{
+     const a=u*tau,r=.078+.021*sin(PI*v)+.007*cos(tau*v)+.011*pow(sin(3*PI*v),2);
+     const line=sin(19*a+8.2*v+1.36*sin(7*a-9*v)+1.334*cos(13*v));
+     const dark=rgb(0x561d14,0xa5552c,.37+.17*cos(8*a-7*v)+.167*line);
+     dark.lerp(color(0xe0994c),.104+.092*pow(cos(15*a+.336*line),8));
+     return [.963+.453*v,r*cos(a),r*sin(a),dark]
+   },0xffffff,1);
+   smoothJoin(grip,49,64);
+   k.etch(grip,4,(u,v,i,j)=>.927+.098*grain(i,j)+.14*sin(197*u+6.11*v+1.16*cos(12*v-39*u)));
+   for(let j=0;j<8;j++){
+     const t=j*PI/4;
+     const line=Array.from({length:23},(_,i)=>{
+       const v=.047+.861*i/22,a=t-.471*v;
+       const r=.077+.021*sin(PI*v)+.007*cos(tau*v)+.011*pow(sin(3*PI*v),2);
+       return [.963+.453*v,r*cos(a),r*sin(a)]
+     });
+     sweep(roll,line,.0028,edge,0,24,6)
+   }
+   lathe(roll,[[.084,1.389],[.101,1.401],[.099,1.419],[.092,1.435],[.096,1.508],
+       [.082,1.534],[.041,1.552],[0,1.553]],navy,1);
+   for(const [x,r] of [[.963,.093],[.982,.09],[1.405,.098],[1.423,.096],[1.51,.094],[1.536,.079]]){
+     band(x,r,.0048,x<1?gilt:copper)
+   }
+   for(let i=0;i<14;i++){
+     const a=i*tau/14;
+     const q=group(roll);q.rotation.x=a;
+     const face=box(q,1.464,.095,0,.026,.003,.024,i%2?copper:gilt,3,.003,1);
+     face.rotation.y=.785;
+     if(i%2===0)oval(q,1.464,.098,0,.006,.004,.006,0xffedaa,1,7)
+   }
+   oval(roll,1.552,0,0,.019,.046,.046,gilt,3,16);
+   // Split at the equator into two fully rounded halves. Cooked skins
+   // share rim positions, with slight expansion toward the hot pole.
+   // Coarse uneven patches of syrup with a fine blistered crust.
+   // Reuse the same distribution throughout the eight exposure levels.
+   const malt=(x,y)=>{
+     const i=Math.floor(x),j=Math.floor(y);
+     const u=fade(0,1,x-i),v=fade(0,1,y-j);
+     const p=grain(i,j)*(1-u)+grain(i+1,j)*u;
+     const q=grain(i,j+1)*(1-u)+grain(i+1,j+1)*u;
+     return p*(1-v)+q*v
+   };
+   const states=[];
+   for(let side=0;side<2;side++){
+     const steps=[];
+     for(let j=0;j<8;j++){
+       const groupName='Sugar'+side+'Step'+j;
+       const part=group(roll,groupName);
+       const heat=j/7;
+       for(const d of [-1,1]){
+         const pink=d===1;
+         const cold=pink?0xffb6b1:0xfff1d6;
+         const shell=patch(part,34,52,(u,v,i,l)=>{
+           const a=(u+side+.5)*PI,b=v*PI;
+           // Allocate samples by distance along the cut, rolled edge and
+           // middle of the cylinder. Avoid a wide stretched strip at v=.5.
+           const t=abs(2*v-1),d1=22/52,d2=34/52,corner=(t-d1)/(d2-d1)*PI*.5;
+           let radial,length;
+           if(t<d1){
+             radial=.212+.005*cos(.5*PI*t/d1);
+             length=.146*t/d1
+           }else if(t<=d2){
+             length=.146+.056*sin(corner);
+             radial=.156+.056*cos(corner)
+           }else{
+             const e=(t-d2)/(1-d2);
+             length=.202+.0019*pow(sin(PI*e),2)-.006*pow(e,5);
+             radial=.156-.138*e
+           }
+           const rim=radial/.218;
+           const pole=pow(max(0,sin(u*PI)),.63);
+           const hot=heat*pole;
+           const bump=.5+.5*cos(6*a+.972*d+sin(b*1.39));
+           const x=d*.224+Math.sign(v-.5)*length+.0037*rim*sin(a*3+1.73*d);
+           const squash=1+.011*cos(4*a+.382*(t-.5))+.006*cos(a*7+3*b+.248*d);
+           const r=radial*(squash+.023*bump+.057*hot);
+
+           const s=5.49*u+17*d+2.36*side+.53*sin(3*b+a),h=7.7*v+.27*sin(4*a-b);
+           const variation=.52*malt(s,h)+.277*malt(s*2.57+51,h*2.16)
+             +.14*malt(s*5.91,h*4.37)+.063*grain(i,l);
+           const low=clamp(hot*(.974+1.16*(variation-.5))*(.706+.303*rim));
+           const c=rgb(cold,0xffc268,fade(.024,.526,low));
+           c.lerp(color(0xe4822b),fade(.338,.766,low));
+           c.lerp(color(0xa24219),.841*fade(.667,1.039,low));
+           c.lerp(color(0x5f240d),.81*fade(.865,1,low)*fade(.493,.693,variation));
+           c.multiplyScalar(.891+.074*rim+.049*bump+.041*pole*(variation-.5));
+           return [x,r*cos(a),r*sin(a),c]
+         },0xffffff,0);
+         k.etch(shell,3,(u,v,i,l)=>{
+           const a=PI*(u+.5+side),b=PI*v;
+           const q=.5*(1+cos(29*a-21*b+1.155*cos(17*b+2*a)));
+           const pore=grain(i,l);
+           const craters=malt(i*.18+19*d,l*.23+side*30);
+           return .977+.132*(pore-.43)+.035*q-heat*sin(PI*u)*
+             (.422*pow(pore,10)*q+.111*fade(.55,.9,craters)+.217*fade(.77,.97,craters))
+         })
+       }
+       part.visible=j===0;
+       steps.push(part)
+     }
+     states.push(steps)
+   }
+   // Every possible pair of heat levels shares both equator normals.
+   for(let d=0;d<2;d++)for(let end=0;end<2;end++)for(let l=0;l<=52;l++){
+     const normal=(side,j)=>states[side][j].children[d].geometry.attributes.normal;
+     const idx=side=>l+(end===side?0:34*53);
+     const n=vec().fromBufferAttribute(normal(0,0),idx(0));
+     n.add(vec().fromBufferAttribute(normal(1,0),idx(1))).normalize();
+     for(let side=0;side<2;side++)for(let j=0;j<8;j++)normal(side,j).setXYZ(idx(side),n.x,n.y,n.z)
+   }
+   // Two enamel faces on the handle cap indicate which side is heating.
+   for(const d of [-1,1]){
+     const cap=group(roll);cap.rotation.x=d<0?0:PI;
+     oval(cap,.905,.086,0,.025,.007,.03,d<0?0x53bbb7:0xff8456,1,13)
+   }
+   roast={carrier,roll,states}
+ }
  let moment=-10;
  return {
-   fps:25,grain,glow,candles,proxy,
+   fps:25,grain,glow,candles,proxy,roast,
    prepareGL(){
      if(volume)return;
      // Keep the moving grain in object space when dragging the camera.
@@ -926,6 +1125,12 @@ scenes[75]=scenes[111]=function(k) {
        const height=min(surge,1+.316*(surge-1));
        p.scale.set(1+.088*sin(a*.944),height,1+.105*cos(a*.81));
        p.rotation.set(sin(a)*.136,.71*sin(t*1.61+i),cos(a*.74)*.139)
+     }
+     for(let i=0;i<roots.length;i++){
+       const p=roots[i],a=i*tau/5+1.116,b=t*8.37+i*4.41;
+       const w=.693+.111*heat+.179*kick;
+       p.scale.set(1,w*(1+.237*cos(b)+.114*sin(2.366*b)),1);
+       p.rotation.set(.126*sin(b),-a+.134*sin(b*.422),.19*cos(b*.61),'YXZ')
      }
      for(let i=0;i<jets.length;i++){
        const p=jets[i],u=(t*(.73+i%5*.089)+i*.28473)%1;

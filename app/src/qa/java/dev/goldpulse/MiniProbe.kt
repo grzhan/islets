@@ -52,7 +52,18 @@ internal suspend fun probeMiniature(toy:MiniatureSession,log:(String)->Unit){
         cast(name,p,dir)
     }
     when(id){
-        111->{test("rig",0f,1.36f,0f);test("empty",1.44f,2.81f,0f)}
+        111->{
+            test("rig",0f,1.36f,0f)
+            test("empty",1.44f,2.81f,0f)
+            toy.toggleToast()
+            delay(124)
+            test("Skewer",1.163f,0f,0f)
+            test("Skewer",.121f,0f,0f)
+            val tip=checkNotNull(root.findEntity("Skewer")).convertPositionTo(Vector3(1.29f,0f,0f),root)
+            toy.toggleToast()
+            delay(124)
+            cast("empty",tip)
+        }
         112->{test("rig",0f,1.57f,0f);test("rig",1f,-1f,.33f,Vector3(-1f,0f,0f))}
         113->{
             test("rig",.53f,.39f,.77f)

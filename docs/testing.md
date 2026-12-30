@@ -121,12 +121,12 @@ foreach ($span in @(@(111,113),@(114,116),@(117,118))) {
 - `miniPrepare` 重设测试包的已开窗口和演示数据。该命令的 `dark` 参数沿用测试入口，表示是否在分组模式中打开摆件。`mini` 在 Shared Space 创建立体窗口，检查模型载入、动作节点、暂停和资源释放，不抓取房间画面。若窗口位于后台，测试会直接推进动画时钟。单独指定 `113 113` 会在独立模式跑七轮换季，在分组模式跑两轮。`117 117` 连续跑两轮换伙伴。检查每次切换后的旧实体、盆托位置与比例，记录每轮进程内存。
 - `mini` 还会从不同方向对当前摆件执行原生碰撞查询。先查全部碰撞，再单独核对最近命中，日志中 `ray-check` 的两列应当一致。物理场景在后台可能会暂停，测试会等待窗口回到前台。若出现 `No active collision`，请核对头显是否在佩戴中，并检查日志的 `active` 状态。持续处于前台时仍未命中应视为碰撞回归。
 - [MiniTouchChecks.kt](../app/src/qa/java/dev/goldpulse/MiniTouchChecks.kt) 将模型触点转换到窗口坐标，再通过应用的输入处理路径转回模型坐标。检查位置误差、手势独占、空闲与按住时的动作、旧特效资源释放，以及天气设置等副作用。测试只回放人工生成的轨迹，不验证真人手势的系统识别率。单次模拟姿态写到测试包的 `files/qa/contact`，只含模型局部变换和可见性。
-- 不连接头显也可以运行 `./gradlew :app:testDebugUnitTest`。覆盖按压深度、轻点位移和时间阈值、双手冲突、输入丢失、旋转惯性以及跨过角度接缝的情况。
+- 不连接头显也可以运行 `./gradlew :app:testDebugUnitTest`。覆盖按压深度、轻点位移和时间阈值、双手冲突、输入丢失、旋转惯性以及跨过角度接缝的情况。另测四种帧率下两面上色、三档火势、暂停与移出火焰、手离开后的气流衰减。
 - `scenes 109 109` 单测发财树的浇水、长芽和四次换盆。检查每次换盆后是否仍为同一个 WebView，并核对湿度与旋转角度。`node tools/check-tree.cjs` 检查水壶出水口、转动中的 208 次水滴落点、六次发芽和 120 组取景。
 - `node tools/check-bonsai.cjs` 检查四季盆景的关节、盆托范围、洒水和凤蝶起落。`node tools/check-bottle.cjs` 检查瓶壁间距、船身吃水、降水落点、闪电时序和灯塔光束。将 `app/src/main/java/dev/goldpulse/` 下的 `MiniTouch.kt`、`HarborMotion.kt` 与 `tools/HarborSamples.kt` 一起用 `kotlinc` 编译为带运行库的 jar。运行 `java -jar harbor.jar bay.bin 64`，再运行 `node tools/check-bottle.cjs --poses=bay.bin`，检查不同频率下推船与松手时，船、泡沫和岸边建筑是否相交。
 - 在项目根目录运行 `node tools/check-sky.cjs`、`node tools/check-island.cjs`、`node tools/check-orbits.cjs`、`node tools/check-tanks.cjs`，检查星图取景、岛上结构、行星空间与鱼群路径。`node tools/check-atlas.cjs` 检查纹理边界与昼夜贴图颜色。小岛的检查还包括风车扫过的范围、海鸥与飞沫的运动范围和完整一圈取景。离线模型预览的生成方式见[三维场景](3d.md)。
 - `node tools/check-lunar.cjs` 检查月食、放大和拖动。`node tools/check-sky.cjs` 也检查两种窗口的标注位置与点选。完成一次调试编译后，可用 JDK 17 或更新版本执行 `java -cp CLASSPATH tools/SkyDirections.java`，类路径含 `app/build/tmp/kotlin-classes/debug` 和 Kotlin 标准库。它对照当日赤道坐标与 J2000 投影。`tools/LunarSeries.java` 使用同一类路径，文件开头列出了全年抽样和图鉴食相数据的生成命令。
-- 运行 `node tools/check-hearth.cjs` 检查三档火势与反复拨火的 9,600 帧，验证火尖、余烬和控制条的间距，以及场景退出时的纹理释放。运行 `node tools/check-pets.cjs` 检查五只宠物在摆件和卡片中的动作与底座装饰是否相交。运行 `node tools/check-reef.cjs --long` 检查鱼群在常态与连续投喂时是否穿过玻璃、礁石与邻近鱼身。
+- 运行 `node tools/check-hearth.cjs` 检查三档火势与反复拨火的 9,600 帧，覆盖 2,240 个烤串姿势，检查棉花糖与木柴、火尖与窗口、余烬与控制条的间距，以及场景退出时的纹理释放。运行 `node tools/check-pets.cjs` 检查五只宠物在摆件和卡片中的动作与底座装饰是否相交。运行 `node tools/check-reef.cjs --long` 检查鱼群在常态与连续投喂时是否穿过玻璃、礁石与邻近鱼身。
 - 在 PICO Space Pro 和 TTWebView 138 上实际运行时，七个平面场景均选用了 WebGPU。桌面另行检查 WebGL 2 回退、图形上下文恢复和拖动后保持视角。头显设备的固件、同时打开的窗口数量和是否佩戴都会影响结果。建议佩戴时确认立体窗口的相对大小、遮挡、可点击范围和长期舒适度。
 
 ### 手势回放
@@ -146,6 +146,8 @@ adb -s $serial exec-out run-as $qa cat files/qa/replay/115_0.bin > $trace
 node tools/check-replay.cjs $trace
 adb -s $serial shell run-as $qa rm -f files/qa/replay/115_0.request
 ```
+
+用 `node tools/check-motion.cjs 111_0.bin` 检查模型与触碰特效的运动范围。可一次传入多个同版回放文件。脚本读取安装包所用的 GLB，按每帧的位置、旋转和缩放检查实际顶点与立体窗口六个面的间距。输出值以窗口最短边为单位。若修改摆件的适配尺寸，同步更新脚本中的 `fit`。
 
 文件名中第二个数字是季节或宠物序号。八段示例依次为 `117_2`、`112_0`、`113_2`、`115_0`、`111_0`、`114_0`、`116_0` 和 `118_0`。脚本按编号选择，其他季节和宠物也可按相同方式导出。存在请求文件时，测试再次经过相同模型会覆盖对应的回放。
 
