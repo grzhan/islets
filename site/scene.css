@@ -1,0 +1,42 @@
+/* Only the live viewer belongs inside the component detail dialog. */
+:root {
+  --card: #fff;
+  --ink: #132f46;
+  --dim: #476680;
+  --soft: #edf4fa;
+  --key: #1262d9;
+}
+html[data-dark=true] {
+  --card: #152539;
+  --ink: #f0f8ff;
+  --soft: #253950;
+  --dim: #c3d6eb;
+  --key: #98caff;
+}
+body {background: var(--card)}
+body>header, aside, .sceneNav, .titleline {display:none}
+main.wrap {display:block;width:100%;margin:0;padding:0}
+article {padding:0;border-radius:0;box-shadow:none;height:100dvh}
+#stage {flex:1;height:auto;min-height:180px;border-radius:18px}
+#stage iframe {transition:none}
+#stage:fullscreen,#stage.enlarge {border-radius:0}
+#stage>img {filter:brightness(.82);transform:none;object-fit:contain}
+#choices {padding:2px;gap:7px}
+.legend {padding:12px 3px}
+#hint {margin:0;line-height:1.6}
+.control,.select,.range {font-size:14px;min-height:38px;height:auto}
+.set {flex-wrap:wrap;max-width:100%}
+.set button {padding:0 12px;height:32px}
+.control:hover {background:var(--soft)}
+.control.hot:hover,.control[aria-pressed=true]:hover {background:var(--key)}
+@media(max-width:520px){
+  #stage {border-radius:14px;min-height:160px}
+  #choices {gap:6px;font-size:13px}
+  .legend {padding:9px 1px}
+  .control,.select,.range {font-size:13px;min-height:35px}
+  .control,.range {padding:0 11px}
+  .set button {padding:0 9px;height:30px}
+  .range input {width:105px}
+  .select select {padding:0 28px 0 10px}
+  .select svg {right:9px}
+}

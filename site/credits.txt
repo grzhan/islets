@@ -1,0 +1,218 @@
+The MIT License
+
+Copyright © 2010-2025 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+
+Lunar albedo and elevation
+
+CGI Moon Kit, NASA's Scientific Visualization Studio
+Ernie Wright, NASA/Goddard Space Flight Center
+LRO WAC imagery from NASA/GSFC/Arizona State University
+LOLA terrain data from NASA/GSFC/MIT
+https://svs.gsfc.nasa.gov/4720/
+
+The 3D globes use lroc_color_2k.jpg. The interactive lunar phase display
+uses derivatives of lroc_color_16bit_srgb_4k.tif and ldem_16_uint.tif.
+The small Moon beside the Earth also uses the shared LOLA relief grid.
+Both are re-encoded for offline use. The LOLA heights drive a displacement
+mesh, a separate per-pixel slope field and a horizon shadow approximation.
+https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004700/a004720/lroc_color_16bit_srgb_4k.tif
+https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004700/a004720/ldem_16_uint.tif
+Astronomy Engine provides the lunar libration, pole and geocentric lighting
+vectors. The reset orientation uses J2000 celestial north, including the
+axis position angle and apparent diameter. Lighting remains in the viewer's
+frame while rotating the terrain manually. Eclipse contacts and the umbra
+use the Earth shadow model in Astronomy Engine. Contrast, exposure and the
+copper-red atmospheric component are artistic. No local horizon is inferred.
+The browser exhibit samples the 3 March 2026 total eclipse using the same code.
+
+Validation reference, Moon Phase and Libration, 2026
+Ernie Wright, NASA's Scientific Visualization Studio
+https://science.nasa.gov/svs/moon-phase-and-libration-2026/
+https://science.nasa.gov/specials/apps/dial-a-moon/jsons/years/mooninfo_2026.json
+
+Earth surface
+
+Blue Marble Next Generation, NASA Earth Observatory, NASA Goddard Space Flight Center.
+https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/
+https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-base/july/world.200407.3x5400x2700.jpg
+
+The July 2004 base map is downsampled for the device. The translucent clouds are
+generated separately by Islets. The orbits and proportions are illustrative.
+NASA does not sponsor or endorse this application.
+
+Globe relief
+
+Elevation grid sampled from SRTM15+ V2.7, Scripps Institution of Oceanography.
+Tozer et al. (2019), Global Bathymetry and Topography at 15 Arc Sec:
+SRTM15+. Earth and Space Science 6, 1847-1864.
+https://doi.org/10.1029/2019EA000658
+The 15 arc minute pixel grid was prepared by the Generic Mapping Tools project.
+https://www.generic-mapping-tools.org/remote-datasets/earth-relief.html
+Islets resamples the heights to a half-degree vertex grid, clips negative
+depths, quantizes elevations, and exaggerates the relief for visibility.
+The sea reflections, glowing curtains, dial and orbits are illustrative.
+
+Mercury and Mars topography
+
+Mercury MESSENGER global DEM, USGS Astrogeology Science Center,
+Becker et al. (2016). Mars HRSC and MOLA blended digital elevation
+model v2, USGS Astrogeology Science Center, NASA and ESA/DLR.
+The 15 arc minute pixel grids come from the Generic Mapping Tools project.
+https://www.generic-mapping-tools.org/remote-datasets/mercury-relief.html
+https://www.generic-mapping-tools.org/remote-datasets/mars-relief.html
+Islets aligns these data with the colour maps, resamples to a half-degree
+vertex grid and quantizes heights at 45 m and 125 m respectively.
+Vertical relief and local slopes are exaggerated for viewing in miniature.
+
+Illuminated Earth and orrery
+
+Black Marble 2016, NASA Earth Observatory, NASA Goddard Space Flight Center.
+NASA Earth Observatory, Suomi NPP VIIRS night light imagery.
+https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/
+https://assets.science.nasa.gov/content/dam/science/esd/eo/images/imagerecords/144000/144898/BlackMarble_2016_01deg.jpg
+
+Islets combines the July base map, night lights and synthetic clouds in
+three artistic lighting variants. The terminator is fixed to an example
+longitude. The clouds and moon follow animated, illustrative tracks.
+These are not real-time satellite observations.
+
+Planet and Sun surfaces derived from NASA Science 3D model textures.
+Mercury, Venus, Jupiter, Saturn, Uranus and Neptune by NASA
+Visualization Technology Applications and Development (VTAD).
+Mars by NASA/JPL-Caltech. Sun from NASA Science.
+https://science.nasa.gov/learn/heat/resource/sun-3d-model/
+https://science.nasa.gov/resource/mercury-3d-model/
+https://science.nasa.gov/resource/venus-3d-model/
+https://science.nasa.gov/resource/planet-mars-3d-model/
+https://science.nasa.gov/resource/jupiter-3d-model/
+https://science.nasa.gov/resource/saturn-3d-model/
+https://science.nasa.gov/resource/uranus-3d-model/
+https://science.nasa.gov/resource/neptune-3d-model/
+
+The surface images were reprojected to new equirectangular maps, colour
+graded and relit. The Saturn ring profile was resampled from the ring
+texture. Shapes, animations, satellites other than the Moon, magnetic
+loops and asteroids are procedurally modelled by Islets. Distances, sizes,
+rotation rates and speeds are exaggerated and do not predict positions.
+
+The composited upper clouds of Venus, Uranus and Neptune are stylised
+with periodic procedural noise over the VTAD textures. The thin ice-giant
+rings use selected radial features from the PDS Ring-Moon Systems Node.
+https://pds-rings.seti.org/uranus/uranus_rings_table.html
+https://pds-rings.seti.org/uranus/uranus_satellites_table.html
+https://pds-rings.seti.org/neptune/neptune_rings_table.html
+https://ssd.jpl.nasa.gov/planets/phys_par.html
+Widths, contrast and moon diameters are enlarged. The Neptune rings use a
+compressed scale to keep the orbit of Triton inside the viewing volume.
+The ring arcs and atmospheric features are artistic animations.
+The solar granulation, sunspots, emission loops and satellite transits
+are modelled at illustrative scales and do not correspond to a date.
+
+
+Copyright (c) 2015, Olaf Frohn
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+The constellation lines and compact star catalog are adapted from d3-celestial
+by Olaf Frohn. Hipparcos positions are rounded in the compact file. Apparent
+magnitudes and B-V colour indices are quantized for an illustrative display.
+https://github.com/ofrohn/d3-celestial
+Vernacular names and Bayer designations use a subset of starnames.json
+with short Chinese aliases for several common bright stars.
+https://github.com/ofrohn/d3-celestial/blob/master/data/starnames.json
+https://github.com/ofrohn/d3-celestial/blob/master/data/stars.6.json
+https://github.com/ofrohn/d3-celestial/blob/master/data/constellations.lines.json
+
+XHIP: An Extended Hipparcos Compilation, Anderson E., Francis C. (2012).
+VizieR catalogue V/137D
+https://cdsarc.cds.unistra.fr/viz-bin/cat/V/137D
+The Milky Way panorama is derived from Deep Star Maps 2020 by Ernie Wright,
+NASA's Scientific Visualization Studio. Gaia Data Release 2, Gaia team/ESA.
+The galactic EXR without the bright stars has been compressed and tone
+mapped. The artificial landscape sits below the geometric horizon.
+https://science.nasa.gov/svs/deep-star-maps-2020/
+https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004800/a004851/milkyway_2020_4k_gal.exr
+The sky atlas neglects atmospheric
+refraction and individual stellar proper motion. The highlighted figures
+are guides and do not represent the official boundaries of constellations.
+
+
+ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+
+Weather and location data in Islets
+
+The bundled location index is adapted from GeoNames.
+https://www.geonames.org/ • https://download.geonames.org/export/dump/
+Licensed under Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+The application filters and combines geographic records, curates Chinese
+and other names, corrects selected coordinates, adds search aliases and
+groups places into a local index. Elevations and centres are approximate.
+The city illustrations are original, stylised drawings.
+
+The Chinese area list is adapted from @vant/area-data 2.2.0 (MIT).
+https://www.npmjs.com/package/@vant/area-data
+See VantAreaData.txt for the full license and attribution.
+
+Weather and geocoding by Open-Meteo. Geocoding is based on GeoNames.
+https://open-meteo.com/ • https://open-meteo.com/en/docs/geocoding-api
+Air quality data by CAMS via Open-Meteo.
+https://open-meteo.com/en/docs/air-quality-api
+Data provided under Creative Commons Attribution 4.0 International.
+https://creativecommons.org/licenses/by/4.0/
+Values are localized, summarized and rounded by Islets.
+
+
+MIT License
+
+Copyright (c) Youzan
+Copyright (c) Chen Jiahan and other contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
