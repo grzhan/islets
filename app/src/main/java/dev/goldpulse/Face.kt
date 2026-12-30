@@ -138,6 +138,13 @@ internal class Face(val pad:Pad,val now:Long,palette:Palette,record:Boolean=true
         }
     }
     fun render():Face {
+        if(id==26 || id==77) {
+            musicCard()
+            overlay()
+            frame()
+            picture?.endRecording()
+            return this
+        }
         panelSurface()
         glow(55f,0f,260f,fade(accent,if(colors.dark)21 else 16))
         glyph(id,35f,33f,25f,accent)

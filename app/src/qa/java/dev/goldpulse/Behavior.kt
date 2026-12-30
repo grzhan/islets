@@ -229,8 +229,8 @@ internal fun fullBehavior(app:IsletsApp) {
     }
     for(i in 0..12){
         val p=i/12f
-        val a=Math.toRadians(armAngle(p).toDouble())+kotlin.math.atan2(20.0,108.0)
-        check(abs(armProgress(228f-110*kotlin.math.sin(a).toFloat(),87f+110*kotlin.math.cos(a).toFloat())-p)<0.0001)
+        val a=Math.toRadians(armAngle(p).toDouble())
+        check(abs(armProgress(ARM_X-ARM_LENGTH*kotlin.math.sin(a).toFloat(),ARM_Y+ARM_LENGTH*kotlin.math.cos(a).toFloat())-p)<0.0001)
     }
     test(81) {
         repeat(6){tap(if(it==0)"掷铜钱" else "再掷一次")}

@@ -13,8 +13,8 @@ android {
         applicationId = "dev.goldpulse"
         minSdk = 35
         targetSdk = 35
-        versionCode = 28
-        versionName = "4.3.11"
+        versionCode = 29
+        versionName = "4.4.0"
         if (project.hasProperty("isletsQa")) applicationIdSuffix = ".qa"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

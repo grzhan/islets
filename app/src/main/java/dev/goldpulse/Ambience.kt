@@ -14,7 +14,6 @@ internal fun Face.ambience() {
         74->fishTank()
         75->hearth()
         76->radio()
-        77->vinyl()
         78->metronome()
         79->synthesizer()
         80->gallery()
@@ -159,55 +158,6 @@ private fun Face.radio() {
     }},(if(active)"停止" else "播放") to {
         if(!pad.store.sandbox){if(active)pad.music.stop()else pad.music.start(r.optString("url"))}
     })
-}
-private fun Face.vinyl() {
-    val uri=d.s("track")
-    val playing=v.b("playing");val preparing=v.b("preparing")
-    val progress=v.n("pos");val len=max(1,v.n("len"))
-    val p=progress.toDouble()/len
-    val disc=col("1A1B23")
-    g.save();g.rotate(progress%4000/4000f*360,130f,172f)
-    dot(130f,172f,103f,disc)
-    for(n in 4..13)dot(130f,172f,12f+n*6.6f,col("4F757678"),1.1f)
-    for(i in 1..2)for(j in 1..5)arc(130f,172f,49+j*9f,i*180f+15f,38f,col("248CAABF"),8f)
-    val cover=pad.photo
-    dot(130f,172f,43f,col("EA9164"))
-    if(cover!=null){
-        clip(87f,129f,86f,86f,43f);imageInside(cover,87,129,86,86);g.restore()
-    }else {
-        dot(130f,172f,35f,col("FFCC8A"))
-        glyph(77,130f,172f,44f,disc)
-    }
-    dot(130f,172f,5f,disc)
-    g.restore()
-    g.save();g.translate(9f,-1f)
-    dot(219f,88f,15f,col("969AAB"))
-    g.save();g.rotate(if(len>1)armAngle(p.toFloat()) else -12f,219f,88f)
-    line(219f,88f,220f,163f,col("D8DFEB"),7f);line(220f,163f,203f,189f,col("D8DFEB"),7f)
-    line(205f,185f,199f,196f,col("D07055"),11f);g.restore();g.restore()
-    label(v.s("title").ifEmpty{d.s("name","未选择音乐")},252,111,197,21,ink,630)
-    label(v.s("artist").ifEmpty{"本地音频"},252,144,198,16,muted)
-    progressBar(252,185,192,p)
-    dot((252+p.coerceIn(0.0,1.0)*192).toFloat(),189f,7f,accent)
-    label(duration(progress.toLong())+" / "+duration(len.toLong()),252,222,201,16,ink)
-    label(when{preparing->"正在打开";uri.isBlank() && len<=1->"选取本地音频";else->"拨唱臂或拖动进度条"},252,251,190,15,muted)
-    fun chooseTrack(){
-        if(!pad.store.sandbox)pad.selectFile("audio/*"){u->
-            pad.music.stop(false)
-            if(uri.isNotBlank() && uri!=u.toString())runCatching{
-                pad.app.contentResolver.releasePersistableUriPermission(android.net.Uri.parse(uri),android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            d.set("track" to u.toString(),"name" to pad.context.fileName(u),"position" to 0)
-            v.set("pos" to 0,"len" to 0,"title" to null,"artist" to null)
-            pad.album(u.toString())
-        }
-    }
-    buttons("选音乐" to {chooseTrack()},"从头" to {if(!pad.store.sandbox)pad.music.seek(0f)},
-        (if(playing)"暂停" else if(preparing)"取消" else "播放") to {
-            if(uri.isBlank())chooseTrack() else if(!pad.store.sandbox) {
-                if(playing || preparing)pad.music.pause()else pad.music.start(uri)
-            }
-        })
 }
 private fun Face.metronome() {
     val n=d.n("bpm",100);val beats=d.n("beats",4)

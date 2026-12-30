@@ -286,7 +286,7 @@ internal fun Pad.example() {
         71->v.set("sample" to true)
         80->photo=runCatching{artBitmap(curated(),640)}.getOrNull()
         76->{d.save(listOf(obj("name" to "深夜漫游 · 示例")));v.set("playing" to true)}
-        77->{d.set("name" to "海边散步");v.set("artist" to "本地音乐","len" to 218000,"pos" to 92000,"playing" to true)}
+        77->deck.sample()
         79->d.set("len" to 3200,"rows" to listOf(0,2,4,7,5,4,2,0).mapIndexed{i,t->obj("note" to t,"at" to i*400)})
         81->d.set("signs" to listOf("7","6","8","8","9","7"))
         82->d.set("name" to "团团","birth" to now-86400000L*6,"at" to now,"hat" to 2,"earned" to 5)

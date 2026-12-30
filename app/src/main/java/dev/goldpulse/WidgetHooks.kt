@@ -6,9 +6,9 @@ internal fun Pad.onVisible() {
     android.util.Log.i("Islets","Widget $id visible, host="+context.findHost<WidgetHostActivity>()?.javaClass?.simpleName)
     if(id==24 || id==27)listApps()
     if(id==71)showPhoto()
-    if(id==77)album(d.s("track"))
+    if(id==26 || id==77)deck.begin()
     if(id==80)startGallery()
-    if(id==76 || id==77) {
+    if(id==76) {
         pause={music.pause()}
         release={music.stop()}
     }
@@ -23,11 +23,10 @@ internal fun Pad.advance(ms:Long):Long {
         d.set("warn" to d.l("end"));beep()
     }
     if(id in 21..23)runCatching {deviceSample(ms)}.onFailure {v.set("possible" to false)}
-    if(id==26)sessions()
+    if(id==26 || id==77)return deck.tick()
     if(id in onlineIds)refreshData()
     if(id==71 && !d.b("locked") && d.strings("files").size>1 && ms-v.l("last")>=d.n("every",20)*1000L)showPhoto(d.n("photo")+1)
     if(id==73 && !store.sandbox && (d.n("mode")==0 || d.n("sky")==0))app.daily.refresh(place=currentPlace())
-    if(id==77)music.tick()
     if(id==80 && imageJob?.isActive!=true)startGallery()
     if(id==79 && v.b("recording") && ms-v.l("recordAt")>=16000L)finishLoop(ms)
     if(id==44 || id==45 || id==49)lifestyleTick(ms)
@@ -37,7 +36,7 @@ internal fun Pad.advance(ms:Long):Long {
         44->if(d.l("end")>ms)1000 else 30000
         45,49->if(d.l("start")>0L)500 else 30000
         71->if(d.count("files")>1 && !d.b("locked"))1000 else 30000
-        72,76,77,78,79->if(v.b("playing") || v.b("recording") || ms-v.l("pressed") in 0..300)75 else 30000
+        72,76,78,79->if(v.b("playing") || v.b("recording") || ms-v.l("pressed") in 0..300)75 else 30000
         73->5000
         74,75,109,110->30000
         81->if(ms-v.l("toss")<520)48 else 30000
@@ -51,7 +50,7 @@ internal fun Pad.advance(ms:Long):Long {
         100->if(v.b("playing") || ms-v.l("at")<360)47 else 30000
         21->15000
         22->5000
-        23,26,28,29,30->1000
+        23,28,29,30->1000
         27->3000
         13->prompterTick(ms)
         59->if(d.s("instant").isEmpty())1000 else 30000
@@ -66,7 +65,8 @@ internal fun Pad.advance(ms:Long):Long {
 internal fun InteractiveLayer(pad:Pad,art:Face,active:Boolean) {
     if(pad.id==4)TaskDrag(pad,art)
     if(pad.id==12)DrawLayer(pad)
-    if(pad.id==57 || pad.id==80 && pad.v.b("zoom") || pad.id==77 && pad.v.n("len")>0)MediaDrag(pad)
+    if(pad.id==57 || pad.id==80 && pad.v.b("zoom"))MediaDrag(pad)
+    if(pad.id==26 || pad.id==77)PlayerGestures(pad,active)
     if(pad.id==33 || (pad.id==37 && !pad.v.b("enlarged")))TimeDrag(pad,pad.id==37)
     if(pad.id==36)pad.v.lunarPass()?.let { LunarTimeline(pad,it,active) }
 }

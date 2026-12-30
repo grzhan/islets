@@ -19,7 +19,7 @@ import kotlinx.coroutines.*
 import org.json.JSONObject
 import java.io.File
 
-private class SceneLifecycle:LifecycleOwner,SavedStateRegistryOwner {
+internal class SceneLifecycle:LifecycleOwner,SavedStateRegistryOwner {
     private val state=SavedStateRegistryController.create(this)
     override val savedStateRegistry get()=state.savedStateRegistry
     override val lifecycle=LifecycleRegistry(this)

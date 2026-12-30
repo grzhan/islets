@@ -59,6 +59,10 @@ internal class Workshop(val app:IsletsApp,val sandbox:Boolean=false) {
     // A workspace can move its own switcher into another window. Keep undo across that move.
     val previousSpaces=mutableMapOf<Boolean,JSONObject>()
     val pc by lazy { PcLink(this) }
+    val songs by lazy {
+        val settings=record(26)
+        SongShelf { settings.b("automaticLyrics",true) }
+    }
     var opened by mutableStateOf(memory.strings("open").mapNotNull(widgetsByKey::get).filter { it.panel }.map{it.key}.toSet())
         private set
     var favorites by mutableStateOf(memory.strings("favorites").toSet())

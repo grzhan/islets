@@ -76,28 +76,39 @@ internal fun Pad.showPhoto(next:Int=d.n("photo")) {
     }
 }
 internal fun Pad.album(uri:String) {
-    imageJob?.cancel();photo=null
+    imageJob?.cancel()
     if(uri.isBlank() || store.sandbox)return
+    val selected=Uri.parse(uri)
     imageJob=scope.launch {
-        val out=withContext(Dispatchers.IO) {
+        val result=withContext(Dispatchers.IO) {
             runCatching{
-                MediaMetadataRetriever().use{r->
-                    r.setDataSource(app,Uri.parse(uri))
-                    val name=r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)
-                    val artist=r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)
-                    val duration=r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toIntOrNull()?:0
-                    val bitmap=r.embeddedPicture?.takeIf{it.size<8*1024*1024}?.let{
-                        runCatching{imageFrom(ImageDecoder.createSource(ByteBuffer.wrap(it)),450)}.getOrNull()
+                val (info,cover)=MediaMetadataRetriever().use{r->
+                    r.setDataSource(app,selected)
+                    fun tag(key:Int)=r.extractMetadata(key).orEmpty().trim().take(170)
+                    val info=SongInfo(tag(MediaMetadataRetriever.METADATA_KEY_TITLE),
+                        tag(MediaMetadataRetriever.METADATA_KEY_ARTIST).ifBlank{tag(MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST)},
+                        tag(MediaMetadataRetriever.METADATA_KEY_ALBUM),
+                        tag(MediaMetadataRetriever.METADATA_KEY_DURATION).toLongOrNull()?.coerceIn(0L,Int.MAX_VALUE.toLong())?:0L)
+                    val image=r.embeddedPicture?.takeIf{it.size<8*1024*1024}?.let{
+                        runCatching{imageFrom(ImageDecoder.createSource(ByteBuffer.wrap(it)),720)}.getOrNull()
                     }
-                    bitmap to obj("title" to (name?:"").take(120),"artist" to (artist?:"").take(120),"length" to duration)
+                    info to AlbumSkin.make(image,info)
                 }
+                val text=runCatching{app.contentResolver.openInputStream(selected)?.buffered()?.use(EmbeddedText::read)}.getOrNull()
+                Triple(info,cover,text)
             }.getOrNull()
         }
-        if(out!=null) {
-            photo=out.first
-            val info=out.second
-            v.set("len" to info.optInt("length"),"title" to info.optString("title"),"artist" to info.optString("artist"),"pos" to d.n("position"))
+        if(!isActive||d.s("track")!=uri)return@launch
+        if(result!=null){
+            val (info,cover,tags)=result
+            v.set("len" to info.duration,"title" to info.title,"artist" to info.artist,
+                "pos" to d.l("position").coerceIn(0L,info.duration))
+            deck.local(info,cover,uri,tags)
+        }else{
+            deck.clear()
+            toast("无法读取音乐，请重新选择文件")
         }
+        wake.trySend(Unit)
     }
 }
 internal fun Face.photos() {
@@ -202,17 +213,10 @@ internal fun Face.gallery() {
     },"馆藏页" to {pad.browse(art.optString("url"))},"下一幅" to {turn(v.n("offset")+1)})
 }
 
-// Pivot at (228,87), with the needle 20 units left and 108 below it before rotation.
-internal fun armAngle(progress:Float)=-7f+26f*progress.coerceIn(0f,1f)
-internal fun armProgress(x:Float,y:Float):Float {
-    val a=atan2(228.0-x,max(1.0,y-87.0))-atan2(20.0,108.0)
-    return ((Math.toDegrees(a)+7)/26).coerceIn(0.0,1.0).toFloat()
-}
 @Composable
 internal fun MediaDrag(pad:Pad) {
     val zoom=pad.id==80
     val hue=pad.id==57
-    val arm=pad.id==77
     val x=if(hue)183 else 20
     val y=if(hue)156 else 62
     val width=if(hue)207 else 440
@@ -222,12 +226,6 @@ internal fun MediaDrag(pad:Pad) {
             val first=awaitFirstDown(requireUnconsumed=false)
             val row=(first.position.y/size.height*3).toInt().coerceIn(0,2)
             val key=listOf("hue","sat","light")[row]
-            val firstX=x+first.position.x*width/size.width
-            val firstY=y+first.position.y*height/size.height
-            val needle=arm && firstX<244f
-            if(arm && (if(needle) firstX<105f || firstY !in 94f..241f else firstY !in 157f..271f))return@awaitEachGesture
-            val old=pad.v.n("pos")
-            var applied=false
             fun update(px:Float,py:Float,end:Boolean=false) {
                 val a=(px/size.width).coerceIn(0f,1f)
                 val b=(py/size.height).coerceIn(0f,1f)
@@ -237,27 +235,17 @@ internal fun MediaDrag(pad:Pad) {
                         val value=(a*(if(row==0)359 else 100)).roundToInt()
                         if(end)pad.d.set(key to value) else pad.v.set(key to value)
                     }
-                    arm->{
-                        val f=if(needle)armProgress(x+a*width,y+b*height) else ((x+a*width-252)/192f).coerceIn(0f,1f)
-                        if(end)pad.music.seek(f) else pad.v.set("pos" to (f*pad.v.n("len")).roundToInt())
-                    }
                 }
             }
             try {
-                if(arm)pad.v.set("seeking" to true)
                 update(first.position.x,first.position.y);first.consume()
                 do {
                     val p=awaitPointerEvent().changes.firstOrNull{it.id==first.id}?:break
                     update(p.position.x,p.position.y,!p.pressed)
-                    applied=!p.pressed
                     p.consume()
                 }while(p.pressed)
             }finally {
                 if(hue)pad.v.set(key to null)
-                if(arm){
-                    pad.v.set("seeking" to false)
-                    if(!applied)pad.v.set("pos" to old)
-                }
             }
         }
     })

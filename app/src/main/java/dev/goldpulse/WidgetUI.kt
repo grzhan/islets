@@ -107,6 +107,7 @@ internal class Pad(val store:Workshop,val item:WidgetSpec,val context:Context=st
     var notice by mutableStateOf("")
     val synth by lazy { SynthPlayer(this) }
     val music by lazy { StreamPlayer(this) }
+    val deck by lazy { PlayerDesk(this) }
     var sequenceJob:Job?=null
     var imageJob:Job?=null
     var netJob:Job?=null

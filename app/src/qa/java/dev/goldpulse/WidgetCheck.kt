@@ -40,6 +40,11 @@ class WidgetCheck:android.app.Instrumentation() {
                 check(widgets.count{it.requirement=="电脑配合"}==3)
                 if(mode in listOf("internet","hosts","pc","tapelive","marketbackup","overview"))delay(1400)
                 when(mode) {
+                    "sessionFields"->sessionFields(app,folder)
+                    "players"->playerLooks(app){name,art->validate(art);write(name,art)}
+                    "playerWindow"->verifyPlayer(app,folder,start==1)
+                    "bookChecks"->bookChecks(app,folder)
+                    "playerFilm"->playerFilm(app,folder)
                     "sound"->soundChecks(app,folder)
                     "scenes"->sceneChecks(app,folder,start,palette)
                     "renderBench"->sceneChecks(app,folder,start,palette,true)

@@ -3,7 +3,6 @@ package dev.goldpulse
 import android.app.*
 import android.content.*
 import android.graphics.*
-import android.media.MediaMetadata
 import android.media.session.*
 import android.net.*
 import android.os.*
@@ -22,7 +21,6 @@ internal fun Face.desktop() {
         23->network()
         24->dock()
         25->spaces()
-        26->remote()
         27->messages()
         else->computer()
     }
@@ -237,6 +235,17 @@ internal data class TrayItem(val key:String,val app:String,val label:String,val 
 class TrayListener:NotificationListenerService() {
     companion object {
         private var instance:TrayListener?=null
+        internal val musicChanges=linkedSetOf<(String?)->Unit>()
+        internal fun musicNotification(token:MediaSession.Token,pkg:String):Notification? {
+            if(musicChanges.isEmpty())return null
+            return runCatching{
+                instance?.activeNotifications?.firstOrNull{item->
+                    item.packageName==pkg && item.notification.visibility!=Notification.VISIBILITY_SECRET &&
+                        item.notification.extras.getParcelable(Notification.EXTRA_MEDIA_SESSION,MediaSession.Token::class.java)==token
+                }?.notification
+            }.getOrNull()
+        }
+        private fun notifyMusic(pkg:String?=null){musicChanges.toList().forEach{it(pkg)}}
         internal var items by mutableStateOf(emptyList<TrayItem>())
             private set
         internal fun refresh() {
@@ -245,13 +254,15 @@ class TrayListener:NotificationListenerService() {
             runCatching {listener.activeNotifications?.take(100)?.forEach {listener.onNotificationPosted(it)}}
         }
     }
-    override fun onListenerConnected() {instance=this;refresh()}
-    override fun onListenerDisconnected() {instance=null;items=emptyList()}
-    override fun onDestroy() {if(instance===this){instance=null;items=emptyList()};super.onDestroy()}
+    override fun onListenerConnected() {instance=this;refresh();notifyMusic()}
+    override fun onListenerDisconnected() {instance=null;items=emptyList();notifyMusic()}
+    override fun onDestroy() {if(instance===this){instance=null;items=emptyList();notifyMusic()};super.onDestroy()}
     override fun onNotificationRemoved(sbn:StatusBarNotification) {
+        if(musicChanges.isNotEmpty()&&runCatching{sbn.notification.extras?.containsKey(Notification.EXTRA_MEDIA_SESSION)==true}.getOrDefault(false))notifyMusic(sbn.packageName)
         items=items.filterNot {it.key==sbn.key}
     }
     override fun onNotificationPosted(sbn:StatusBarNotification) {
+        if(musicChanges.isNotEmpty()&&runCatching{sbn.notification.extras?.containsKey(Notification.EXTRA_MEDIA_SESSION)==true}.getOrDefault(false))notifyMusic(sbn.packageName)
         val d=(application as IsletsApp).workshop.record(27)
         val name=sbn.packageName
         if(name !in d.strings("sources") || sbn.notification.visibility==Notification.VISIBILITY_SECRET)return
@@ -268,8 +279,8 @@ private fun Pad.enabled()= !store.sandbox && runCatching {
         ComponentName(context,TrayListener::class.java))
 }.getOrDefault(false)
 private fun Face.access() {
-    empty("需要通知访问权限",if(id==26)"读取播放会话并发送控制指令" else "默认不显示正文，消息不会写入磁盘")
-    buttons("重新检测" to {pad.sessions()}, "打开系统设置" to {pad.launch(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))})
+    empty("需要通知访问权限","默认不显示正文，消息不会写入磁盘")
+    buttons("重新检测" to {TrayListener.refresh()}, "打开系统设置" to {pad.launch(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))})
 }
 private fun Face.messages() {
     if(!pad.enabled() && !v.b("mock")){access();return}
@@ -295,46 +306,6 @@ private fun Face.messages() {
     },(if(body)"隐藏正文" else "显示正文") to {d.toggle("content");TrayListener.refresh()},
         "权限" to {pad.launch(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))})
 }
-private class Playing(val player:MediaController)
-internal fun Pad.sessions() {
-    if(id!=26 || !enabled()){if(id==26)resource=null;return}
-    val result=runCatching {
-        val manager=context.getSystemService(MediaSessionManager::class.java)
-        val all=manager.getActiveSessions(ComponentName(context,TrayListener::class.java))
-        val player=all.firstOrNull{it.playbackState?.state==PlaybackState.STATE_PLAYING}?:all.firstOrNull()
-        val m=player?.metadata
-        val state=player?.playbackState
-        val offset=if(state?.state==PlaybackState.STATE_PLAYING) (SystemClock.elapsedRealtime()-state.lastPositionUpdateTime)*state.playbackSpeed else 0f
-        v.set("track" to m?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty(),
-            "artist" to (m?.getString(MediaMetadata.METADATA_KEY_ARTIST)?:player?.packageName.orEmpty()),
-            "dur" to (m?.getLong(MediaMetadata.METADATA_KEY_DURATION)?:0L),
-            "pos" to ((state?.position?:0L)+offset.toLong()).coerceAtLeast(0),
-            "playing" to (state?.state==PlaybackState.STATE_PLAYING))
-        player?.let(::Playing)
-    }
-    resource=result.getOrNull()
-}
-private fun Face.remote() {
-    if(!pad.enabled() && !v.b("mock")){access();return}
-    val player=(pad.resource as? Playing)?.player
-    if(player==null && !v.b("mock")) {
-        empty("没有活跃的播放会话","请先在支持媒体控制的应用中播放音频")
-        btn("重新检测",20,293,440,kind=1){pad.sessions()};return
-    }
-    val tc=player?.transportControls
-    dot(113f,154f,79f,colors.tone("34383C","101115"))
-    for(i in 1..6)dot(113f,154f,32f+i*6,0x26ffffff,1f)
-    dot(113f,154f,26f,colors.sunFill)
-    glyph(26,113f,154f,26f,colors.onSun)
-    label(v.s("track").ifEmpty{"正在播放"},216,144,232,23,ink,650)
-    label(v.s("artist"),216,183,232,17,muted)
-    val length=v.l("dur")
-    progressBar(25,251,428,v.l("pos").toDouble()/max(1L,length))
-    action("调整进度",25,232,428,45){if(length>0)pad.number("跳转到第几秒？",min=0.0,max=length/1000.0){tc?.seekTo((it*1000).toLong())}}
-    buttons("上一首" to {tc?.skipToPrevious()}, "下一首" to {tc?.skipToNext()},
-        (if(v.b("playing"))"暂停" else "播放") to {if(v.b("playing"))tc?.pause() else tc?.play()})
-}
-
 internal fun Pad.desktopExample(now:Long) {
     check(store.sandbox)
     when(id){
@@ -348,7 +319,7 @@ internal fun Pad.desktopExample(now:Long) {
             for(rail in Rail.entries)sample.put(rail.name,obj("tiles" to org.json.JSONArray(List(3-i){"sample"})))
             sample
         })
-        26->v.set("mock" to true,"track" to "岛上的夏天","artist" to "示例音轨","dur" to 252000,"pos" to 98500,"playing" to true)
+        26->deck.sample()
         27->{v.set("mock" to true);d.set("sources" to listOf("日历","消息","邮件"))}
     }
 }
