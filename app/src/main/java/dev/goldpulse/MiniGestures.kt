@@ -1,0 +1,101 @@
+package dev.goldpulse
+
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import android.content.Context
+import com.pico.spatial.core.ecs.Entity
+import com.pico.spatial.core.math.Vector3
+import com.pico.spatial.ui.foundation.gesture.TargetEntity
+import com.pico.spatial.ui.foundation.gesture.data.InteractionKind
+import com.pico.spatial.ui.foundation.gesture.detectSpatialPointerEvent
+import com.pico.spatial.ui.foundation.gesture.detectSpatialTapGesture
+import dev.goldpulse.TouchPart.*
+
+private val InteractionKind.near get()=this==InteractionKind.Poke || this==InteractionKind.DirectPinch
+
+// The system continues to handle the volume frame. Distant clicks still use
+// PICO's own tap recognition (including gaze, controllers and the mouse).
+// Do not turn a local drag into a second tap when the finger lifts.
+internal fun Modifier.miniGestures(ctx:Context,session:MiniatureSession,model:Entity?)=
+    pointerInput(model) {
+        if(model!=null)detectSpatialTapGesture(ctx,TargetEntity.hit(model)){tap->
+            if(session.rig===model && !tap.interactionKind.near)session.mainAction()
+        }
+    }.pointerInput(model) {
+        if(model==null)return@pointerInput
+        try {
+            detectSpatialPointerEvent(ctx,TargetEntity.hit(model)){points->
+                if(session.rig!==model || !session.ready || session.closed)return@detectSpatialPointerEvent false
+                var used=false
+                for(finger in points){
+                    val id=finger.pointerId.value
+                    if(!session.touch.owns(id) && !finger.kind.near)continue
+                    if(!finger.pressed || finger.isUpEvent()){
+                        if(session.touch.owns(id)){
+                            session.letGo(id,finger.uptimeMillis)
+                            used=true
+                        }
+                    }else{
+                        val p=finger.position3D
+                        if(session.sample(id,finger.targetedEntity,Vector3(p.x,p.y,p.z),
+                            finger.uptimeMillis,finger.isDownEvent()))used=true
+                    }
+                }
+                used
+            }
+        }finally{
+            if(session.rig===model)session.cancelContact()
+        }
+    }
+
+// Both the SDK and the QA fixture enter here. Avoid storing spatial samples
+// in preferences, sending them to a service, or recording a hand skeleton.
+internal fun MiniatureSession.sample(pointer:Long,entity:Entity?,view:Vector3,time:Long,down:Boolean):Boolean {
+    if(closed || !ready || !view.x.isFinite() || !view.y.isFinite() || !view.z.isFinite())return false
+    val map=surfaces?:return false
+    if(!down && !touch.owns(pointer))return false
+    val p=map.local(view)
+    if(!down)return touch.move(pointer,p,time)
+    val target=map.zone(entity,p)?:return false
+    if(!touch.begin(pointer,target,p,time))return false
+    touching=true
+    if(target.part==Planet && !d.b("focus") && d.n("planet")!=target.index)
+        d.set("planet" to target.index)
+    if(target.part==Belly && d.b("asleep"))d.set("asleep" to false)
+    draw(clock)
+    return true
+}
+
+internal fun MiniatureSession.letGo(pointer:Long,time:Long){
+    if(!ready || closed || !touch.end(pointer,time))return
+    when(touch.zone.part){
+        Glass->if(playing)mainAction(2)
+        Pond->if(playing)mainAction()
+        Belly->if(playing)mainAction()
+        Earth->touch.globe.spin(if(touch.point.x<0f)-72f else 72f)
+        Moon->touch.moon.spin(173f)
+        Sails->touch.wheel.spin(-512f)
+        Planet->{
+            d.set("focus" to !d.b("focus"))
+            touch.face.brake()
+        }
+        else->Unit
+    }
+    draw(clock)
+}
+
+internal fun MiniatureSession.cancelContact(){
+    touch.cancel()
+    touching=false
+}
+
+internal fun MiniatureSession.handHint()=when(id){
+    111->"挥手拨火"
+    112->"划水引鱼 · 点喂"
+    113->"拂叶 · 点水洒水"
+    114->"拨地球或月球"
+    115->"拂云 · 碰海面"
+    116->if(d.b("focus"))"拨动 · 点按返回" else "触碰星球看特写"
+    117->"摸头 · 击掌"
+    else->"拨风车 · 触瀑布"
+}

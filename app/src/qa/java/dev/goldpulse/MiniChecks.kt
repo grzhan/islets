@@ -54,6 +54,11 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
         delay(1200)
         for(i in ids){
             val session=checkNotNull(toys.sessions[i])
+            // Model decoding can complete before the first choreographer
+            // callback after standby. Check a real tick, not just load().
+            withTimeout(7400){
+                while(toys.active(i) && session.frames<3)delay(42)
+            }
             log("$i ${session.summary} active=${toys.active(i)} frames=${session.frames}")
             val rig=checkNotNull(session.rig)
             val part=when(i){
@@ -264,6 +269,7 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
                     part("StarTip0")
                 }
             }
+            verifyContacts(toy,::log)
             toy.clock=old+4f
             if(i==117 || i==113) {
                 val count=if(i==117)5 else 4
@@ -336,6 +342,7 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
                         part("WinterWing0");part("WinterWing1")
                         repeat(6){part("Drift$it")}
                     }
+                    if(j<count)verifyContacts(toy,::log)
                     log("$i switched to $next, previous rig valid=${oldRig?.valid}")
                     check(oldRig!=null && !oldRig.valid){"retired model still active"}
                     if((j+1)%count==0){

@@ -49,8 +49,8 @@ internal class MiniMotion(private val root:Entity) {
         val age=t-toy.eventTime
         when(toy.id){
             111->fire(toy,t,age)
-            112->tank(t,age)
-            113->bonsai(toy.variant,t,age)
+            112->tank(toy,t,age)
+            113->bonsai(toy,t,age)
             114->planet(toy,t)
             115->bottle(toy,t)
             116->system(toy,t)
@@ -60,23 +60,30 @@ internal class MiniMotion(private val root:Entity) {
     }
     private fun fire(toy:MiniatureSession,t:Float,age:Float) {
         val h=toy.d.n("heat",1)
-        val height=.694f+h*.219f+.162f*(1-age/1.42f).coerceIn(0f,1f)
+        val hand=toy.touch
+        val pulse=hand.amount
+        val wind=pulse*(hand.sweep*1.19f+.32f*hand.dx-.33f*hand.point.x).coerceIn(-1f,1f)
+        val gust=pulse*(hand.push*1.17f-.38f*hand.point.z).coerceIn(-1f,1f)
+        val fan=pulse*(.5f+.19f*hand.lift+.25f*abs(hand.sweep))
+        val height=.097f*fan+.694f+h*.219f+.162f*(1-age/1.42f).coerceIn(0f,1f)
         repeat(12){i->
             val a=t*4.76f+2.13f*i
             val surge=height*(.927f+.122f*cos(1.513f*a)+.091f*sin(a))
             val y=min(surge,1f+.316f*(surge-1f))
             size("Flame$i",1f+.088f*sin(.944f*a),y,1f+.105f*cos(a*.81f))
-            rotate("Flame$i",7.79f*sin(a),40.68f*sin(t*1.61f+i),7.96f*cos(a*.74f))
+            val flex=if(i<=3)1f else .74f
+            rotate("Flame$i",7.79f*sin(a)+9.3f*flex*gust,
+                40.68f*sin(t*1.61f+i)+23f*wind,7.96f*cos(a*.74f)-12.1f*flex*wind)
         }
         repeat(9){i->
             val u=(t*(.73f+i%5*.089f)+i*.28473f)%1f
             val a=2.39267f*i+.128f*sin(t*2.73f+i)
-            val kick=(1-age/1.42f).coerceIn(0f,1f)
+            val kick=max(fan,(1-age/1.42f).coerceIn(0f,1f))
             val pulse=sin(Math.PI.toFloat()*u)
             val expand=.005f+pulse*pulse*(.791f+.214f*sin(4*i+t))*(.75f+.142f*h+.22f*kick)
             val r=(.641f+.081f*(i%5))*(1-.522f*u)+.12f*sin(i+u*8.72f)
             val y=.445f+u*(.886f+.274f*h+.157f*cos(5f*i)+.17f*kick)
-            at("FlameJet$i",sin(a)*r+.141f*sin(6.32f*u+a),y,cos(a)*r)
+            at("FlameJet$i",sin(a)*r+.141f*sin(6.32f*u+a)+.271f*wind*u,y,cos(a)*r+.228f*gust*u)
             size("FlameJet$i",expand,expand*(.79f+.599f*u),expand)
             rotate("FlameJet$i",-10.084f*cos(a)+8.652f*sin(8.07f*u+i),57.296f*(a+.63f*sin(6*u)),16.157f*sin(a))
         }
@@ -84,19 +91,19 @@ internal class MiniMotion(private val root:Entity) {
             val u=(t*(.244f+i%5*.027f)+i*.17331f)%1f
             val a=.73f*i
             val r=(.312f+i%6*.129f)*.892f
-            at("Ember$i",cos(a)*r+.216f*sin(a+u*7)+.119f*cos(a+u*5.2f),
-                .43f+u*(1.23f+h*.336f+i%3*.283f),sin(a)*r)
+            at("Ember$i",cos(a)*r+.216f*sin(a+u*7)+.119f*cos(a+u*5.2f)+.308f*wind*u,
+                .43f+u*(1.23f+h*.336f+i%3*.283f),sin(a)*r+.29f*gust*u)
             rotate("Ember$i",z=14.95f*cos(u*9.32f+i))
-            size("Ember$i",.057f+sin(Math.PI.toFloat()*u)*(.529f+i%4*.192f))
+            size("Ember$i",.057f+sin(Math.PI.toFloat()*u)*(.529f+i%4*.192f+.674f*fan))
         }
     }
 
     // Positions are in the tank's local space. Drive the native GLB with
     // the same phase and terrain function as the panel's coastal habitat.
-    private fun shore(t:Float,age:Float){
+    private fun shore(t:Float,age:Float,spark:Float){
         at("Shimmer",.227f*sin(.618f*t),.008f*sin(.936f*t),.159f*cos(.463f*t))
         at("Shaft",.226f*sin(.416f*t)+.098f*cos(.817f*t),0f,0f)
-        val feed=smooth((age-.24f)/.973f)*smooth((4.447f-age)/2.237f)
+        val feed=max(spark,smooth((age-.24f)/.973f)*smooth((4.447f-age)/2.237f))
         val gape=.552f+.102f*sin(t*1.083f)+.055f*sin(t*2.63f)+.297f*feed
         rotate("Valve",x=-DEG*gape)
         at("Pearl",0f,.039f+.039f*feed+.003f*sin(t*3.02f),.374f)
@@ -131,13 +138,36 @@ internal class MiniMotion(private val root:Entity) {
     ) }
     private var schoolStart=-60f
 
-    private fun tank(t:Float,grains:Float) {
+    private var feedColumn=0f
+    private var lure=0f
+    private var lureX=0f
+    private var lureY=0f
+    private var lastBrushAge=99f
+
+    private fun tank(toy:MiniatureSession,t:Float,grains:Float) {
+        val hand=toy.touch
         val stamp=t-grains
-        if(stamp-schoolStart>=6.63f)schoolStart=stamp
+        if(stamp-schoolStart>=6.63f){
+            schoolStart=stamp
+            feedColumn=toy.feedAt?:.816f*sin(schoolStart*2.2f)
+        }
         val age=t-schoolStart
-        shore(t,age)
+        val p=hand.point
+        val low=hand.amount*smooth((-p.y-.16f)/1.02f)
+        shore(t,age,low)
         val chase=smooth(age*.567f)*smooth((6.63f-age)*.46f)
-        val feedX=.816f*sin(schoolStart*2.2f)
+        val feedX=feedColumn
+        // Smooth the hand independently from the tank clock. A fast finger
+        // cannot teleport the school and each swimmer retains its depth lane.
+        val delta=(if(hand.age<lastBrushAge)hand.age else hand.age-lastBrushAge).coerceIn(0f,.117f)
+        lastBrushAge=hand.age
+        val step=1f-exp(-delta*4.46f)
+        val limit=1f-exp(-delta*(if(hand.pressed)2.48f else 2.02f))
+        lure+=((if(hand.pressed)1f else 0f)-lure)*limit
+        lureX+=(p.x.coerceIn(-1.134f,1.134f)-lureX)*step
+        lureY+=(p.y.coerceIn(-1.17f,1.17f)-lureY)*step
+        if(hand.release>=4.4f)lure=0f
+        val curious=lure*(1f-chase)
         repeat(5){i->
             val path=lanes[i]
             val speed=path.speed
@@ -150,7 +180,11 @@ internal class MiniMotion(private val root:Entity) {
             val side=if(path.width*sin(schoolStart*speed+path.start)>feedX)-1 else 1
             val approach=feedX-side*path.reach
             val targetY=max(-.029f,.708f-age*.199f)+path.feedY
-            at("Swimmer$i",x+(approach-x)*chase,y+(targetY-y)*chase,z+(path.feedZ-z)*chase)
+            val near=lureX+.613f*sin(i*2.17f)
+            val follow=(.821f+.081f*cos(i*4.11f))*curious
+            val bodyX=x+(approach-x)*chase+(near-x)*follow
+            val bodyY=y+(targetY-y)*chase+.149f*lureY*follow
+            at("Swimmer$i",bodyX,bodyY,z+(path.feedZ-z)*chase)
 
             val wave=t*(5.91f+i*.174f)+2.12f*i
             val yaw=atan2(r*sin(q)*direction,path.width*cos(q)*direction)
@@ -159,9 +193,9 @@ internal class MiniMotion(private val root:Entity) {
             val base=track+atan2(sin(yaw-track),cos(yaw-track))
             val reference=track+(3.1f-age)*speed
             val look=reference+atan2(sin(facing-reference),cos(facing-reference))
-            val turn=base+chase*(look-base)
-            rotate("Swimmer$i",y=turn*DEG+sin(wave)*3.7f,z=4.04f*cos(.762f*t+i)+chase*6.3f)
-            rotate("Tail$i",y=sin(wave-1.31f)*(27.7f+chase*6f))
+            val turn=base+chase*(look-base)+.218f*direction*follow*sin(1.97f*t+i)
+            rotate("Swimmer$i",y=turn*DEG+sin(wave)*3.7f,z=4.04f*cos(.762f*t+i)+chase*6.3f+follow*7.64f*(lureY-y))
+            rotate("Tail$i",y=sin(wave-1.31f)*(27.7f+chase*6f+follow*6.71f))
             rotate("Fin${i}L",y=10f+sin(wave*.731f+.442f)*13f,z=6f*cos(wave*.74f))
             rotate("Fin${i}R",y=-10f-sin(wave*.731f-.442f)*13f,z=6f*cos(wave*.74f))
             show("Feed$i",grains<3.711f+i*.154f)
@@ -170,28 +204,49 @@ internal class MiniMotion(private val root:Entity) {
                 size("Feed$i",((3.711f+i*.154f-grains)*6f).coerceIn(.01f,1f))
             }
         }
-        repeat(6){rotate("Kelp$it",z=3.41f*sin(t+it*.38f))}
+        repeat(6){rotate("Kelp$it",z=3.41f*sin(t+it*.38f)-4.88f*hand.amount*hand.sweep)}
         repeat(10){i->
             val h=(t*(.074f+.011f*(i%5))+i*.177f)%1f
-            at("Bubble$i",3.43f*cos(i*8.444f)+.163f*sin(8*h+t+i),-1.69f+h*3.653f,.8f*sin(i*2.63f))
-            size("Bubble$i",(.417f+.726f*h)*(.736f+.153f*(i%3))*smooth((1-h)*14.38f).coerceAtLeast(.011f))
+            val attraction=if(i<4)hand.amount else 0f
+            val bx=3.43f*cos(i*8.444f)+.163f*sin(8*h+t+i)
+            val bz=.8f*sin(i*2.63f)
+            at("Bubble$i",bx+(p.x.coerceIn(-3.81f,3.81f)+.231f*cos(t*3+i)-bx)*attraction,
+                -1.69f+h*3.653f,bz+(p.z.coerceIn(-1.58f,1.58f)-bz)*attraction)
+            size("Bubble$i",(.417f+.726f*h)*(.736f+.153f*(i%3)+.47f*attraction)*smooth((1-h)*14.38f).coerceAtLeast(.011f))
         }
     }
 
-    private fun bonsai(variant:Int,t:Float,age:Float) {
+    private fun bonsai(toy:MiniatureSession,t:Float,age:Float) {
+        val variant=toy.variant
+        val hand=toy.touch
+        val brush=if(hand.zone.part==TouchPart.Leaves)hand.amount else 0f
+        val water=if(hand.zone.part==TouchPart.Pond)hand.amount else 0f
+        val flutter=max(brush,water)
+        val ripple=sin(hand.release*14f)
+        val p=hand.point
         val splash=(1-age/3.25f).coerceIn(0f,1f)*smooth(age/.14f)
         val gust=sin(.72f*t)
         repeat(8){i->
-            rotate("Crown$i",x=cos(.68f*t+.89f*i)*2.24f,z=3.32f*sin(t+1.57f*i)+6.25f*splash*sin(4.88f*t))
-            size("Crown$i",1f+.021f*gust+.041f*splash)
+            val k=i*3
+            val x=p.x-CROWNS[k]
+            val y=p.y-CROWNS[k+1]
+            val z=p.z-CROWNS[k+2]
+            val falloff=1f/(1f+2.58f*(x*x+y*y+z*z))
+            val weight=brush*max(if(hand.zone.index==i).89f else 0f,falloff)
+            val sway=(.7f*hand.sweep+.91f*hand.dx-.87f*x).coerceIn(-1f,1f)
+            val twist=(.7f*hand.push+.81f*hand.dz-.86f*z).coerceIn(-1f,1f)
+            val rustle=sin(12.8f*hand.age-.86f*i)
+            rotate("Crown$i",x=cos(.68f*t+.89f*i)*2.24f+weight*(12.1f*twist+4.8f*rustle+6.2f*ripple),
+                z=3.32f*sin(t+1.57f*i)+6.25f*splash*sin(4.88f*t)+weight*(-14.9f*sway+6.9f*rustle-7.5f*ripple))
+            size("Crown$i",1f+.021f*gust+.041f*splash-.057f*weight)
         }
         val winter=variant==3
         if(winter){
             val look=(.5f+.5f*cos(1.758f*t)).pow(6)
             val peck=(.5f+.5f*sin(2.76f*t)).pow(9)
-            val surge=(1f-age/3.23f).coerceIn(0f,1f)
+            val surge=max(flutter,(1f-age/3.23f).coerceIn(0f,1f))
             rotate("WinterHead",x=.131f*sin(t*2.986f)*DEG,
-                y=(-.23f+look*.841f+.044f*cos(t*7.12f))*DEG,z=(-.136f+.481f*peck+.18f*surge)*DEG)
+                y=(-.23f+look*.841f+.044f*cos(t*7.12f)+brush*.628f)*DEG,z=(-.136f+.481f*peck+.18f*surge)*DEG)
             rotate("WinterTail",z=(.083f*cos(1.379f*t)-.32f*peck+.16f*surge*sin(t*7))*DEG)
             rotate("WinterBody",z=(.033f*sin(t*3.04f)+.149f*peck)*DEG)
             size("WinterBody",1f,1f+.031f*sin(t*4.32f),1f)
@@ -208,7 +263,7 @@ internal class MiniMotion(private val root:Entity) {
         if(variant==0){
             val phase=t%15f
             val a=TAU*phase/15f
-            val alarm=smooth(age/.324f)*smooth((3.37f-age)/1.004f)
+            val alarm=max(smooth(age/.324f)*smooth((3.37f-age)/1.004f),flutter)
             val rest=smooth((phase-7.31f)/1.777f)*smooth((12.917f-phase)/1.804f)*(1-alarm)
             val free=1-rest
             val x=.886f*sin(2*a+.084f)+.134f*sin(5*a)
@@ -235,7 +290,7 @@ internal class MiniMotion(private val root:Entity) {
         if(!winter)repeat(2){i->
             val u=(.367f*t+.5f*i)%1f
             val wave="PoolWave$i"
-            size(wave,.041f+1.097f*u)
+            size(wave,.041f+1.097f*u+water*.33f)
             at(wave,.538f,.499f+.011f*sin(u*PI.toFloat()).coerceAtLeast(0f).pow(.46f),.761f)
         }
         show("Rain",age>=0f && age<2.974f)
@@ -263,31 +318,44 @@ internal class MiniMotion(private val root:Entity) {
     private fun pet(toy:MiniatureSession,t:Float,age:Float) {
         val asleep=toy.d.b("asleep")
         val species=toy.variant
+        val hand=toy.touch
+        val petting=hand.zone.part==TouchPart.Pet
+        val stroke=if(petting)hand.amount else 0f
+        val paw=if(hand.zone.part==TouchPart.Paw && !asleep)hand.amount else 0f
+        val snuggle=stroke*(if(asleep).364f else 1f)
+        val pat=if(hand.zone.part==TouchPart.Belly)hand.amount else 0f
+        val lean=(.76f*hand.point.x+.42f*hand.sweep).coerceIn(-1f,1f)
         val excited=age in 0f..2.38f && !asleep
         val feeding=excited && toy.eventKind==1 && age<1.26f
         val energy=if(excited)(1-age/2.38f)*smooth(age/.132f) else 0f
         val hop=if(feeding)0f else abs(sin(max(0f,age-.132f)*(if(species==1)7.2f else 6.24f)))*energy
         val breath=sin(t*(if(asleep)1.63f else 2.37f+.098f*species))
-        val squash=if(excited&&!feeding).071f*(1-smooth((age-.036f)/.194f)) else 0f
-        val tilt=if(feeding)9.1f*abs(sin(age*5.33f)) else 0f
+        val squash=.024f*snuggle+.013f*pat+if(excited&&!feeding).071f*(1-smooth((age-.036f)/.194f)) else 0f
+        val tilt=if(feeding)9.1f*abs(sin(age*5.33f)) else snuggle*(-6.68f+2.1f*cos(hand.age*7.86f))+pat*5.1f
         val look=if(asleep)1.95f else 8.36f*sin(.96f*t)+2.92f*sin(1.83f*t)+(if(feeding)12f*energy else 0f)
         val narrow=1+.281f*squash-.024f*hop
         val height=when(species){4->.34f;1->.351f;3->.18f;else->.271f}
         at("Buddy",0f,.254f+height*hop,0f)
         at("Body",0f,(if(asleep).829f else .933f)+.023f*breath-squash+.039f*hop,0f)
         size("Body",narrow,(if(asleep).866f else 1f)+.021f*breath-squash+.052f*hop,narrow)
-        rotate("Body",x=tilt+(if(asleep)6.76f else 1.09f*sin(t*2.17f)),y=look,
-            z=(if(asleep)7.27f else 2.35f*sin(t*1.23f))+energy*10.43f*sin(8.54f*age))
+        rotate("Body",x=tilt+(if(asleep)6.76f else 1.09f*sin(t*2.17f)),y=look+(snuggle*15f+paw*10f)*lean,
+            z=-lean*snuggle*8.7f+(if(asleep)7.27f else 2.35f*sin(t*1.23f))+energy*10.43f*sin(8.54f*age))
         for(j in listOf(-1,1)){
             val side=if(j<0)"L" else "R"
             val wave=energy*(1.02f+.416f*sin(age*9f+j*.35f))
             val flap=if(species==3).11f*sin(t*4.1f) else 0f
-            val arm=when {asleep->-.497f;feeding->-.58f;else->.105f+sin(t*2.3f+j*.37f)*.112f+wave+flap}
-            rotate("Arm$side",y=j*(if(feeding)-53.3f else if(asleep)-16f else 0f),z=j*arm*DEG)
+            val reach=if(hand.zone.index==j)paw else 0f
+            val arm=when {
+                asleep->-.497f
+                feeding->-.58f
+                else->.105f+sin(t*2.3f+j*.37f)*.112f+wave+flap+snuggle*.34f+
+                    reach*(1.18f+.31f*sin(hand.age*11.8f))
+            }
+            rotate("Arm$side",y=j*(if(feeding)-53.3f else if(asleep)-16f else -23.2f*reach),z=j*min(1.62f,arm)*DEG)
             if(species!=0){
                 val twitch=max(0f,cos(t*1.71f+j*1.92f)).pow(18)*sin(t*18+j)
                 val ear=when(species){1->.211f;3->.349f;else->.279f}
-                val tiltEar=ear+.055f*sin(2.73f*t+j*.48f)+hop*.329f+(if(asleep&&species==1).461f else .094f*twitch)
+                val tiltEar=ear+snuggle*(.191f+.118f*sin(13.1f*hand.age+j))+.055f*sin(2.73f*t+j*.48f)+hop*.329f+(if(asleep&&species==1).461f else .094f*twitch)
                 rotate("Ear$side",x=if(asleep)-18.3f else 2f*sin(3.25f*t+j*.68f),z=-j*DEG*tiltEar)
             }
             if(species==4){
@@ -296,10 +364,11 @@ internal class MiniMotion(private val root:Entity) {
             }
             rotate("Foot$side",x=hop*19.48f)
         }
-        if(species==0)rotate("Tuft",z=6.93f*sin(2.8f*t)+24.4f*energy*sin(age*12)-(if(asleep)19.48f else 0f))
+        if(species==0)rotate("Tuft",z=-17.62f*snuggle*lean+6.93f*sin(2.8f*t)+24.4f*energy*sin(age*12)-(if(asleep)19.48f else 0f))
         else rotate("Tail",y=8.71f*sin(t*2.26f),z=sin(t*(if(species==2)3.17f else 2.68f))*
             (if(asleep)4.18f else 10.71f+22.29f*energy))
-        val smile=excited&&((!feeding&&age in 0.16f..0.765f)||age in .867f..1.324f)
+        val contented=!asleep && !feeding && (snuggle>.263f || paw>.381f)
+        val smile=contented || excited&&((!feeding&&age in 0.16f..0.765f)||age in .867f..1.324f)
         val shutter=.033f+.967f*smooth((abs(t%4.93f-2.691f)-.036f)/.11f)
         val blink=asleep||shutter<.177f
         if(!blink && !smile){
@@ -307,8 +376,8 @@ internal class MiniMotion(private val root:Entity) {
             size("IrisR",1f,shutter,1f)
         }
         show("Eyes",!blink&&!smile);show("Closed",blink&&!smile);show("Grin",smile)
-        show("Mouth",!excited);show("Joy",excited)
-        if(excited)size("Joy",1f,if(feeding).824f+.294f*abs(sin(13f*age)) else 1f,1f)
+        show("Mouth",!excited&&!contented);show("Joy",excited||contented)
+        if(excited||contented)size("Joy",1f,if(feeding).824f+.294f*abs(sin(13f*age)) else 1f,1f)
         show("Delight",excited)
         if(excited)repeat(6){i->
             val q=(age*.75f+i*.162f)%1f
@@ -356,10 +425,10 @@ internal class MiniMotion(private val root:Entity) {
     }
     private fun planet(toy:MiniatureSession,t:Float) {
         val phase=toy.d.n("light").coerceIn(0,2)
-        val angle=longitude(toy,t)
+        val angle=(longitude(toy,t)+toy.touch.globe.angle)%360f
         rotate("Globe",y=angle)
         rotate("Clouds",y=(angle+(if(phase==0).654f*sin(.183f*t) else 1.062f*t))%360f)
-        val orbit=t*.177f*DEG%360f
+        val orbit=(t*.177f*DEG+toy.touch.moon.angle)%360f
         rotate("LunarOrbit",y=orbit)
         rotate("MoonPath",y=orbit)
         // Undo the inclination, then the accumulated orbit. The same
@@ -398,7 +467,15 @@ internal class MiniMotion(private val root:Entity) {
     }
 
     private fun bottle(toy:MiniatureSession,t:Float) {
-        val mode=toy.weather
+        val hand=toy.touch
+        // A passing shower is local. Never replace the user's city, automatic
+        // forecast or manual mode with the fleeting preview.
+        val passing=hand.zone.part==TouchPart.Bottle && hand.release<3.26f
+        val mist=if(passing)hand.amount else 0f
+        val swell=if(hand.zone.part==TouchPart.Water)hand.amount else 0f
+        val vane=if(hand.zone.part==TouchPart.Vane)hand.amount else 0f
+        val breeze=(hand.sweep+.68f*hand.dx).coerceIn(-1f,1f)
+        val mode=if(passing && toy.weather!=4)3 else toy.weather
         val night=toy.weatherNight
         val rain=mode==3
         val snow=mode==4
@@ -415,21 +492,25 @@ internal class MiniMotion(private val root:Entity) {
         rotate("Sun",z=t*15f%360f)
         rotate("Beacon",y=t*67.609f%360f)
         show("NightBeam",night)
-        at("Boat",.472f,.608f+.009f*sin(t*2.68f),.51f)
+        val surf=swell*sin(10.08f*hand.age)
+        val heel=swell*(.62f*hand.point.x.coerceIn(-1f,1f)+.963f*breeze)
+        val boatX=.066f*heel+.028f*surf
+        at("Boat",.472f+boatX,.608f+.009f*sin(t*2.68f)+.031f*surf,.51f)
         for(i in 0 until 3){
             val a=t*(1.461f+.217f*i)+2.11f*i
-            at("Crest$i",.024f*sin(a),-.003f+.006f*cos(1.21f*a),.018f*sin(.867f*a))
+            at("Crest$i",.024f*sin(a)+boatX*.44f,-.003f+.006f*cos(1.21f*a)+.01f*surf,.018f*sin(.867f*a))
         }
-        rotate("Boat",x=4.297f*sin(t*2.19f),y=-65.775f+10.772f*sin(t*.91f),z=4.87f*cos(2.38f*t))
+        rotate("Boat",x=4.297f*sin(t*2.19f)+12.4f*surf,y=-65.775f+10.772f*sin(t*.91f)-14.3f*heel,
+            z=4.87f*cos(2.38f*t)+11.07f*heel-9.76f*surf)
         show("Sloop",!night);show("MoonSloop",night)
         rotate("Wake",y=-65.775f+10.772f*sin(t*.91f))
-        size("Wake",1f+.074f*cos(2.16f*t))
-        rotate("Pennant",y=11.23f*sin(t*5.61f)+5.558f*sin(t*3.77f))
+        size("Wake",1f+.074f*cos(2.16f*t)+swell*.181f)
+        rotate("Pennant",y=11.23f*sin(t*5.61f)+5.558f*sin(t*3.77f)+32f*heel+24f*vane)
         val high=rain || snow
-        at("Cloud",(if(high)0f else .273f)+.108f*sin(.88f*t),(if(high)2.301f else 2.22f)+.038f*sin(t*1.93f),.119f)
+        at("Cloud",(if(high)0f else .273f)+.108f*sin(.88f*t)+.163f*mist*breeze,(if(high)2.301f else 2.22f)+.038f*sin(t*1.93f),.119f)
         size("Cloud",if(high)1.141f else .854f)
         if(rain)for(i in 0 until 28){
-            val phase=(t*(.864f+.061f*(i%5))+.7548777f*i+.0127f*i*i)%1f
+            val phase=((if(passing&&!toy.playing)hand.age else t)*(.864f+.061f*(i%5))+.7548777f*i+.0127f*i*i)%1f
             val name="Rain$i"
             if(i<RIPPLE_X.size){
                 val x=RIPPLE_X[i];val z=RIPPLE_Z[i]
@@ -464,7 +545,8 @@ internal class MiniMotion(private val root:Entity) {
         }
 
         val wind=toy.bottleWind
-        rotate("WeatherVane",y=when{
+        val gust=vane*(142f*sin(8.6f*hand.age)+109f*breeze)
+        rotate("WeatherVane",y=gust+when{
             wind!=null->wind.bearing+min(3f,.41f*wind.speed)*sin(1.37f*t)
             toy.d.n("weather")!=0->sin(.79f*t)*52.884f
             else->0f
@@ -525,7 +607,7 @@ internal class MiniMotion(private val root:Entity) {
             rotate("Prominence$i",x=.137f*sin(.813f*v)*DEG)
         }
         size("SolarCrown",if(focus)6.3f else 1f)
-        rotate("Sol",y=t*.081f*DEG%360f)
+        rotate("Sol",y=(t*.081f*DEG+if(focus)toy.touch.face.angle else 0f)%360f)
         if(!focus)rotate("Belt",y=t*.163f*DEG%360f)
         for(i in 0 until 8){
             val active=i+1==chosen
@@ -541,7 +623,7 @@ internal class MiniMotion(private val root:Entity) {
             rotate("Planet$i",y=-yaw)
             at("Planet$i",if(focus)0f else ORBIT_RADIUS[i],0f,0f)
             size("Planet$i",if(focus)CLOSE_UP[i]/BALL_RADIUS[i] else 1f)
-            rotate("Spin$i",y=(LONGITUDE[i]+t*SPIN_RATE[i])%360f)
+            rotate("Spin$i",y=(LONGITUDE[i]+t*SPIN_RATE[i]+if(focus)toy.touch.face.angle else 0f)%360f)
             if(i==2||i>0&&focus)rotate("Weather$i",y=t*CLOUD_DRIFT[i]%360f)
             val a=OBLIQUITY[i]/DEG
             val lx=if(!focus)-cos(yaw/DEG) else if(i==5)-.653f else -.733f
@@ -574,14 +656,20 @@ internal class MiniMotion(private val root:Entity) {
 
     private fun island(toy:MiniatureSession,t:Float){
         val night=toy.d.b("night")
+        val hand=toy.touch
+        val spray=if(hand.zone.part==TouchPart.Falls)hand.amount else 0f
+        val gust=if(hand.zone.part==TouchPart.Island)hand.amount else 0f
+        val draft=hand.wheel.rate/-612f
+        val wind=gust*(.86f+.33f*hand.sweep)+.37f*draft
+        val blade=(-t*49.046f+hand.wheel.angle)%360f
         // Night switches atlases over the same positions and indices.
         show("Lanterns",night);show("SunFlag",!night)
         show("Sunlit",!night);show("Moonlit",night)
         show("TreeTop",!night);show("TreeNight",night)
         show("Mill",!night);show("NightMill",night)
-        rotate(if(night)"NightMill" else "Mill",z=(-t*49.046f)%360f)
-        rotate(if(night)"TreeNight" else "TreeTop",z=2.406f*sin(2.43f*t))
-        if(!night)rotate("SunFlag",y=16.215f*sin(4.736f*t),z=4.412f*cos(4.26f*t))
+        rotate(if(night)"NightMill" else "Mill",z=blade)
+        rotate(if(night)"TreeNight" else "TreeTop",z=2.406f*sin(2.43f*t)+wind*(6.12f*sin(9.2f*hand.age)-4.9f))
+        if(!night)rotate("SunFlag",y=16.215f*sin(4.736f*t)+28.2f*wind,z=4.412f*cos(4.26f*t)-12.74f*wind)
         rotate("Mist",y=t*3.209f%360f)
         rotate("Gulls",y=t*15.985f%360f)
         // Alternate a gliding posture with wingbeats. The wrist lags
@@ -590,10 +678,10 @@ internal class MiniMotion(private val root:Entity) {
             val a=-.331f+i*.354f
             val q=t*(9.41f-.286f*i)+i*2.236f
             val phase=.867f*t+i*2.063f
-            val pulse=smooth((sin(phase)+.178f)/.658f)
+            val pulse=max(gust,smooth((sin(phase)+.178f)/.658f))
             val lift=.156f+.481f*pulse*sin(q)+.052f*cos(phase*2f)
             val flex=-.179f+pulse*(.459f*sin(q-.916f)-.381f*sin(q))
-            val h=1.628f+.119f*sin(i*3.891f)+.064f*sin(t*1.516f+i)+.016f*pulse*cos(q)
+            val h=1.628f+.119f*sin(i*3.891f)+.064f*sin(t*1.516f+i)+.016f*pulse*cos(q)+gust*(.253f+.044f*i)
             at("Gull$i",1.839f*sin(a),h,1.839f*cos(a))
             rotate("Gull$i",x=DEG*(-.032f+.058f*sin(phase+.31f)),y=90f+a*DEG,z=DEG*(.083f+.114f*sin(t*1.395f+i)))
             rotate("Gaze$i",x=DEG*(.179f+.166f*cos(phase)),y=DEG*.216f*sin(t*2.061f+i))
@@ -624,10 +712,11 @@ internal class MiniMotion(private val root:Entity) {
             val u=(t*(.675f+i%4*.061f)+i*.371f)%1f
             val b=sin(PI.toFloat()*u).coerceAtLeast(0f)
             val f=b.pow(.67f)
-            val x=.09694986f+sin(2.381f*i)*(.181f-.035f*b+.029f*u*u)+.019f*u
+            val whisk=.189f*spray*hand.sweep*(.2f+.8f*u)
+            val x=whisk+.09694986f+sin(2.381f*i)*(.181f-.035f*b+.029f*u*u)+.019f*u
             val y=.216f-.095f*u-1.236f*u*u
             val z=1.269f+.386f*u+.023f*sin(3f*i)+.025f*f
-            val scale=.022f+f*(.689f+.139f*(i%4))
+            val scale=(1f+.51f*spray)*(.022f+f*(.689f+.139f*(i%4)))
             at("Fall$i",x,y,z)
             rotate("Fall$i",x=-atan2(.386f,.095f+2.472f*u)*DEG)
             size("Fall$i",scale,scale*(.592f+.978f*u),scale)
@@ -635,14 +724,17 @@ internal class MiniMotion(private val root:Entity) {
         for(i in 0 until 7){
             val u=(t*(1.14f+i%3*.094f)+i*.3746f)%1f
             val side=if(i%2==1)1 else -1
-            at("Spindrift$i",.11594986f+side*(.118f+.233f*u),
-                -1.006f+(.532f+.134f*cos(i*5.93f))*u-.88f*u*u,
+            at("Spindrift$i",.11594986f+side*(.118f+(.233f+.247f*spray)*u),
+                -1.006f+(.532f+.134f*cos(i*5.93f))*u-.88f*u*u+spray*1.38f*u*(1f-u),
                 1.626f+.149f*sin(i*2.395f)+.105f*u)
-            size("Spindrift$i",.023f+sin(PI.toFloat()*u).coerceAtLeast(0f).pow(.67f)*(.644f+.237f*(i%3)))
+            size("Spindrift$i",.023f+sin(PI.toFloat()*u).coerceAtLeast(0f).pow(.67f)*(.644f+.237f*(i%3)+1.62f*spray))
         }
     }
 
     private companion object {
+        // Pivots of the eight moving branch tips in all four seasonal rigs.
+        val CROWNS=floatArrayOf(1.238f,1.361f,.32f,-1.25f,1.74f,.02f,.08f,1.91f,-1.08f,
+            .96f,2.17f,.13f,-.58f,2.02f,.89f,.76f,2.57f,-.74f,-.84f,2.54f,0f,.09f,2.89f,.14f)
         // Kept in sync with orbit.js by tools/check-orbits.cjs.
         val ORBIT_RADIUS=floatArrayOf(.821f,1.138f,1.564f,1.968f,2.741f,3.876f,4.937f,5.55f)
         val BALL_RADIUS=floatArrayOf(.096f,.138f,.148f,.114f,.337f,.291f,.207f,.198f)

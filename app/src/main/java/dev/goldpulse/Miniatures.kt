@@ -20,14 +20,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import com.pico.spatial.core.container.SpatialViewContent
-import com.pico.spatial.core.ecs.CollisionComponent
-import com.pico.spatial.core.ecs.resource.ShapeResource
 import com.pico.spatial.core.ecs.Entity
 import com.pico.spatial.core.ecs.TransformComponent
 import com.pico.spatial.core.ecs.ViewCoordinateSpace
-import androidx.compose.ui.input.pointer.pointerInput
-import com.pico.spatial.ui.foundation.gesture.TargetEntity
-import com.pico.spatial.ui.foundation.gesture.detectSpatialTapGesture
 import com.pico.spatial.core.math.Vector3
 import com.pico.spatial.ui.foundation.content.SpatialView
 import com.pico.spatial.ui.platform.containers.LocalSpatialNavigator
@@ -152,6 +147,10 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
     var clock=0f
     var previousTick=0L
     var motion:MiniMotion?=null
+    var surfaces:MiniSurfaces?=null
+    var touch=MiniTouch(1f)
+    var touching by mutableStateOf(false)
+    var feedAt:Float?=null
     val sound=if(id==111)Pad(app.workshop,spec(id)) else null
     var compact:Boolean
         get()=d.b("compact")
@@ -184,6 +183,7 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
     fun mainAction(kind:Int=0) {
         if(!ready)return
         if(id in 111..113 || id==117)playing=true
+        if(id==112)feedAt=if(kind==2)touch.point.x.coerceIn(-.85f,.85f) else null
         eventKind=kind
         eventTime=clock
         when(id) {
@@ -199,6 +199,10 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
     fun tick(ms:Long) {
         val seconds=if(previousTick>0L)(ms-previousTick).coerceIn(0,117)*.001f else 0f
         previousTick=ms
+        if(touching){
+            touch.step(seconds,ms)
+            touching=touch.running
+        }
         if(playing)clock+=seconds*(if(speed==2)2.43f else if(speed==0).44f else 1f)
         draw(clock)
     }
@@ -214,6 +218,8 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
         }
         request=null
         val outgoing=rig
+        cancelContact()
+        surfaces=null
         ready=false;rig=null;motion=null;attachment=null;previousTick=0;variantLoaded=-1
         // SpatialView detaches children on disposal but only weakly
         // tracks them afterwards. These GLBs are never reused by another
@@ -275,15 +281,16 @@ internal class MiniatureSession(val app:IsletsApp,val id:Int) {
                 setScaleVector(Vector3(factor,factor,factor))
                 setPosition(Vector3(-factor*center.x,.046f*span-factor*center.y,-factor*center.z))
             }
-            val target=ShapeResource.createBox(spanLocal).offsetByTranslation(center)
-            next.components.set(CollisionComponent(listOf(target),com.pico.spatial.core.ecs.resource.PhysicsMaterialResource(.5f,.4f,.1f)))
+            val contacts=MiniSurfaces(content,next,id,variant)
+            touch=MiniTouch(factor)
+            surfaces=contacts
             content.addEntity(next)
             detached=null // Release attached models in drop(), including on variant changes.
             rig=next
             motion=MiniMotion(next)
             draw(clock)
             variantLoaded=variant
-            summary="size=$size mesh=$spanLocal center=$center scale=$factor joints=${next.getChildrenCount()} panel=${panel!=null}"
+            summary="size=$size mesh=$spanLocal center=$center scale=$factor joints=${next.getChildrenCount()} surfaces=${contacts.count} panel=${panel!=null}"
             Log.i("Islets","Volume ready $id $summary")
             status="";ready=true
         }catch(e:CancellationException){throw e}
@@ -326,9 +333,7 @@ internal fun MiniatureWindow(app:IsletsApp,id:Int,modifier:Modifier){
         DisposableEffect(request){onDispose{session.drop(request)}}
         val model=session.rig
         SpatialView(
-            modifier=modifier.pointerInput(model){
-                if(model!=null)detectSpatialTapGesture(ctx,TargetEntity.hit(model)){session.mainAction()}
-            },
+            modifier=modifier.miniGestures(ctx,session,model),
             initial={content,attachments->
                 session.load(content,attachments.entity(id=BAR_3D),density,request)
             },
@@ -340,13 +345,15 @@ internal fun MiniatureWindow(app:IsletsApp,id:Int,modifier:Modifier){
         )
     }
     val visible=toys.active(id)
-    LaunchedEffect(session,visible,session.ready,session.playing,variant){
+    val ticking=session.playing || session.touching
+    LaunchedEffect(session,visible,session.ready,ticking,variant){
+        if(!visible)session.cancelContact()
         if(!visible && session.sound?.v?.b("playing")==true)session.sound.sound(false)
         session.previousTick=0
-        if(session.ready && visible && session.playing && variant==session.variantLoaded){
-            while(isActive && !session.closed && session.ready && session.playing && session.variantLoaded==session.variant){
+        if(session.ready && visible && ticking && variant==session.variantLoaded){
+            while(isActive && !session.closed && session.ready && (session.playing || session.touching) && session.variantLoaded==session.variant){
                 session.tick(android.os.SystemClock.uptimeMillis())
-                delay(when { toys.activeCount>4->74L;toys.activeCount>2->56L;else->42L })
+                delay(when { session.touch.pressed->20L;session.touching->32L;toys.activeCount>4->74L;toys.activeCount>2->56L;else->42L })
             }
         }
     }
@@ -391,8 +398,13 @@ private fun ToyControls(toy:MiniatureSession,close:()->Unit){
     Row(Modifier.clip(RoundedCornerShape(36.dp)).background(panel).padding(6.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(5.dp)){
         if(!toy.compact || !toy.ready){
-            BasicText(toy.status.ifEmpty{toy.title()},Modifier.padding(horizontal=8.dp),
-                style=TextStyle(color=ink,fontSize=16.sp,fontWeight=FontWeight.SemiBold),maxLines=1)
+            Column(Modifier.widthIn(max=132.dp).padding(horizontal=8.dp)){
+                BasicText(toy.status.ifEmpty{toy.title()},
+                    style=TextStyle(color=ink,fontSize=16.sp,fontWeight=FontWeight.SemiBold),maxLines=1)
+                if(toy.ready)BasicText(toy.handHint(),style=TextStyle(
+                    color=if(toy.touching)if(dark)Color(0xff83f2ce) else Color(0xff056855)
+                        else ink.copy(alpha=.72f),fontSize=12.sp),maxLines=1)
+            }
             if(toy.status=="加载失败")Control("重试"){toy.reload++}
             if(toy.ready) {
                 when(toy.id) {
