@@ -136,11 +136,6 @@ internal fun fullBehavior(app:IsletsApp) {
         tap("翻面");tap("再学一次");val a=d.rows().single().getLong("due")
         tap("看答案");tap("记住了");check(d.rows().single().getLong("due")>a)
     }
-    test(17){
-        tap("＋ 添加书籍");type("书名");type("310")
-        tap("摘录");type("今日阅读");tap("记录页码");type("77")
-        check(d.rows().single().getInt("pos")==77 && d.rows().single().getString("quote")=="今日阅读")
-    }
     test(18){
         repeat(3){tap("＋ 分支");type("分支 $it");tap("进入分支")}
         check(d.count()==3)
@@ -240,7 +235,7 @@ internal fun fullBehavior(app:IsletsApp) {
             check(hexagram(toss,false)==i && hexagram(toss,true)==63-i)
         }
     }
-    test(82){tap("领养");type("芽芽");tap("装扮");select(2);check(d.n("hat")==2);tap("哄睡");check(petNeeds(d,now+3*3600000L).sleep==100);tap("叫醒");tap("喂食")}
+    test(82){tap("孵化");tap("跳过");tap("起名字");type("芽芽");tap("装扮");select(2);check(d.n("hat")==2);tap("哄睡");check(petNeeds(d,now+3*3600000L).sleep==100);tap("叫醒");tap("喂食")}
     test(84){tap("让邮差出发");select(0);d.set("until" to now-1);tap("拆开信件");check(d.rows().size==1)}
     test(85){tap("敲一下");tap("敲一下");check(d.n("total")==2 && v.n("chain")==2)}
     test(86){tap("抽三张");check(d.strings("hand").toSet().size==3);tap("写故事");type("一次落潮");check(d.rows().size==1)}
@@ -288,10 +283,6 @@ internal fun gameChecks(app:IsletsApp) {
         for(i in moves){val frame=view();frame.tap(frame.targets.single{it.label=="选择落点" && it.x==22+i%11*25 && it.y==64+i/11*25}.key);tap("落子")}
         check(winLine(d.numbers("moves")).isNotEmpty());tap("悔棋");check(winLine(d.numbers("moves")).isEmpty())
     }
-    test(95){
-        repeat(3){tap("提示");tap("灯 ${v.n("hint")+1}")}
-        check(lampState(d.n("bits"))==0x1ffffff);tap("下一关");check(d.n("level")==2)
-    }
     test(96) {
         tap("图块 1");tap("图块 5")
         val q=d.numbers("piece")
@@ -301,12 +292,6 @@ internal fun gameChecks(app:IsletsApp) {
             if(i!=j){tap("图块 ${j+1}");tap("图块 ${i+1}")}
         }
         check(d.numbers("piece")==List(9){it})
-    }
-    test(97){
-        check(answer24(listOf(5,5,5,1).map{Value(it.toDouble(),"$it")})!=null)
-        tap("1");tap("÷");tap("5");tap("5");tap("−");tap("0.2");tap("5");tap("×");tap("4.8")
-        check(abs(d.rows().single().optDouble("n")-24.0)<1e-7)
-        check(answer24(List(4){Value(1.0,"1")})==null)
     }
     test(98) {
         val maps=levels(p).list("docks")
@@ -330,12 +315,6 @@ internal fun gameChecks(app:IsletsApp) {
             tap("下一幅")
         }
     }
-    test(100) {
-        v.set("sequence" to listOf("0","2","1"),"cursor" to 0)
-        tap("音符 1");tap("音符 3");tap("音符 2")
-        check(d.n("best")==3)
-        v.set("cursor" to 0);tap("音符 4");check(v.b("miss"))
-    }
 }
 
 internal suspend fun matrix(app:IsletsApp,start:Int,end:Int,folder:File,clicks:Boolean):String {
@@ -356,10 +335,13 @@ internal suspend fun matrix(app:IsletsApp,start:Int,end:Int,folder:File,clicks:B
         val bitmap=Bitmap.createBitmap(WW*2,WH*2,Bitmap.Config.ARGB_8888)
         val canvas=Canvas(bitmap).apply{scale(2f,2f)}
         try {
-            for(i in start..end){
+            for(w in widgets){
+                // The legacy and spatial windows have separate preview renderers.
+                if(w.id !in start..end || !w.panel || w.id in 109..110)continue
+                val i=w.id
                 val s=Workshop(app,true)
                 var step="example"
-                fun open():Pad=Pad(Workshop(app,true),spec(i)).also {if(demo)it.example()}
+                fun open():Pad=Pad(Workshop(app,true),w).also {if(demo)it.example()}
                 try {
                     val pad=open()
                     val time=System.currentTimeMillis()

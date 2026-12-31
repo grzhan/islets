@@ -354,6 +354,7 @@ private object SkyFiles {
         map=this
     }
 }
+internal fun landOutline(p:Pad)=SkyFiles.land(p)
 private fun mapX(lon:Double)=(240+lon*440/360).toFloat()
 private fun mapY(lat:Double)=(172-lat*220/180).toFloat()
 private val starNames=mapOf(

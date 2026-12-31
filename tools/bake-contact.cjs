@@ -12,19 +12,38 @@ const settings={
  114:{radius:.086,skip:/^(Axis|Tilt|SunHand|MoonHand)/},
  115:{radius:.436,skip:/^(Flurry|Drops|Bolt|Night|Snowcap|Sun|Cloud)/},
  117:{radius:.359,skip:/^(Eyes|Closed|Grin|Joy|Snack|Dream|Mouth|Delight)/},
- 118:{radius:.537,skip:/^(Veil|Rainbow|Moonbow|Puffin|Fall|Gulls|Mist|Mill|Lanterns|Drops|Bubble|Spindrift)/}
+ 118:{radius:.537,skip:/^(Veil|Rainbow|Moonbow|Puffin|Fall|Gulls|Mist|Mill|Lanterns|Drops|Bubble|Spindrift)/},
+ // Only bake stationary occlusion. The rolling barrel, ship and figure
+ // need their shading to travel with them, independent of the idle pose.
+ 124:{radius:.23,skip:/^(Drum|Turntable|Winder|Gear|Tine)/},
+ 125:{radius:.127,skip:/^(Body|LHip|RHip)/}
 };
 
 function bakeContact({T,root,id},input={}){
  const cfg=settings[id];
+ if(!cfg)return new Map();
+ root.updateMatrixWorld(true);
+ const baked=sampleCluster(T,root,cfg,input);
+ if(id===124||id===125){
+   // Give each rigid part its own depth field. A shadow between two
+   // fingers travels with the hand, but the mast never stains the lid.
+   root.traverse(o=>{
+     if(!o.isGroup||!o.name||o===root||o.name==='Plinth'||o.name==='Lid'||/^(Pin|Tine)/.test(o.name))return;
+     const local=sampleCluster(T,o,{radius:id===125?.085:.157,skip:/.+/},
+       {size:input.size||320,samples:input.samples||72});
+     for(const [m,ao] of local)baked.set(m,ao)
+   })
+ }
+ return baked
+}
+function sampleCluster(T,root,cfg,input){
  const baked=new Map();
- if(!cfg)return baked;
  const side=input.size||768,count=input.samples||144;
  const groups=[];
  const v=new T.Vector3(),n=new T.Vector3(),matrix=new T.Matrix3(),bounds=new T.Box3();
  let N=0,K=0;
  function collect(o){
-   if(cfg.skip.test(o.name))return;
+   if(o!==root&&cfg.skip.test(o.name))return;
    if(o.isMesh&&o.material.opacity>.98&&o.material.userData.finish!==2&&!o.userData.texture){
      const g=o.geometry;
      groups.push([o,N]);
@@ -32,7 +51,6 @@ function bakeContact({T,root,id},input={}){
    }
    for(const child of o.children)collect(child)
  }
- root.updateMatrixWorld(true);
  collect(root);
  if(!N)return baked;
  const field=()=>new Float32Array(N);

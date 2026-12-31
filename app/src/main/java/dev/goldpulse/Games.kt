@@ -1,11 +1,8 @@
 package dev.goldpulse
 
 import android.graphics.*
-import android.os.SystemClock
-import kotlinx.coroutines.*
 import java.time.*
 import kotlin.math.*
-import kotlin.random.Random
 
 internal fun Face.games(){
     when(id) {
@@ -13,12 +10,9 @@ internal fun Face.games(){
         92->minefield()
         93->pairs()
         94->stones()
-        95->lamps()
         96->pieces()
-        97->twentyFour()
         98->dock()
         99->pixels()
-        100->echo()
     }
 }
 private fun String.setAt(i:Int,c:Char)=substring(0,i)+c+substring(i+1)
@@ -242,51 +236,6 @@ private fun Face.stones() {
     btn("重新开始",312,292,149,46){pad.ask("开始新一局？"){d.set("moves" to null);v.set("cell" to -1)}}
 }
 
-internal fun lampMask(i:Int):Int {
-    var z=1 shl i
-    if(i%5>0)z=z or (1 shl (i-1))
-    if(i%5<4)z=z or (1 shl (i+1))
-    if(i>=5)z=z or (1 shl (i-5))
-    if(i<20)z=z or (1 shl (i+5))
-    return z
-}
-internal fun lampState(solution:Int):Int {
-    var state=0x1ffffff
-    for(i in 0..24)if(solution and (1 shl i)!=0)state=state xor lampMask(i)
-    return state
-}
-private fun Face.lamps() {
-    val level=d.n("level",1)
-    val plan=d.n("bits",(1 shl 6) or (1 shl 12) or (1 shl 18))
-    val state=lampState(plan)
-    val win=state==0x1ffffff
-    val hint=v.n("hint",-1)
-    val night=col("233249")
-    val amber=col("FFC765")
-    fun new(level:Int) {
-        var next=0
-        do {
-            next=(0..24).shuffled().take(min(20,level+2)).sumOf{1 shl it}
-        }while(lampState(next)==0x1ffffff)
-        d.set("bits" to next,"original" to next,"moves" to 0,"level" to level);v.set("hint" to null)
-    }
-    box(20,64,273,273,night,22)
-    for(i in 0..24){
-        val x=28+i%5*52;val y=72+i/5*52
-        val on=state and (1 shl i)!=0
-        if(on)glow(x+24f,y+24f,33f,col("69FEB65F"))
-        rect(x+6f,y+6f,37f,37f,11f,if(on)amber else col("445877"))
-        if(on)dot(x+24f,y+24f,9f,col("FFF1B9"))
-        if(hint==i)rect(x+1f,y+1f,47f,47f,13f,Color.WHITE,2.5f)
-        action("灯 ${i+1}",x,y,49,49){if(!win){d.set("bits" to (plan xor (1 shl i)),"moves" to d.n("moves")+1);v.set("hint" to null)}}
-    }
-    middle(if(win)"点亮了！" else "第 $level 关",99,22,accent,142,386)
-    middle("${state.countOneBits()} / 25   ·   ${d.n("moves")} 步",137,16,muted,154,386)
-    lines("点灯同步切换上下左右邻灯",171,133,16,2,318,ink,22)
-    btn("提示",310,211,151,40){if(!win)v.set("hint" to plan.countTrailingZeroBits())}
-    btn("重置",310,256,151,40){d.set("bits" to d.n("original",(1 shl 6) or (1 shl 12) or (1 shl 18)),"moves" to 0);v.set("hint" to null)}
-    btn(if(win)"下一关" else "换一题",310,301,151,40,1){new(if(win)level+1 else level)}
-}
 private fun Face.pieces() {
     val n=d.n("size",3)
     val indices=(0 until n*n).toList()
@@ -329,56 +278,6 @@ private fun Face.pieces() {
         }
     }
 }
-private val operators=listOf("+","−","×","÷")
-internal data class Value(val value:Double,val expr:String)
-internal fun combine(a:Value,b:Value,op:Int):Value? {
-    val n=when(op){0->a.value+b.value;1->a.value-b.value;2->a.value*b.value;else->if(abs(b.value)<1e-10)return null else a.value/b.value}
-    return Value(n,"(${a.expr}${operators[op]}${b.expr})")
-}
-internal fun answer24(items:List<Value>):String? {
-    if(items.size==1)return items[0].expr.takeIf {abs(items[0].value-24)<1e-7}
-    for(i in items.indices)for(j in items.indices)if(j!=i)for(op in 0..3) {
-        if(i>j && op%2==0)continue
-        val r=combine(items[i],items[j],op)?:continue
-        val next=items.filterIndexed{k,_->k!=i && k!=j}+r
-        answer24(next)?.let{return it}
-    }
-    return null
-}
-private fun Face.twentyFour() {
-    val source=d.numbers("four").ifEmpty{listOf(5,5,5,1)}
-    val values=source.map{Value(it.toDouble(),it.toString())}
-    val list=d.rows().map{Value(it.optDouble("n"),it.optString("expr"))}.ifEmpty{values}
-    val pick=v.n("first",-1)
-    val op=v.n("op",-1)
-    val win=list.size==1 && abs(list.first().value-24)<1e-7
-    fun reset(next:List<Int>){
-        d.set("four" to next.map{it.toString()},"rows" to null)
-        v.set("first" to -1,"op" to -1)
-    }
-    middle(when{win->"正好 24！";list.size==1->"再试一次";pick==-1->"任选一个数";op<0->"选择运算符";else->"选择第二个数"},93,19,accent)
-    val step=448/list.size
-    list.forEachIndexed{i,z->
-        btn(fmt(z.value,4),20+i*step,109,step-8,73,if(i==pick)1 else 0,26){
-            if(pick<0 || op<0 || i==pick)v.set("first" to if(i==pick)-1 else i,"op" to -1)
-            else {
-                val r=combine(list[pick],z,op)
-                if(r==null)pad.toast("不能除以零")else{
-                    d.save((list.filterIndexed{j,_->j!=pick && j!=i}+r).map{obj("n" to it.value,"expr" to it.expr)})
-                    v.set("first" to -1,"op" to -1)
-                }
-            }
-        }
-    }
-    if(list.size>1)strip(operators,194,op){if(pick<0)pad.toast("先点一个数")else v.set("op" to it)}
-    middle(list.joinToString("   "){it.expr},if(list.size>1)271 else 238,18,muted)
-    buttons("重来" to {reset(source)},"解法" to {pad.read("一种解法",answer24(values).orEmpty()+" = 24")},"下一题" to {
-        var next:List<Int>
-        do{next=List(4){Random.nextInt(1,10)}}while(answer24(next.map{Value(it.toDouble(),it.toString())})==null)
-        reset(next)
-    })
-}
-
 private var puzzleData:org.json.JSONObject?=null
 internal fun levels(p:Pad)=puzzleData?:org.json.JSONObject(p.app.assets.open("levels.json").bufferedReader().use{it.readText()}).also{puzzleData=it}
 internal class Dock(map:String) {
@@ -502,57 +401,4 @@ private fun Face.pixels() {
     btn(if(done)"下一幅" else "选关",309,296,151,43,1){
         if(done)jump((level+1)%shapes.size)else pad.choose("选择关卡并清空当前进度",shapes.indices.map{"第 ${it+1} 关"}){jump(it)}
     }
-}
-private fun Pad.signal(index:Int) {
-    playNote(pitch(listOf(0,2,4,7)[index]),358)
-    v.set("lit" to index,"at" to System.currentTimeMillis())
-}
-internal fun Pad.replay(seq:List<Int>) {
-    if(store.sandbox)return
-    sequenceJob?.cancel()
-    v.set("playing" to true,"sequence" to seq.map{it.toString()},"cursor" to 0,"miss" to false,"lit" to -1)
-    sequenceJob=scope.launch {
-        delay(320)
-        for(note in seq){
-            signal(note);delay(max(345,690-seq.size*20).toLong())
-        }
-        v.set("playing" to false,"lit" to -1)
-    }
-}
-private fun Face.echo() {
-    val seq=v.numbers("sequence")
-    val cursor=v.n("cursor")
-    val showing=v.b("playing")
-    val fail=v.b("miss")
-    val words=when{showing->"先听一遍";fail->"差一点，再试试";seq.isEmpty()->"记住亮起的顺序";else->"轮到你  ${cursor+1} / ${seq.size}"}
-    label(words,25,92,268,19)
-    label("最佳  ${d.n("best")} 音",455,92,148,16,muted,600,right)
-    val colors=listOf("316D83","B44953","8E6319","4D5194")
-    for(i in 0..3) {
-        val x=20+i%2*224;val y=108+i/2*90
-        val active=i==v.n("lit",-1) && now-v.l("at")<287
-        val c=col(colors[i])
-        box(x,y,216,82,if(active)col("FFF3BC") else c,24)
-        if(active)glow(x+107f,y+41f,91f,col("ACFFFFB5"))
-        middle(listOf("C","E","G","C′")[i],y+50,26,if(active)c else Color.WHITE,160,x+108)
-        action("音符 ${i+1}",x,y,216,82){
-            if(!showing) {
-                pad.signal(i)
-                when {
-                    seq.isEmpty() || fail->Unit
-                    seq.getOrNull(cursor)!=i->v.set("miss" to true)
-                    cursor+1==seq.size->{
-                        d.set("best" to max(d.n("best"),seq.size))
-                        pad.replay(seq+Random.nextInt(4))
-                    }
-                    else->v.add("cursor")
-                }
-            }
-        }
-    }
-    buttons("再听一次" to {if(seq.isNotEmpty())pad.replay(seq)else pad.toast("点开始出题")},
-        (if(showing)"停止" else if(seq.isEmpty())"开始" else "新挑战") to {
-            if(showing){pad.sequenceJob?.cancel();pad.synth.stop();v.set("playing" to false,"sequence" to null,"lit" to -1)}
-            else pad.replay(List(3){Random.nextInt(4)})
-        })
 }

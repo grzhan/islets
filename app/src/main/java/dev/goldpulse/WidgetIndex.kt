@@ -8,7 +8,8 @@ internal data class WidgetSpec(
     val requirement:String="离线", val keywords:String=""
 ) {
     val legacy get()=Island.entries.getOrNull(id-101)
-    val volume get()=id in 111..118
+    val volume get()=id in 111..118 || id==124 || id==125
+    val remoteModel get()=volume && BuildConfig.REMOTE_MODELS
     val panel get()=legacy==null && !volume
     val key get()=legacy?.name?:"w$id"
     val tag get()="workshop-$id"
@@ -35,7 +36,6 @@ internal val widgets=listOf(
     WidgetSpec(14,"语音速记","点一下录下灵感，自动按时间归档，点标题回放",1, "授权"),
     WidgetSpec(15,"常用短语","常用回复和命令分组收藏，点一下复制到头显剪贴板",1),
     WidgetSpec(16,"记忆闪卡","自建问答卡，翻面自测，生疏的内容更早复习",1),
-    WidgetSpec(17,"阅读书架","记下每本书读到的页码，下次打开时显示上次摘录",1),
     WidgetSpec(18,"思维导图","从中心主题展开分支，折叠细节，只看当前思路",1),
     WidgetSpec(19,"每日古诗","每天展示一首古诗，点开看注释，再遮住下句背诵",1),
     WidgetSpec(20,"一句话日记","每天写一句话，回看往年同一天的记录",1),
@@ -100,7 +100,7 @@ internal val widgets=listOf(
     WidgetSpec(79,"迷你合成器","点琴键试音，把短旋律录成循环乐句",7),
     WidgetSpec(80,"每日画廊","离线轮换 30 幅公版作品，放大局部或读中文导览",7, "离线"),
     WidgetSpec(81,"六爻算卦","模拟三枚铜钱起卦，逐爻显示本卦和变卦，供娱乐",8, "离线", "周易 易经 占卜"),
-    WidgetSpec(82,"电子宠物","领养五种小岛生物，给每只起名、喂食和换装，完成番茄钟可解锁装饰",8, "离线", "拓麻哥子 养成 宠物"),
+    WidgetSpec(82,"电子宠物","随机遇见第一只伙伴，陪它玩赚金币，收集礼物与玩具",8, "离线", "拓麻哥子 养成 宠物 浮岛家园 金币 潮芽 云团兔 柑橘猫 星点鸮 糯糯龙"),
     WidgetSpec(83,"专注花园","每完成一轮番茄钟就种下一株植物，逐周长成花园",8),
     WidgetSpec(84,"旅行信箱","让小小邮差出发，过一段时间带回原创明信片和故事",8),
     WidgetSpec(85,"电子木鱼","敲击触发音效和涟漪，记录连击，可切换静音",8),
@@ -113,12 +113,9 @@ internal val widgets=listOf(
     WidgetSpec(92,"扫雷","点格排雷、插旗，记录不同难度的最佳时间",9),
     WidgetSpec(93,"记忆翻牌","找出成对的海岛图案，挑战更少的翻牌次数",9),
     WidgetSpec(94,"五子棋","双人轮流落子，标出最后一步和获胜连线",9),
-    WidgetSpec(95,"灯塔点灯","点一盏灯会改变相邻灯的状态，尝试点亮整座灯塔",9),
     WidgetSpec(96,"海岛拼图","交换打乱的图块，还原一幅原创海岛插画",9),
-    WidgetSpec(97,"二十四点","用四个数字和四则运算凑出 24，可查看一种解法",9),
     WidgetSpec(98,"迷你推箱子","把货箱推到码头指定位置，走错可撤销",9),
     WidgetSpec(99,"像素逻辑画","根据行列数字推理填格，揭开隐藏的像素图案",9),
-    WidgetSpec(100,"节奏回声","记住亮起的音符顺序，再依次点回，挑战更长旋律",9),
     WidgetSpec(101,"天气","搜索并收藏国内外城市，查看当地天气与五天预报",4, "联网", "上海 气温 地标 城市 天气预报"),
     WidgetSpec(102,"世界时钟","九款表盘可选，左右滑动换样式，点击下方切换时区",3,"离线","钟表 翻页 数字 表盘 指针 clock"),
     WidgetSpec(103,"月历","按月翻阅日期，点今天回到本月。",3),
@@ -127,7 +124,7 @@ internal val widgets=listOf(
     WidgetSpec(106,"加密货币","切换 BTC、ETH 等 12 个美元现货交易对，查看中间价与蜡烛图",6, "联网", "比特币 bitcoin 加密资产 以太坊 SOL XRP DOGE ADA LTC BCH LINK DOT AVAX UNI 狗狗币"),
     WidgetSpec(107,"美股行情","跟踪纳斯达克、标普和道琼斯指数，支持按代码查看美股和 ETF",6,"联网","纳指 美股行情 股票 Nasdaq IXIC NDX SPX 道指 纽约 美股大盘 AAPL NVDA 特斯拉 英伟达"),
     WidgetSpec(108,"中国股市","跟踪上证、深证、创业板、沪深 300、恒生等指数，支持沪深港股票代码",6,"联网","A股 港股 沪指 科创板 科创50 中国股票 大盘 行情 恒指 中国股市"),
-    WidgetSpec(109,"发财树","给编辫小树浇水，收集新芽，转动欣赏枝头的铜钱和陶盆",8,keywords="绿植 盆栽 浇花 养成"),
+    WidgetSpec(109,"发财树","浇水找金露，每满七天摇下纪念钱，送给伙伴或挂成风铃",8,keywords="绿植 盆栽 浇花 养成 浮岛家园 金币 图鉴"),
     WidgetSpec(110,"银龙鱼","近看银鳞和长须，切换水下光线、慢游或投喂",8,keywords="龙鱼 水族 投喂 水景"),
     WidgetSpec(111,"桌面篝火","伸手拂过火苗，带起一阵火星。也可以调节火势、听柴火声。",11,keywords="火堆 壁炉"),
     WidgetSpec(112,"立体水族箱","轻点缸壁投喂，沿着玻璃引鱼。按住贝壳看珍珠，和寄居蟹打招呼。",11,keywords="缸 热带鱼 桌面"),
@@ -137,8 +134,18 @@ internal val widgets=listOf(
     WidgetSpec(116,"太阳系","拨动轨道让星球转到眼前。点按看特写，再点返回。比例为示意。",11,keywords="太空 天文 土星 行星"),
     WidgetSpec(117,"桌面宠物","摸头击掌、拨尾巴、轻拂龙翼。点肚子逗它跳跃。",11,keywords="电子宠物 潮芽 云团兔 柑橘猫 星点鸮 糯糯龙"),
     WidgetSpec(118,"悬浮小岛","用手拨动风车，划过瀑布溅起水花。碰一碰小岛，海鸥会振翅。",11,keywords="风车 浮岛 小屋"),
+    WidgetSpec(119,"今日要闻","一览今日新闻，按地区和频道筛选，点开看摘要或存到稍后读",6, "联网", "头条 快讯 资讯 新闻 国内 国际 科技 财经 体育 文化 社会"),
+    WidgetSpec(120,"AI 重置福利","追踪 Gemini、GPT 和 Claude 的免费额度重置、发卡记录与下次预测",6, "联网", "订阅 重置卡 赠送 Tibo ChatGPT Codex OpenAI Antigravity Claude Code WhenReset"),
+    WidgetSpec(121,"AI 任务","查看电脑上正在进行和今日已完成的会话，完成时提醒",10,"电脑配合","Codex ChatGPT Desktop DSH DeepSeek Harness Claude Code Antigravity 编程 助手 进度"),
+    WidgetSpec(122,"随手卷尺","进入透视测量，食指依次标定两端，保留最近三次估算长度",2,"手部授权","测距 尺子 厘米 长度"),
+    WidgetSpec(123,"八音盒","转动看琴筒，编排十六拍旋律，与桌面八音盒共用曲谱",7,keywords="音乐 发条 音钉 作曲"),
+    WidgetSpec(124,"桌面八音盒","轻点上弦，听一段旋律，转动的琴筒带动星月小舞台",11,keywords="音乐 发条 摆件"),
+    WidgetSpec(125,"速写木偶","拖动四肢摆姿势，转动底座换视角，定时切换速写动作",11,keywords="素描 绘画 关节 人偶 摆件"),
 )
+// IDs are persisted in window tags and storage keys. Keep retired IDs reserved.
+internal val retiredWidgetKeys=setOf("w17","w95","w97","w100")
+internal val widgetsById=widgets.associateBy { it.id }
 internal val widgetsByKey=widgets.associateBy { it.key }
-internal fun spec(id:Int)=widgets[id-1]
-internal val featuredIds=listOf(82,109,110,75,74,118,111,112,113,114,115,116,117,36,37,1,2,11,81,73,105,106,107,108,102,101,25,71,72,13,21,33,83,91,56,12,62)
+internal fun spec(id:Int)=widgetsById.getValue(id)
+internal val featuredIds=listOf(122,123,124,125,119,82,109,110,75,74,118,111,112,113,114,115,116,117,36,37,1,2,11,81,73,105,106,107,108,102,101,25,71,72,13,21,33,83,91,56,12,62)
 internal val originalIds=Island.entries.map { 101+it.ordinal }

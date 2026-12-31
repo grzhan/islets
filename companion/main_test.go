@@ -44,6 +44,19 @@ func TestPairAndDrop(t *testing.T) {
 	call(true, b.admin, "approve", "", map[string]string{"X-Code": "bad"}, 409)
 	call(true, b.admin, "approve", "", map[string]string{"X-Code": b.code}, 200)
 	call(false, key, "state", "", nil, 200)
+	enable := map[string]string{"X-Enable": "1"}
+	call(false, key, "tasks", "", enable, 403)
+	if b.tasks.Epoch != "" {
+		t.Fatal("headset enabled local monitoring")
+	}
+	call(true, b.admin, "tasks", "", enable, 200)
+	if b.tasks.Epoch == "" {
+		t.Fatal("monitor not enabled")
+	}
+	b.tasks.Rows = map[string]taskRow{"codex": {Running: 2, Done: 4}}
+	if !bytes.Contains(call(false, key, "state", "", nil, 200).Body.Bytes(), []byte(`"codex":{"running":2,"done":4`)) {
+		t.Fatal("missing task counts")
+	}
 	h := map[string]string{"X-Key": "mute"}
 	call(false, key, "key", "", h, 403)
 	if calls != 0 {
@@ -69,7 +82,7 @@ func TestPairAndDrop(t *testing.T) {
 	call(false, key, "ack", "", h, 200)
 	call(true, b.admin, "disconnect", "", nil, 200)
 	call(false, key, "state", "", nil, 401)
-	if b.keys || b.token != "" || b.inbound != nil || b.outbound != nil {
+	if b.keys || b.token != "" || b.inbound != nil || b.outbound != nil || b.tasks.Epoch != "" || b.tasks.Rows != nil {
 		t.Fatal("session leaked")
 	}
 }

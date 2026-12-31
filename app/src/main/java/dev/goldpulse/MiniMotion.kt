@@ -57,7 +57,40 @@ internal class MiniMotion(private val root:Entity) {
             116->system(toy,t)
             117->pet(toy,t,age)
             118->island(toy,t)
+            124->musicBox(toy)
+            125->toy.pose?.let { pose->
+                PoseRig.joints.forEachIndexed { i,name->
+                    rotate(name,pose.x[i],if(i==0)pose.yaw else pose.y[i],pose.z[i])
+                }
+            }
         }
+    }
+    private fun musicBox(toy:MiniatureSession){
+        val p=toy.sound?:return
+        val book=toy.app.workshop.record(123)
+        val playing=p.v.b("playing")
+        val score=if(playing)p.v.s("score") else book.chimeScore
+        val beat=if(playing)(android.os.SystemClock.elapsedRealtime()-p.v.l("start")).coerceAtLeast(0L).toFloat()/p.v.n("step",320) else 0f
+        val turn=beat*22.5f
+        rotate("Drum",x=turn+125.48f)
+        // The barrel and crown each drive a 14-tooth pinion from 24 teeth.
+        rotate("GearPinion",x=-turn*12f/7f-5.474f)
+        rotate("GearCrown",x=-turn*.5f)
+        rotate("GearSmall",x=turn*6f/7f-9.926f)
+        rotate("Turntable",y=turn*.5f+14.9f)
+        rotate("Sailboat",z=2.81f*sin(turn*3/DEG))
+        at("Sailboat",0f,.083f+.013f*sin(turn*2/DEG),0f)
+        rotate("Winder",x=turn*2+toy.winding)
+        score.forEachIndexed { i,c->
+            val n=c.digitToIntOrNull()
+            show("Pin$i",n!=null)
+            val a=-i*TAU/16f
+            if(n!=null)at("Pin$i",(n-3.5f)*.115f,.259f*cos(a),.259f*sin(a))
+        }
+        val note=score.getOrNull(beat.toInt()%16)?.digitToIntOrNull()
+        val hit=beat%1f
+        val rebound=-6.245f*cos(15f*hit)*exp(-7f*hit)
+        repeat(8){i->rotate("Tine$i",x=if(playing && i==note)rebound else 0f)}
     }
     private var draft:FireDraft?=null
     private fun fire(toy:MiniatureSession,t:Float,age:Float) {
@@ -358,7 +391,9 @@ internal class MiniMotion(private val root:Entity) {
     }
 
     private fun pet(toy:MiniatureSession,t:Float,age:Float) {
-        val asleep=toy.d.b("asleep")
+        // The saved sleep state belongs to the outgoing pet until the new
+        // one has rendered its first frame, including when play is paused.
+        val asleep=!toy.switching && toy.d.b("asleep")
         val species=toy.variant
         val hand=toy.touch
         val petting=hand.zone.part==TouchPart.Pet

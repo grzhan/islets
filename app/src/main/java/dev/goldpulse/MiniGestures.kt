@@ -55,9 +55,28 @@ internal fun MiniatureSession.sample(pointer:Long,entity:Entity?,view:Vector3,ti
     val map=surfaces?:return false
     if(!down && !touch.owns(pointer))return false
     val p=map.local(view)
-    if(!down)return touch.move(pointer,p,time)
+    if(!down){
+        val last=touch.point
+        val accepted=touch.move(pointer,p,time)
+        if(accepted && touch.zone.part==Clockwork && touch.zone.index==1 && touch.moved){
+            val before=last.y-.423f
+            val after=touch.point.y-.423f
+            val angle=kotlin.math.atan2(before*touch.point.z-last.z*after,before*after+last.z*touch.point.z)
+            winding+=angle.coerceIn(-.65f,.65f)*57.29578f
+            draw(clock)
+        }
+        if(accepted && touch.zone.part==Joint && touch.moved){
+            pose?.drag(touch.point,touch.zone.index)
+            draw(clock)
+        }
+        return accepted
+    }
     val target=map.zone(entity,p)?:return false
     if(!touch.begin(pointer,target,p,time,id==116 && d.b("focus"),map.normal(entity,target,p)))return false
+    if(target.part==Joint){
+        stopPosing()
+        pose?.begin(p,target.index)
+    }
     touching=true
     foley.down(touch,variant)
     if(target.part==Citrus)harvest?.take(target.index,map.branchPoint(target.index))
@@ -72,6 +91,7 @@ internal fun MiniatureSession.letGo(pointer:Long,time:Long){
     if(!ready || closed || !touch.owns(pointer))return
     val tap=touch.end(pointer,time)
     foley.up(touch,tap)
+    if(deskModel)touching=touch.running
     if(touch.zone.part==Citrus){
         harvest?.drop(touch)
         draw(clock)
@@ -86,8 +106,19 @@ internal fun MiniatureSession.letGo(pointer:Long,time:Long){
             return
         }
     }
+    if(touch.zone.part==Clockwork && touch.zone.index==1){
+        if(kotlin.math.abs(winding)>30f)sound?.wind() else if(tap)mainAction()
+        winding=0f
+        draw(clock)
+        return
+    }
+    if(touch.zone.part==Joint){
+        if(tap && touch.zone.index==0)turnPose() else savePose()
+        return
+    }
     if(!tap)return
     when(touch.zone.part){
+        Clockwork->mainAction()
         Basket->regrow()
         Skewer->turnToast()
         Glass->if(playing)mainAction(2,true)
@@ -108,6 +139,7 @@ internal fun MiniatureSession.letGo(pointer:Long,time:Long){
 
 internal fun MiniatureSession.cancelContact(){
     val resetPose=touching && !playing && ready && !closed
+    winding=0f
     touch.cancel()
     harvest?.cancel()
     touching=harvest?.running==true
@@ -115,6 +147,8 @@ internal fun MiniatureSession.cancelContact(){
 }
 
 internal fun MiniatureSession.handHint()=when(id){
+    124->"拧发条 · 点盒身"
+    125->"拖关节 · 拨底座"
     111->when{
         fireToast==null->"拂过火焰带起火星"
         toastStage==4->"点烤串 · 换一串"

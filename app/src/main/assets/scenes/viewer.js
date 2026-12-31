@@ -81,14 +81,16 @@
  function interact(op,x,y) {
    if(!studioNow||!renderer)return;
    const s=studioNow,v=s.view;
+   let picked=false;
    if(op===1) {
      if(s.drag)s.drag(x,y);
      else {v.yaw+=x*4;v.pitch=s.clamp(v.pitch+y*1.75,-.65,.65)}
      v.drag++;
    }else if(op===2){v.yaw=0;v.pitch=0;v.zoom=1;s.reset?.()}
-   else s.tap?.(x,y);
+   else picked=s.tap?.(x,y)===true;
    status.touches=(status.touches||0)+1;
-   invalidate(220)
+   invalidate(220);
+   return picked
  }
  let queued={...conf.initial};
  window.updateState=p=>{if(!retired){queued={...queued,...p};sync(p)}};window.interact=interact;
@@ -190,8 +192,8 @@
      canvas.addEventListener('pointerup',e=>{
        if(press&&!press[2]){
          const x=e.clientX/innerWidth,y=e.clientY/innerHeight;
-         interact(0,x,y);
-         if(parent!==window)parent.postMessage({event:'preview',id:conf.id,x,y},'*')
+         const picked=interact(0,x,y);
+         if(parent!==window)parent.postMessage({event:'preview',id:conf.id,x,y,picked},'*')
        }
        press=null
      });

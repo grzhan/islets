@@ -29,7 +29,7 @@ internal fun briefTime(ms:Long):String=if(ms>0)feedFormat.format(Instant.ofEpoch
 private fun parseRssDate(s:String)=runCatching {ZonedDateTime.parse(s,DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli()}
     .recoverCatching { Instant.parse(s).toEpochMilli() }.recoverCatching { OffsetDateTime.parse(s).toInstant().toEpochMilli() }.getOrDefault(0L)
 
-internal fun rssEntries(xml:String,url:String):List<JSONObject> {
+internal fun rssEntries(xml:String,url:String,withSummary:Boolean=false):List<JSONObject> {
     require(!xml.contains("<!DOCTYPE",true) && !xml.contains("<!ENTITY",true))
     val parser=Xml.newPullParser()
     parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES,true)
@@ -37,7 +37,7 @@ internal fun rssEntries(xml:String,url:String):List<JSONObject> {
     parser.setInput(xml.reader())
     val host=URI(url).host
     var depth=0;var title="";var link="";var at=0L
-    var tag=""
+    var tag="";var summary=""
     val content=StringBuilder()
     val news=mutableListOf<JSONObject>()
     while(parser.next()!=XmlPullParser.END_DOCUMENT && news.size<32) {
@@ -45,7 +45,7 @@ internal fun rssEntries(xml:String,url:String):List<JSONObject> {
             XmlPullParser.START_TAG->{
                 val name=parser.name.lowercase()
                 if(depth==0 && name in listOf("item","entry")){
-                    depth=parser.depth;title="";link="";at=0L
+                    depth=parser.depth;title="";link="";at=0L;summary=""
                 }else if(depth!=0 && parser.depth==depth+1) {
                     tag=name;content.clear()
                     if(name=="link" && parser.getAttributeValue(null,"rel") in listOf(null,"alternate"))
@@ -59,13 +59,18 @@ internal fun rssEntries(xml:String,url:String):List<JSONObject> {
                     when(tag) {
                         "title"->title=text.replace(Regex("<[^>]{1,256}>"),"").take(256)
                         "link"->if(text.isNotEmpty())link=text
+                        "description","summary"->if(withSummary)summary=text
                         "pubdate","date","published","updated"->if(at==0L)at=parseRssDate(text)
                     }
                     tag=""
                 }
                 if(parser.depth==depth) {
                     val resolved=runCatching {if(link.isNotEmpty())URI(url).resolve(link).toString()else ""}.getOrNull()
-                    if(title.isNotBlank() && resolved!=null && validHttps(resolved))news.add(obj("title" to title,"url" to resolved,"ms" to at,"from" to host))
+                    if(title.isNotBlank() && resolved!=null && validHttps(resolved)){
+                        val entry=obj("title" to title,"url" to resolved,"ms" to at,"from" to host)
+                        if(withSummary)entry.put("summary",summary)
+                        news.add(entry)
+                    }
                     depth=0
                 }
             }

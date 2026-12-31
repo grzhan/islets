@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>浮岛 · 100 个新组件</title>
+<title>浮岛 · __ISLETS_COUNT__ 个组件</title>
 <link rel="icon" href="__ISLETS_ICON__">
 <style>
 :root {
@@ -104,8 +104,8 @@ nav .flex{gap:7px}
 <main>
 <section class="hero">
  <div class="lead"><div class="small">PICO SPACE PRO　 /　 组件图册</div>
- <h1>100 个新组件</h1>
- <p>在浮岛的「组件库」输入编号，就能打开同一张卡。<br>加上原有的 6 个组件，现有 106 个内置组件。</p></div>
+ <h1>__ISLETS_COUNT__ 个组件</h1>
+ <p>在浮岛的「组件库」输入编号，就能打开同一张卡。</p></div>
  <div class="numbers" id="numbers" aria-label="按使用条件筛选"></div>
 </section>
 <section class="tools" aria-label="搜索与预览设置">
@@ -190,7 +190,7 @@ function search(){
   qs.every(q=>/^#?\d+$/.test(q)? x.id===Number(q.replace('#','')) :
   [x.title,x.desc,x.category,x.kw,x.kind].join(' ').toLowerCase().includes(q)))
  el('scope').textContent=qs.length?'搜索结果':cat||words[mode.value]||'全部组件'
- el('count').textContent=current.length+' / 100'
+ el('count').textContent=current.length+' / '+data.length
  el('empty').hidden=!!current.length
  for(const b of el('cats').children)b.setAttribute('aria-pressed',b.dataset.c===cat)
  for(const b of el('numbers').children)b.setAttribute('aria-pressed',b.dataset.kind===mode.value)

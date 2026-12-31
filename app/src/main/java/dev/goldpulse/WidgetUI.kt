@@ -105,9 +105,11 @@ internal class Pad(val store:Workshop,val item:WidgetSpec,val context:Context=st
     var cityPicker by mutableStateOf(false)
     var pickPage by mutableIntStateOf(0)
     var notice by mutableStateOf("")
+    var hatch by mutableStateOf<PetHatch?>(null)
     val synth by lazy { SynthPlayer(this) }
     val music by lazy { StreamPlayer(this) }
     val deck by lazy { PlayerDesk(this) }
+    val news by lazy { NewsDesk(this) }
     var sequenceJob:Job?=null
     var imageJob:Job?=null
     var netJob:Job?=null

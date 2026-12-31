@@ -22,7 +22,6 @@ internal fun Face.capture() {
         14->recordings()
         15->phrases()
         16->flash()
-        17->shelf()
         18->mind()
         19->poem()
         20->diary()
@@ -382,32 +381,6 @@ private fun Face.flash() {
         pad.choose("管理闪卡",listOf("修改","删除")){if(it==0)edit(i) else pad.remove(rows[i].optString("q")){d.save(rows.removed(i))}}
     }},"＋ 新卡" to {edit()},"看答案" to {v.set("answer" to true,"side" to 0)})
 }
-private fun Face.shelf() {
-    val books=d.rows()
-    val idx=d.n("book").coerceIn(0,max(0,books.lastIndex))
-    fun add()=pad.input("书名",limit=55){title->
-        pad.number("全书页数",min=1.0,max=99999.0,whole=true){d.set("rows" to books+obj("name" to title,"total" to it.toInt()),"book" to books.size)}
-    }
-    val book=books.getOrNull(idx)
-    if(book==null){empty("最近在读什么？","收藏书名、阅读页码和摘录");btn("＋ 添加书籍",20,293,440,kind=1){add()};return}
-    val total=book.optInt("total").coerceAtLeast(1)
-    val pos=book.optInt("pos")
-    val quote=book.optString("quote")
-    fun save(k:String,value:Any)=d.save(books.replacing(idx,book.changed(k to value)))
-    tint(24f,71f,135f,198f,14f,accent,colors.rails[1])
-    line(41f,75f,41f,264f,fade(colors.onAccent,155),1.6f)
-    glyph(17,96f,124f,47f,colors.onAccent)
-    middle("${pos*100/total}%",214,27,colors.onAccent,108,95)
-    label(book.optString("name"),183,103,271,24,ink,660)
-    label("$pos / $total 页",183,142,250,18,accent)
-    progressBar(183,158,261,pos.toDouble()/total)
-    lines(quote.ifEmpty{"点这里写下最喜欢的一段"},205,262,17,3,183)
-    action("摘录",176,177,283,98){if(quote.isEmpty())pad.input("摘录",limit=500,multi=true){save("quote",it)}
-        else pad.choose("摘录",listOf("阅读","修改")){if(it==0)pad.read("摘录",quote) else pad.input("摘录",quote,500,true){t->save("quote",t)}}}
-    buttons("切换书籍" to {pad.choose("书架",books.map {it.optString("name")}+"删除当前书籍"){if(it==books.size)pad.remove(book.optString("name")){d.save(books.removed(idx))}else d.set("book" to it)}},
-        "＋ 新书" to {add()},"记录页码" to {pad.number("读到哪一页？",pos.toString(),0.0,total.toDouble(),true){save("pos",it.toInt())}})
-}
-
 private fun Face.mind() {
     val nodes=d.rows()
     val parent=nodes.firstOrNull{it.optString("id")==d.s("focus")}

@@ -55,7 +55,10 @@ internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Pale
     val win=checkNotNull(dialog.window)
     val life=SceneLifecycle()
     val content=ComposeView(dialog.context)
-    val store=Workshop(app,true)
+    // The month-long walkthrough advances only this sandbox's care clock.
+    val started=System.currentTimeMillis()
+    var dayOffset by mutableLongStateOf(0L)
+    val store=Workshop(app,true) { System.currentTimeMillis()+dayOffset }
     val all=sceneIds.associateWith{Pad(store,spec(it),dialog.context)}
     var show by mutableStateOf(listOf<Int>())
     var tileWidth by mutableIntStateOf(if(many)328 else 480)
@@ -88,7 +91,7 @@ internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Pale
         }
         if(r!==b)r.recycle()
     }
-    fun face(i:Int)=Face(all.getValue(i),System.currentTimeMillis(),palette).render()
+    fun face(i:Int)=Face(all.getValue(i),store.wallTime(),palette).render()
     fun tap(id:Int,title:String){
         val a=face(id)
         val h=a.targets.firstOrNull{it.label==title}?:error("$id $title ${a.targets.map{it.label}}")
@@ -115,7 +118,10 @@ internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Pale
             val pages=content.pages()
             if(pages.size==show.size){
                 states=pages.map{it.inspect()}
-                if(states.all{it.optBoolean("ok")&&it.getJSONArray("errors").length()==0}){
+                // The renderer can be ready one poll before Compose shows
+                // the surface. Only touch it once the host accepts gestures.
+                if(states.all{it.optBoolean("ok")&&it.getJSONArray("errors").length()==0} &&
+                    pages.all{it is SceneBrowser && it.acceptsInput}){
                     check(pages.all{it.isHardwareAccelerated})
                     log("$show "+states.joinToString {it.optString("backend")+"/"+it.optJSONArray("size")+
                         " ready "+it.optInt("first")+"ms "+it.optString("fallback").take(116)})
@@ -292,7 +298,7 @@ internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Pale
                 tap(id,"换花盆")
                 delay(210)
                 val before=SystemClock.uptimeMillis()
-                tap(id,label)
+                tap(id,"$label · ${potMotifs[(i+1)%4]}纹")
                 ready()
                 check(content.pages().single()===page)
                 val state=live(page)
@@ -329,6 +335,25 @@ internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Pale
         check(page.inspect().optInt("touches")>0){"$id drag"}
         touch(x,173f)
         when(id){
+            123->{
+                // Sandbox wind() is silent. Drive the same playback state as the live pad.
+                suspend fun mechanism()=page.inspect("""JSON.stringify({
+                    gear:currentScene.root.getObjectByName('GearCrown').rotation.x,
+                    drum:currentScene.root.getObjectByName('Drum').rotation.x,
+                    boat:!!currentScene.root.getObjectByName('Sailboat'),
+                    errors:renderState.errors.length
+                })""")
+                val still=mechanism()
+                check(still.getBoolean("boat") && still.getInt("errors")==0)
+                pad.v.set("playing" to true,"start" to SystemClock.elapsedRealtime(),
+                    "step" to pad.d.beatMs,"score" to pad.d.chimeScore)
+                revision++
+                delay(720)
+                val moving=mechanism()
+                log("Clockwork $still -> $moving")
+                check(moving.getInt("errors")==0 && moving.getDouble("drum")>still.getDouble("drum"))
+                check(moving.getDouble("gear")<still.getDouble("gear"))
+            }
             74,110->checkTank(id,pad,page)
             109->checkTree(id,pad,page)
             75->checkHearth(id,pad,page)
@@ -401,11 +426,12 @@ internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Pale
             }
             82->{
                 check(pad.v.l("happy")>0)
-                tap(id,"喂食");check(pad.d.n("food")==99)
+                tap(id,"喂食");check(pad.d.n("food")==100)
                 tap(id,"哄睡");delay(420);snap("sleeping")
                 tap(id,"叫醒")
                 tap(id,"换伙伴");delay(320);snap("house")
-                tap(id,"云团兔");ready();snap("newPet")
+                check(face(id).targets.none{it.label=="云团兔"})
+                tap(id,"潮芽");ready();snap("newPet")
             }
         }
         tap(id,"放大");delay(620)
@@ -414,8 +440,349 @@ internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Pale
         snap("large$id")
         tap(id,"还原")
     }
+    suspend fun checkHome(pet:Pad){
+        val book=store.home
+        val tree=all.getValue(109)
+        val date=java.time.LocalDate.now()
+        fun change(op:Homestead.()->Homestead){
+            val before=book.state
+            check(book.save(before,before.op()))
+            revision++
+        }
+        suspend fun model(name:String,expected:Boolean=true){
+            val page=content.pages().single()
+            val state=page.inspect("""JSON.stringify({backend:renderState.backend,
+                visible:currentScene.root.getObjectByName('$name')?.visible,error:renderState.errors})""")
+            check(state.getBoolean("visible")==expected){"$name $state"}
+            check(state.getJSONArray("error").length()==0)
+            check(state.getString("backend")==if(test==821)"webgl2" else "webgpu"){"$name $state"}
+        }
+        change{
+            copy(balance=2500,petDays=6,treeDays=6,ripe=listOf(Harvest(3,6)))
+                .buy(date,HomeItem.Ball).buy(date,HomeItem.Lights).buy(date,HomeItem.Night)
+                .buy(date,HomeItem.Lantern,"日子闪闪发光")
+                .shake(date).display(2,true,2).accompany(date,2)
+        }
+        tree.d.set("pot" to 2,"growth" to 6,"care" to 6)
+        show=listOf(109);ready()
+        tap(109,"浇水")
+        tree.notice=""
+        delay(330)
+        model("Firefly0");model("VisitorGift");model("PartnerDew");model("GoldBud5")
+        check(book.state.fruit && book.state.ripe==listOf(Harvest(2)))
+        snap("lights")
+        tap(109,"摇钱");tree.notice=""
+        delay(430)
+        model("GoldHarvest")
+        snap("shaking")
+        change{
+            copy(ripe=listOf(Harvest(0),Harvest(1),Harvest(3))).shake(date)
+                .hangCoin(4).hangCoin(5).hangCoin(6).hangCoin(7)
+                .buy(date,HomeItem.Koi).buy(date,HomeItem.Blossom)
+        }
+        delay(2800)
+        model("KoiPond");model("Firefly0",false);model("GoldHarvest",false)
+        model("Blossom0");model("WishLantern")
+        model("WindChime");model("ChimePattern0_2");model("ChimePattern3_3")
+        snap("koi")
+        tap(109,"拨风铃")
+        delay(90)
+        snap("chiming")
+        check(tree.v.l("chime")>0L)
+        tap(109,"放大");delay(380);snap("bigKoi")
+        tap(109,"还原")
+        change{copy(watered=null).water(date,2)}
+        tap(109,"找金露 · 刻星纹")
+        delay(280)
+        touch(36f,76f)
+        check(book.state.stars==0)
+        tap(109,"帮我转过来")
+        delay(1450)
+        model("HiddenDew")
+        tree.notice=""
+        snap("findDew")
+        val drop=content.pages().single().inspect("""JSON.stringify((()=>{
+            const s=currentScene,p=s.root.getObjectByName('HiddenDew').getWorldPosition(s.vec()).project(s.camera);
+            return {x:.5+p.x*.5,y:.5-p.y*.5}
+        })())""")
+        val beforeFind=book.state.balance
+        touch(20f+232f*drop.getDouble("x").toFloat(),62f+218f*drop.getDouble("y").toFloat())
+        check(book.state.stars==1 && book.state.balance==beforeFind)
+        check(tree.d.n("total")==1 && !book.state.canFindDew(date))
+        tree.notice=""
+        show=listOf(82);ready()
+        model("TreePendant");model("DewStar5");model("YarnBall");model("WishLantern")
+        snap("ball")
+        tap(82,"喂金果");pet.notice=""
+        delay(240)
+        model("GoldenFruit");model("Snack",false)
+        snap("golden")
+        touch(68f,154f)
+        check(book.state.bond(2)!!.side == -1)
+        delay(1300)
+        snap("ballLeft")
+        change{buy(date,HomeItem.Butterfly).buy(date,HomeItem.Aurora)}
+        delay(300)
+        model("PlayButterfly");model("YarnBall",false);model("Blossom0",false)
+        snap("aurora")
+        tap(82,"放大");delay(380);snap("bigAurora")
+        tap(82,"还原")
+        change { copy(crew=crew.map { if(it.species==2)it.copy(days=28) else it }) }
+        val coins=book.state.balance
+        tap(82,"小本领")
+        tap(82,"挥挥手");delay(310);snap("wave")
+        tap(82,"击掌");delay(263)
+        model("HighFive");snap("highFive")
+        touch(194f,134f)
+        check(pet.v.n("palm",-1)==-1 && pet.v.n("eventKind")==PetTrick.HighFive.event)
+        tap(82,"送颗心")
+        delay(310);model("HeartGift");snap("heart")
+        tap(82,"流星雨")
+        delay(702);model("StarShower");model("HeartGift",false);snap("shooting")
+        check(book.state.balance==coins)
+        tap(82,"返回照料")
+        tap(82,"浮岛家园");tap(82,"商店");tap(82,"池中锦鲤")
+        ready();model("KoiPond")
+        snap("tryKoi")
+        val before=book.state
+        touch(95f,140f);check(book.state===before)
+        tap(82,"回商店")
+        tap(82,"›")
+        tap(82,"星月夜")
+        ready();snap("tryNight")
+        tap(82,"使用");pet.notice=""
+        ready();model("PlayButterfly")
+        snap("night")
+        tap(82,"浮岛家园")
+        tap(82,"小岛合影")
+        ready()
+        model("Buddy");model("Garden");model("WindChime");model("KoiPond")
+        model("PlayButterfly");model("WishLantern")
+        val saved=book.state
+        log("Live island")
+        sample(2)
+        touch(329f,172f)
+        model("GiftOfLight")
+        snap("island")
+        touch(167f,130f,52f,9f)
+        check(content.pages().single().inspect().getInt("touches")>1)
+        snap("islandTurn")
+        check(book.state===saved)
+        tap(82,"留影 · 28 金币")
+        check(checkNotNull(pet.edit).save("那天的月亮")==null)
+        pet.edit=null
+        tap(82,"确认购买");pet.notice=""
+        check(book.state.balance==saved.balance-28)
+        tap(82,"浮岛家园");tap(82,"纪念册")
+        val photo=book.state
+        pet.d.switchPet(0)
+        tree.d.set("pot" to 0)
+        tap(82,"那天的月亮")
+        ready()
+        model("Buddy");model("TreePendant");model("KoiPond")
+        val props=face(82).scene!!.props
+        check(props.getInt("species")==2 && props.getInt("pot")==2)
+        snap("islandReplay")
+        check(book.state===photo)
+        tap(82,"返回")
+        change{copy(flowers=List(28){i->CareFlower(date.minusDays(27L-i),if(i%3==1)-1 else 2,if(i%3==0)-1 else 3)})}
+        tap(82,"花历")
+        tap(82,"建花岛")
+        val initial=book.state
+        for(kind in Landmark.entries){
+            if(kind!=Landmark.Mill){
+                tap(82,"换建筑")
+                tap(82,kind.title)
+            }
+            ready()
+            model("Landmark");model("PageBloom27")
+            touch(200f,149f)
+            model("Spore0")
+            tap(82,"听花曲")
+            delay(382)
+            snap("isle"+kind.name)
+            tap(82,"停止")
+        }
+        check(book.state===initial)
+        tap(82,"建岛 · 280 金币")
+        tap(82,"确认建岛");pet.notice=""
+        check(book.state.balance==initial.balance-280 && book.state.activeIsle==0)
+        tap(82,"返回");tap(82,"返回")
+        ready();model("FlowerHorizon");snap("islePet")
+        show=listOf(109)
+        ready();model("FlowerHorizon");snap("isleTree")
+        log("Four landmarks, chime playback, bloom animation and skyline passed")
+    }
+    suspend fun checkHatching(pet:Pad){
+        val book=store.home
+        val backend=if(test==824)"webgl2" else "webgpu"
+        val prefix="birth$test"
+        fun click(title:String){tap(82,title);pet.notice=""}
+        fun has(title:String)=face(82).targets.any{it.label==title}
+        suspend fun observe()=content.pages().single().inspect("""JSON.stringify((()=>{
+            const c=currentScene,h=c.hatching,t=renderState,o=n=>c.root.getObjectByName(n);
+            return {pet:c.buddy.visible,chosen:c.state.species,egg:o('Hatching').visible,
+              age:h.age,phase:h.phase,frames:t.frames,errors:t.errors,backend:t.backend}
+        })())""")
+        suspend fun play(first:Boolean){
+            val chosen=checkNotNull(pet.hatch)
+            val before=book.state
+            check(!has("起名字") && has("跳过"))
+            if(first)snap(prefix+"Warm")
+            ready()
+            val page=content.pages().single()
+            val start=observe()
+            check(!start.getBoolean("pet") && start.getBoolean("egg")){"Revealed early $start"}
+            check(start.getString("backend")==backend && start.getInt("chosen")==chosen.species)
+            suspend fun at(target:Double):JSONObject = withTimeout(8000){
+                var state=observe()
+                while(state.getDouble("age")<target){
+                    delay(33)
+                    state=observe()
+                }
+                state
+            }
+            if(first){
+                val crack=at(.535)
+                check(!crack.getBoolean("pet") && crack.getBoolean("egg"))
+                snap(prefix+"Crack")
+                val peek=at(1.26)
+                check(peek.getBoolean("pet") && peek.getBoolean("egg"))
+                snap(prefix+"Peek")
+                at(1.984)
+                snap(prefix+"Jump")
+                at(2.732)
+                snap(prefix+"Wave")
+            }else{
+                at(1.43)
+                check(!has("起名字") && has("跳过"))
+                snap(prefix+"Next")
+            }
+            withTimeout(8200){while(chosen.playing)delay(50)}
+            delay(181)
+            val end=observe()
+            check(end.getDouble("age")==-1.0 && end.getBoolean("pet") && !end.getBoolean("egg")){"$end"}
+            check(content.pages().single()===page && end.getJSONArray("errors").length()==0)
+            check(has("起名字") && !has("跳过") && book.state===before && chosen.species==pet.d.n("species"))
+            val count=end.getInt("frames")-start.getInt("frames")
+            check(count>=30){"Missing frames: $count"}
+            log("$backend ${pets[chosen.species]} $count frames, no early poster or second payment")
+            if(first)snap(prefix+"Welcome")
+        }
+        show=listOf(82)
+        delay(390)
+        check(book.state==Homestead())
+        snap(prefix+"Egg")
+        click("免费领养 · 随机相遇")
+        check(book.state.crew.size==1 && book.state.balance==0)
+        play(true)
+        val previous=book.state
+        click("重看破壳")
+        delay(581)
+        check(!observe().getBoolean("pet"))
+        click("跳过")
+        delay(248)
+        check(!observe().getBoolean("egg") && book.state===previous)
+        click("起名字")
+        val editor=checkNotNull(pet.edit)
+        check(editor.save(editor.initial)==null)
+        pet.edit=null;pet.notice=""
+        check(book.state.balance==12)
+        ready()
+        val named=book.state
+        click("小本领")
+        snap(prefix+"Tools")
+        click("重看破壳")
+        ready()
+        delay(470)
+        active=false
+        delay(360)
+        val paused=observe()
+        delay(330)
+        check(observe().getInt("frames")==paused.getInt("frames"))
+        active=true
+        withTimeout(11000){while(pet.hatch?.playing==true)delay(73)}
+        snap(prefix+"Replay")
+        click("返回照料")
+        check(book.state===named && pet.d.s("name")==editor.initial)
+        val fixture=named.copy(balance=140)
+        check(book.save(named,fixture))
+        click("换伙伴")
+        click("邀请新伙伴")
+        click("确认邀请")
+        check(book.state.crew.size==2 && book.state.balance==0)
+        play(false)
+        check(book.state.crew.last().species!=previous.crew.single().species)
+        snap(prefix+"Friend")
+    }
     suspend fun runCards(pet:Pad){
-        if(many){
+        if(benchmark && test in 823..824){
+            // Capture only this isolated, own-content QA display. There is no
+            // microphone, external display capture or access to the real app.
+            show=listOf(82)
+            delay(400)
+            val video=android.media.MediaRecorder(app)
+            try {
+                video.setVideoSource(android.media.MediaRecorder.VideoSource.SURFACE)
+                video.setOutputFormat(android.media.MediaRecorder.OutputFormat.MPEG_4)
+                video.setOutputFile(File(folder,"birth$test.mp4"))
+                video.setVideoEncoder(android.media.MediaRecorder.VideoEncoder.H264)
+                video.setVideoSize(width,height)
+                video.setVideoFrameRate(30)
+                video.setVideoEncodingBitRate(11_000_000)
+                video.prepare()
+                display.surface=video.surface
+                video.start()
+                val start=SystemClock.uptimeMillis()
+                revision++
+                content.postInvalidateOnAnimation()
+                delay(630)
+                tap(82,"免费领养 · 随机相遇")
+                val meeting=checkNotNull(pet.hatch)
+                val score=mutableListOf<SoundCue>()
+                var phase=-1
+                withTimeout(14800){
+                    do {
+                        if(phase!=meeting.phase){
+                            phase=meeting.phase
+                            val elapsed=(SystemClock.uptimeMillis()-start).toInt()
+                            log("hatch ${meeting.species} phase $phase at $elapsed")
+                            score+=hatchSounds(phase,meeting.species).map{it.copy(atMs=it.atMs+elapsed)}
+                        }
+                        delay(16)
+                    }while(phase<5)
+                }
+                delay(1190)
+                video.stop()
+                // Record just the game's synthesized notes on the same time
+                // base as the video, even though sandbox playback is disabled.
+                withContext(Dispatchers.IO){renderGameAudio(File(folder,"birth$test.wav"),score)}
+            }finally{
+                display.surface=reader.surface
+                video.release()
+            }
+            check(pet.hatch?.playing==false && store.home.state.balance==0)
+        }
+        else if(test==822){
+            homeMonth(pet,all.getValue(109),::tap,::ready,::snap,::log,
+                select={ show=listOf(it) },
+                setDay={ day->
+                    dayOffset=localDate(started).minusDays(28L-day).atTime(11,0)
+                        .atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()-started
+                    revision++
+                },
+                touchAt={x,y->touch(x,y)},
+                touchDew={
+                    val dew=content.pages().single().inspect("""JSON.stringify((()=>{
+                        const s=currentScene,p=s.root.getObjectByName('HiddenDew').getWorldPosition(s.vec()).project(s.camera);
+                        return {x:.5+p.x*.5,y:.5-p.y*.5}
+                    })())""")
+                    touch(20f+232f*dew.getDouble("x").toFloat(),62f+218f*dew.getDouble("y").toFloat())
+                })
+        }
+        else if(test in 823..824)checkHatching(pet)
+        else if(test in 820..821)checkHome(pet)
+        else if(many){
             show=if(test==2) listOf(82,75,74,109) else listOf(110,36,37,82)
             ready();delay(880);sample(5)
             if(test==2){
@@ -428,7 +795,7 @@ internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Pale
             snap("groupScene$test")
         }else{
 
-            for(id in listOf(82,74,75,109,110,36,37).filter{test<4 || it==test}){
+            for(id in listOf(82,74,75,109,110,36,37,123).filter{test<4 || it==test}){
                 checkCard(id)
             }
         }
@@ -459,7 +826,7 @@ internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Pale
                     val art=remember(pad,revision){derivedStateOf{face(id)}}.value
                     Box(Modifier.offset(t.x.dp,t.y.dp).inTile(t,card)){
                         CanvasPanel(art,Modifier,pad.item.title){art.tap(it);revision++}
-                        art.scene?.let{ScenePanel(pad,it,active)}
+                        art.scene?.let{ScenePanel(pad,it,active,glOnly=test==821 || test==824)}
                         if(pad.pick==null)InteractiveLayer(pad,art,active)
                     }
                 }}
@@ -477,6 +844,10 @@ internal suspend fun sceneChecks(app:IsletsApp,folder:File,test:Int,palette:Pale
         dialog.setContentView(content,ViewGroup.LayoutParams(-1,-1))
         dialog.show()
         val pet=all.getValue(82)
+        if(test in 822..824){
+            runCards(pet)
+            return
+        }
         val now=System.currentTimeMillis()
         pet.d.set("name" to "小芽","birth" to now-3*86_400_000L,"at" to now,"hat" to 1,"earned" to 10)
         pet.d.switchPet(2)

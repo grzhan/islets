@@ -1,8 +1,10 @@
 ![浮岛 Islets · 为 PICO Space Pro 打造的空间组件](docs/media/banner.png)
 
-**浮岛**让你在 PICO 共享空间里布置自己的工作区。把待办贴在投屏左侧，把播放器放在手边，休息时伸手逗逗桌上的小猫。无需头显，打开网页就能预览 **117 个组件**。在头显上，还可以添加已安装应用提供的 Android 小组件。
+**浮岛**让你在 PICO 共享空间里布置自己的工作区。把待办贴在投屏左侧，把播放器放在手边，休息时伸手逗逗桌上的小猫。头显端有 **121 个组件**，其中 117 个可以在网页上预览。在头显上，还可以添加已安装应用提供的 Android 小组件。
 
-[在线组件库](https://grzhan.github.io/islets/)　·　[安装](#安装)　·　[使用指南](docs/guide.md)　·　[定制开发](#定制开发)　·　[Apache 2.0](LICENSE)
+[在线组件库](https://grzhan.github.io/islets/)　·　[下载](https://github.com/grzhan/islets/releases/latest)　·　[安装](#安装)　·　[使用指南](docs/guide.md)　·　[定制开发](#定制开发)　·　[Apache 2.0](LICENSE)
+
+**4.5.0 新增** [随手卷尺](docs/widgets.md#空间工具) `#122`、[八音盒卡片与桌面摆件](docs/3d.md) `#123` 和 `#124`、[速写木偶](docs/3d.md#立体窗口) `#125`。在头显的组件库里按编号查找。空间摆件首次摆放时按需下载模型，缓存后可以离线重开。
 
 ## 亮点组件
 
@@ -23,7 +25,7 @@
 
 ### 空间摆件
 
-在组件库搜索 `3D`，可以找到 [7 张实时三维卡片和 8 个独立空间摆件](docs/3d.md)。卡片能嵌进工作区，摆件则可以单独摆在桌上，绕到背后看，伸手和它互动。
+在组件库搜索 `3D`，可以找到 [8 张实时三维卡片和 10 个独立空间摆件](docs/3d.md)。卡片能嵌进工作区，摆件则可以单独摆在桌上，绕到背后看，伸手和它互动。
 
 [![桌面宠物、悬浮小岛和瓶中天气的模拟触碰回放](docs/media/hero.webp)](https://grzhan.github.io/islets/#3d)
 
@@ -33,10 +35,12 @@
 
 ### 试试这几组搭配
 
+- **让伙伴和发财树住进[浮岛家园](docs/home.md)。** 点「电子宠物」`#82` 的蛋，随机遇见第一只伙伴。和它玩一会儿，再去「发财树」`#109` 浇水，收一颗金果。金币能换玩具，纪念钱能挂成风铃。每个照料日开一朵花，听它们连成曲子，满 28 朵还可以建一座花岛。
 - **把一次专注变成一株植物。** 在「待办清单」`#2` 点任务名，选「设为专注任务」，再去「番茄钟」`#1` 开始计时。完成一轮后，「专注复盘」`#10` 会记下这段时间，「专注花园」`#83` 会长出一株植物。
 - **把星空从卡片带到桌面。** 在「星空盘」`#37` 选城市、拖动时间找行星，再摆出「太阳系」`#116`，拨动轨道，点土星看特写。
-- **在投屏边留一栏早报。** 「今日要闻」`#119` 可以叠加频道、地区和关键词，点书签存到稍后读。旁边配上「天气」`#101` 和[沪深港股、美股、商品或加密货币行情](docs/markets.md)，开工前扫一眼。公开报价可能延迟。
-- **等代码跑完时，去做点别的。** 「AI 任务」`#121` 在 Windows 端开启监测后显示 Codex 和 Antigravity 的会话数，完成时提醒。另有「AI 重置福利」`#120` 汇总公开的额度重置和发卡记录，预测仅供参考。
+- **在投屏边留一栏晨间资讯。** 把「天气」`#101` 和[沪深港股、美股、商品或加密货币行情](docs/markets.md)放在一起，开工前扫一眼。公开报价可能延迟。
+
+4.5.0 也加入了三项此前在网页上预览的组件。用[今日要闻](https://grzhan.github.io/islets/#widget-119)筛选频道、地区和关键词，或打开 [AI 任务](https://grzhan.github.io/islets/#widget-121)和 [AI 重置福利](https://grzhan.github.io/islets/#widget-120)，查看任务提醒和额度重置记录。
 
 [浏览组件清单](docs/widgets.md) · [摆件手势与声音](docs/miniature-audio.md) · [天气与城市](docs/weather.md) · [Windows 浮岛互联](companion/README.md)
 
@@ -44,14 +48,22 @@
 
 目标设备为 **PICO Space Pro**，应用要求 Android API 35 及以上、`arm64-v8a` 和 PICO 空间运行环境。GitHub 版的应用 ID 是 `dev.goldpulse`。本分支供 Vibe Lab 云端打包，使用独立的 `dev.goldpulse.vibelab`，两个版本分别保存数据。
 
-### 已有 APK
+### 在 Vibe Lab 中更新
+
+已经从 Vibe Lab 安装的用户，请在头显的 Vibe Lab 中更新「浮岛 Islets」，保留原来的工作区和设置。GitHub 版和本地调试包无法直接覆盖平台签名的应用。
+
+### 单独安装 GitHub 版
+
+从 [GitHub Releases](https://github.com/grzhan/islets/releases/latest) 下载头显端 **APK**。需要电脑互联时，再下载 **Windows x64 ZIP**。发布页提供 SHA-256 校验值和签名说明。
+
+**从 4.4.1 升级**　10 个空间摆件改为按需下载，升级后首次摆放或恢复窗口时请保持联网。阅读书架、灯塔点灯、二十四点和节奏回声已从组件库下架，如需查阅书架记录，请先在旧版中查看。
 
 在头显上开启开发者模式和 USB 调试。电脑安装 Android SDK Platform-Tools，把 `adb` 加入 PATH。用 USB 连接并在头显里确认调试授权，在 APK 所在目录运行以下命令，把文件名换成你的安装包名称。
 
 ```sh
 adb devices
 # 确认目标设备的状态为 device 后再安装
-adb install -r Islets-debug.apk
+adb install -r Islets-4.5.0-arm64-v8a.apk
 ```
 
 看到 `Success` 后，从头显应用列表打开「浮岛」。首次启动默认显示黄金和 BTC 两张行情卡，可按需关闭。若更新时提示签名不匹配，请使用与旧版签名相同的安装包。**卸载或清除数据会丢失本机记录，浮岛没有云同步。**
@@ -66,7 +78,11 @@ adb install -r Islets-debug.apk
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-macOS 和 Linux 将构建命令换为 `./gradlew :app:assembleDebug`。仓库里的 [Build.cmd](Build.cmd) 使用原开发机的固定路径，其他环境直接使用 Wrapper 即可。
+macOS 和 Linux 将构建命令换为 `./gradlew :app:assembleDebug`。Windows 也可直接运行 [Build.cmd](Build.cmd)，它会调用 Gradle Wrapper 构建调试包。
+
+Debug 默认内置全部摆件。用 `./gradlew :app:assembleRelease` 构建时，111 至 118 号以及 124、125 号空间摆件改为按需下载。只有摆放、恢复已打开的摆件或切换到新款式时才会请求对应的模型。缓存可用时无需重新下载。随手卷尺与 123 号八音盒卡片的资源均已内置。电子宠物、发财树和破壳动画仍可离线使用。
+
+调试按需下载可加 `-PisletsModels=cdn`，需要完整离线包可加 `-PisletsModels=bundled`。Release 输出需要签名后才能安装。替换 GLB 前请阅读[模型发布与缓存](docs/model-delivery.md)。
 
 ### 第一次打开
 
@@ -74,7 +90,7 @@ macOS 和 Linux 将构建命令换为 `./gradlew :app:assembleDebug`。仓库里
 2. 想围着投屏排布卡片，切到「分组模式」，选左侧栏、右侧栏或顶部栏。每组最多 6 张，合计 18 张。摆件独立放置，不占格子。已安装应用提供的日历等组件可从[「Android 组件」](docs/guide.md#android-组件)授权添加。
 3. 用「工作区切换器」`#25` 保存当前组合。独立和分组模式分别保存。浮岛记住组内排版，房间里整扇窗口的位置和角度由 PICO 系统管理。
 
-只有 PC 性能仪表、快捷键面板、局域网投递箱和 AI 任务（`#28` 至 `#30`、`#121`）需要 [Windows 浮岛互联](companion/README.md)。电脑与头显接入同一可信局域网，运行 `Islets-Link.exe`，在头显点「配对电脑」，核对两端的六位数字后在电脑端确认。AI 任务监测和预设快捷键需分别开启。
+**电脑互联**　PC 性能仪表、快捷键面板、局域网投递箱（`#28` 至 `#30`）和 AI 任务（`#121`）需要 [Windows 浮岛互联](companion/README.md)。电脑与头显接入同一可信局域网，解压后运行 `Islets-Link.exe`，在头显点「配对电脑」，核对两端的六位数字后在电脑端确认。预设快捷键需要单独开启。
 
 ## 定制开发
 
@@ -91,12 +107,12 @@ macOS 和 Linux 将构建命令换为 `./gradlew :app:assembleDebug`。仓库里
 
 ### 添加一张离线计数卡
 
-以下示例基于 4.4.1。新编号用 `122`，分类 `5` 对应「实用工具」。编号会写入窗口标识和本机存储，请保留已停用的 `17`、`95`、`97`、`100`。
+用 [v4.4.1 源码](https://github.com/grzhan/islets/tree/v4.4.1) 做一次本地练习。这个版本的组件按编号连续排列，最后一项为 `118`，示例接着用 `119`。4.5.0 已将这个编号用于「今日要闻」，请用下方的独立测试包练习。合入其他版本前，按目标版本的清单分配新编号，避免与已有窗口和本机记录冲突。
 
 **1. 注册组件。** 在 `WidgetIndex.kt` 的 `widgets` 列表末尾追加一项。
 
 ```kotlin
-WidgetSpec(122,"计数器","点按累计次数，随时归零",5,"离线","counter 计次"),
+WidgetSpec(119,"计数器","点按累计次数，随时归零",5,"离线","counter 计次"),
 ```
 
 **2. 添加图标。** [Glyphs.kt](app/src/main/java/dev/goldpulse/Glyphs.kt) 按 `id - 1` 取图标，在 `glyphs` 的路径列表末尾追加这一行，保留旧编号的占位。
@@ -105,10 +121,10 @@ WidgetSpec(122,"计数器","点按累计次数，随时归零",5,"离线","count
 "M4 12H20 M12 4V20",
 ```
 
-**3. 画出数字和按钮。** 在 [Face.kt](app/src/main/java/dev/goldpulse/Face.kt) 的 `Face.render()` 中，紧接 `121->computer()` 添加分支。这里的 `d` 是按组件编号保存的本机记录，`v` 用于临时界面状态。
+**3. 画出数字和按钮。** 在 [Face.kt](app/src/main/java/dev/goldpulse/Face.kt) 的 `Face.render()` 中，紧接 `110->fishTank()` 添加分支。这里的 `d` 是按组件编号保存的本机记录，`v` 用于临时界面状态。
 
 ```kotlin
-122 -> {
+119 -> {
     middle(d.n("count").toString(), 190, size = 64)
     buttons(
         "归零" to { d.set("count" to 0) },
@@ -117,15 +133,15 @@ WidgetSpec(122,"计数器","点按累计次数，随时归零",5,"离线","count
 }
 ```
 
-**4. 验证预览和保存。** 在 `Library.kt` 的 `Pad.example()` 中为 `when(id)` 增加 `122 -> d.set("count" to 7)`。重新构建并安装，搜索 `counter`。预览应显示 7，首次打开应为 0。点「加一」后关闭再打开，确认数字保留，再试试分组和深色模式。
-
-如果组件需要定时刷新或拖动手势，参考 [WidgetHooks.kt](app/src/main/java/dev/goldpulse/WidgetHooks.kt) 的 `Pad.advance()` 和 `InteractiveLayer()`。新增组件后还要同步 [WidgetCheck.kt](app/src/qa/java/dev/goldpulse/WidgetCheck.kt) 的数量和编号断言，本例为 `118` 和 `1..122`，继续排除停用编号。
+**4. 验证预览和保存。** 在 `Library.kt` 的 `Pad.example()` 中为 `when(id)` 增加 `119 -> d.set("count" to 7)`。在 [WidgetCheck.kt](app/src/qa/java/dev/goldpulse/WidgetCheck.kt) 中将 `widgets.size` 和 `widgetsByKey.size` 的预期值都改为 `119`，保留连续编号检查。
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest :app:lintDebug
+.\gradlew.bat -PisletsQa=true :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
-[真机测试与图册生成](docs/testing.md)使用独立的 `dev.goldpulse.qa` 包。它与普通调试包共用 APK 输出路径，安装前注意核对包名。
+[真机测试与图册生成](docs/testing.md)使用独立的 `dev.goldpulse.qa` 包。它与普通调试包共用 APK 输出路径，安装前注意核对包名。安装后搜索 `counter`。预览应显示 7，首次打开应为 0。点「加一」后关闭再打开，确认数字保留，再试试分组和深色模式。
+
+如果组件需要定时刷新或拖动手势，参考 [WidgetHooks.kt](app/src/main/java/dev/goldpulse/WidgetHooks.kt) 的 `Pad.advance()` 和 `InteractiveLayer()`。
 
 网页组件库可以离线运行。[下载离线版](https://github.com/grzhan/islets/archive/refs/heads/gh-pages.zip)，完整解压后打开 `index.html`。已有源码可以直接打开 [docs/index.html](docs/index.html)。更新组件后，运行 `node tools/build-pages.cjs` 重新生成清单和 3D 资源，详见[网页组件库维护指南](tools/pages/README.md)。
 

@@ -9,7 +9,8 @@ import kotlin.math.*
 import kotlin.random.Random
 
 private const val HZ=24000
-internal data class Note(val hz:Double,val ms:Int,val wood:Boolean=false)
+internal data class Note(val hz:Double,val ms:Int,val wood:Boolean=false,val bell:Boolean=false)
+internal data class SoundCue(val atMs:Int,val note:Note)
 internal data class SoundPlan(
     val ocean:Int=0,val rain:Int=0,val wind:Int=0,val crackle:Int=0,
     val bpm:Int=0,val beats:Int=4,val accent:Boolean=true,
@@ -17,7 +18,9 @@ internal data class SoundPlan(
 )
 private val pitches=listOf(261.63,293.66,329.63,349.23,392.0,440.0,493.88,523.25,277.18,311.13,369.99,415.30,466.16)
 internal fun pitch(note:Int)=pitches[note.coerceIn(pitches.indices)]
-private val playback=AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
+private val playback by lazy {
+    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build()
+}
 private data class SynthVoice(val tone:Note,var n:Int=0) {
     val frames=tone.ms*HZ/1000
     val step=2*PI*tone.hz/HZ
@@ -25,6 +28,10 @@ private data class SynthVoice(val tone:Note,var n:Int=0) {
         val phase=n*step
         val p=n.toDouble()/frames
         val envelope=min(1.0,n++/65.0)*(1-p)*(1-p)
+        if(tone.bell){
+            val metal=sin(phase)+.33*sin(phase*2.006)+.21*exp(-9*p)*sin(phase*5.43)
+            return metal*min(1.0,n/24.0)*exp(-4.2*p)*(1-p)*.29
+        }
         return if(tone.wood)(sin(phase)+.41*sin(phase*2.47)+.2*sin(phase*4.17))*envelope*.22
         else (sin(phase)+.23*sin(phase*2)+.11*sin(phase*3))*envelope*.24
     }
@@ -37,8 +44,17 @@ internal class Generator {
     private var high=0.0;private var low=0.0;private var rumble=0.0;private var pop=0.0
     private var n=0L;private var epoch=-1L;private var nextBeat=0L;private var beats=0
     private var nextNote=0;private var loops=0
+    private var cues=emptyList<SoundCue>()
+    private var cueIndex=0
+    private var cueStart=0L
+    private var nextCue=Long.MAX_VALUE
     fun note(v:Note){if(voices.size>11)voices.removeAt(0);voices.add(SynthVoice(v))}
-    val hasNotes get()=voices.isNotEmpty()
+    fun once(score:List<SoundCue>){
+        if(score.isEmpty())return
+        if(score.size==1 && score[0].atMs==0){note(score[0].note);return}
+        cues=score;cueIndex=0;cueStart=n;nextCue=cueStart+cues[0].atMs.toLong()*HZ/1000
+    }
+    val hasNotes get()=voices.isNotEmpty() || cueIndex<cues.size
     fun produce(p:SoundPlan?,out:ShortArray) {
         if(p!=null && p.start!=epoch){n=0;epoch=p.start;nextBeat=0;beats=0;nextNote=0;loops=0}
         val noise=p!=null && (p.ocean+p.rain+p.wind+p.crackle)>0
@@ -46,6 +62,10 @@ internal class Generator {
         val breeze=.5+.19*sin(2*PI*n/HZ/13.1)+.22*cos(2*PI*n/HZ/4.9)
         for(i in out.indices) {
             var x=0.0
+            while(n>=nextCue){
+                note(cues[cueIndex++].note)
+                nextCue=if(cueIndex<cues.size)cueStart+cues[cueIndex].atMs.toLong()*HZ/1000 else Long.MAX_VALUE
+            }
             if(p!=null) {
                 if(p.bpm>0 && n>=nextBeat){
                     note(Note(if(p.accent && beats%p.beats==0)1380.0 else 770.0,76,true))
@@ -85,11 +105,15 @@ internal class Generator {
     }
 }
 internal class SynthPlayer(private val pad:Pad) {
-    private val queue=ConcurrentLinkedQueue<Note>()
+    private val queue=ConcurrentLinkedQueue<List<SoundCue>>()
     @Volatile private var plan:SoundPlan?=null
     private var job:Job?=null
     fun play(s:SoundPlan){plan=s;ensure()}
-    fun hit(t:Note){queue.add(t);ensure()}
+    fun hit(t:Note){once(listOf(SoundCue(0,t)))}
+    fun once(score:List<SoundCue>){
+        if(score.isEmpty() || pad.store.sandbox)return
+        queue.add(score);ensure()
+    }
     fun stop(){queue.clear();plan=null;job?.cancel();job=null}
     private fun ensure() {
         if(pad.store.sandbox || job?.isActive==true)return
@@ -106,7 +130,7 @@ internal class SynthPlayer(private val pad:Pad) {
                         var tail=0
                         track.play()
                         while(isActive) {
-                            while(true)gen.note(queue.poll()?:break)
+                            while(true)gen.once(queue.poll()?:break)
                             if(plan==null && !gen.hasNotes){if(++tail>18)break}else tail=0
                             gen.produce(plan,buf)
                             var pos=0
@@ -118,7 +142,13 @@ internal class SynthPlayer(private val pad:Pad) {
                     }finally {runCatching{track.pause();track.flush()};track.release()}
                 }
             }catch(e:CancellationException){throw e}
-            catch(e:Exception){queue.clear();plan=null;pad.v.set("playing" to false);pad.toast("音频输出不可用")}
+            catch(e:Exception){
+                if(job===coroutineContext[Job]){
+                    queue.clear();plan=null;pad.v.set("playing" to false)
+                    if(pad.id==82 || pad.id==109)pad.stopFlowers()
+                    pad.toast("音频输出不可用")
+                }
+            }
             finally {
                 if(job===coroutineContext[Job]){
                     job=null

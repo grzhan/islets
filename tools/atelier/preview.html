@@ -1,0 +1,207 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:;">
+<title>浮岛 · 八音盒与速写木偶</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#0b1929;color:#fff3cf;font:15px/1.5 "Microsoft YaHei UI",system-ui,sans-serif;--panel:#0b1a29df;--stroke:#d8e9ff3d;--accent:#ffe0a0;--ink:#172634}
+body.day{color:#252f2f;--panel:#fff7e6e0;--stroke:#312d2333;--accent:#144e4a;--ink:#fff9ef}
+canvas{position:fixed;inset:0;display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+header,footer{position:fixed;display:flex;align-items:center;left:0;right:0;justify-content:center;pointer-events:none;gap:1em}
+header{top:24px}footer{bottom:22px}
+section,nav{display:flex;align-items:center;background:var(--panel);backdrop-filter:blur(14px);padding:5px;gap:3px;border:1px solid var(--stroke);border-radius:32px;box-shadow:0 8px 32px #08151914;pointer-events:auto}
+button,select{cursor:pointer;border:none;border-radius:24px;color:inherit;background:none;padding:0 17px;font:inherit;min-height:40px;font-weight:550;transition:background .18s}
+select{font-weight:normal;padding:0 8px}option{background:#f9f7eb;color:#152430}
+button:hover,select:hover{background:#91acbf35}
+button.active,#action{background:var(--accent);color:var(--ink)}
+button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#mark{position:absolute;left:3%;font-size:17px;letter-spacing:3px;display:flex;align-items:center;gap:10px;font-weight:600}
+#hint{position:absolute;right:3%;opacity:.84;font-size:13px;letter-spacing:.03em}
+#lens{font:22px/1 system-ui;display:inline-flex;gap:0;align-items:center;border-left:1px solid var(--stroke);padding-left:6px}#lens button{padding:0;width:39px}
+#reset{font-size:14px}
+#err{position:fixed;inset:42% 5%;text-align:center}
+@media(max-width:780px){#hint,#mark{display:none}header{top:12px}footer{bottom:14px}}
+@media(max-width:490px){button{padding:0 10px;font-size:14px}select,#reset{font-size:13px;padding:0 5px}section{gap:1px}#lens{padding-left:1px}#lens button{width:31px}}
+@media(max-height:520px){header{top:6px}footer{bottom:6px}button,select{min-height:32px;font-size:13px}section,nav{padding:3px}}
+
+[hidden]{display:none!important}
+#editbar{display:none}
+.day #editbar{display:flex;align-items:center;gap:2px}
+.day #hint{letter-spacing:0}
+#editbar button{padding:0 11px;font-size:14px}
+#editbar button:disabled{opacity:.36;cursor:default}
+#editbar button:disabled:hover{background:transparent}
+#editbar button[aria-expanded=true]{background:var(--accent);color:var(--ink)}
+#editbar svg{display:block;width:18px;stroke:currentColor;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+#panel{position:fixed;top:50%;right:24px;transform:translateY(-50%);width:248px;background:var(--panel);color:inherit;border-radius:21px;
+ box-shadow:0 10px 32px #20160d1a;backdrop-filter:blur(17px);border:1px solid var(--stroke);padding:13px 17px 16px}
+#panel>div:first-child,#panel label{display:flex;align-items:center;justify-content:space-between}
+#panel select{font-size:16px;font-weight:650;min-width:90px;max-width:75%}
+#panel button{padding:0 10px;font-size:14px}
+#panel #close{font:21px system-ui;line-height:1}
+#panel label{margin-top:9px;font-size:13px}
+#panel output{font-variant-numeric:tabular-nums;color:var(--accent)}
+#panel input{display:block;accent-color:var(--accent);width:100%;margin:0;height:26px;cursor:pointer;touch-action:none}
+#panel #single{margin-top:9px;background:#144e4a12;min-height:32px;width:100%}
+#tag{position:fixed;pointer-events:none;max-width:140px;padding:5px 12px;border-radius:16px;
+ transform:translate(-50%,-100%);background:#133f3df5;color:#fff9ee;font-size:13px;box-shadow:0 2px 8px #2c362220}
+#pin{position:fixed;pointer-events:none;transform:translate(-50%,-50%);border:2px solid #fffdee;width:13px;height:13px;
+ border-radius:50%;background:#126358;box-shadow:0 0 0 4px #1063584d}
+@media(max-width:960px){
+ .day #hint{display:block;position:absolute;top:calc(100% + 8px);right:auto;font-size:12px;font-weight:500;text-align:center;width:100%}
+ .day #mark{display:none}
+ #panel{right:10px;width:207px;padding:10px 14px}
+}
+@media(max-width:660px){
+ .day footer{bottom:12px}
+ .day footer section{display:grid;grid-template-columns:auto auto auto auto;border-radius:22px;padding:5px 8px}
+ .day footer button,.day footer select{min-height:35px;font-size:13px}
+ .day footer #action{padding:0 12px}
+ #editbar{grid-column:1/-1;grid-row:2;justify-content:space-around;border-top:1px solid var(--stroke);margin-top:2px;padding-top:3px}
+ #panel{width:min(308px,94vw);left:50%;top:auto;bottom:110px;transform:translateX(-50%)}
+ #panel label{margin-top:2px}#panel #single{margin-top:3px}
+}
+@media(max-height:540px){
+ .day #hint{display:none}
+ #panel{bottom:auto;left:auto;right:8px;top:50%;transform:translateY(-50%);width:196px;padding:6px 10px 9px}
+ #panel input{height:21px}#panel label{margin-top:0}
+}
+</style></head><body>
+<canvas aria-label="三维模型，拖动木偶调整姿势，点按关节微调，拖动空白处旋转，滚轮缩放"></canvas>
+<header>
+<div id="mark"><svg width="26" height="26" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="m2 16 7-7 4 4 5-7 8 10-12 7Z M7 16l7 4 7-4"/><circle cx="10" cy="5" r="2"/></svg>浮岛</div>
+<nav aria-label="选择模型"><button id="box" class="active" aria-pressed="true">夜航八音盒</button><button id="man" aria-pressed="false">速写木偶</button></nav>
+<span id="hint">拖动旋转　滚轮缩放</span>
+</header>
+<footer><section><button id="action">上弦播放</button><select id="song" aria-label="选择曲目"><option>星港</option><option>潮汐</option><option>晴空</option></select><select id="pose" aria-label="选择姿势" hidden></select>
+<div id="editbar">
+<button id="fine" aria-controls="panel" aria-expanded="false">关节微调</button>
+<button id="undo" title="撤销 (Ctrl+Z)" aria-label="撤销" disabled><svg viewBox="0 0 24 24"><path d="M9 5 3 11l6 6 M4 11h10a6 6 0 0 1 6 6v2"/></svg></button>
+<button id="redo" title="重做 (Ctrl+Shift+Z)" aria-label="重做" disabled><svg viewBox="0 0 24 24"><path d="m15 5 6 6-6 6 M20 11H10a6 6 0 0 0-6 6v2"/></svg></button>
+<button id="restore" disabled>还原姿势</button>
+</div>
+<span id="lens"><button id="minus" aria-label="缩小">−</button><button id="plus" aria-label="放大">+</button></span><button id="reset">重置视角</button></section></footer>
+<div id="pin" hidden></div><div id="tag" hidden></div>
+<aside id="panel" aria-label="关节微调" hidden>
+<div><select id="joint" aria-label="选择关节"></select><button id="close" aria-label="关闭微调">×</button></div>
+<div id="sliders"></div><button id="single">还原这个关节</button>
+</aside>
+<div id="err" hidden></div>
+<script>
+window.onerror=e=>{document.getElementById('err').hidden=false;document.getElementById('err').textContent='无法显示三维模型，请使用开启硬件加速的浏览器。'}
+/* __LICENSE__ */
+__SCRIPTS__
+</script>
+<script>
+const $=name=>document.getElementById(name),canvas=document.querySelector('canvas');
+const joints=__JOINTS__,names=__NAMES__,poses=__POSES__,scores=__SCORES__;
+names.forEach((name,i)=>$('pose').add(new Option(name,i)));$('pose').value=8;
+const gl=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'low-power',stencil:false});
+gl.shadowMap.enabled=true;gl.shadowMap.type=THREE.PCFShadowMap;
+const objects=new Map();
+function get(id){
+ if(objects.has(id))return objects.get(id);
+ const s=studio(THREE,id,false,{frozen:false,step:320,playing:false});
+ const {target,span}=s.softShadow,l=s.scene.children.find(o=>o.isDirectionalLight);
+ l.castShadow=true;l.shadow.mapSize.set(1536,1536);
+ Object.assign(l.shadow.camera,{left:-span,right:span,bottom:-span,top:span,near:.08,far:24});
+ l.shadow.camera.updateProjectionMatrix();l.shadow.normalBias=.004;l.shadow.bias=-.0001;
+ l.target.position.set(...target);l.position.add(l.target.position);s.scene.add(l.target);
+ s.root.traverse(o=>{if(o.isMesh&&o.material.isMeshPhongMaterial&&!o.material.transparent)o.receiveShadow=o.castShadow=true});
+ s.prepareGL(gl);objects.set(id,s);return s
+}
+let figure=false,scene=get(124),raf=0,playing=false,audio=null,source=null,startAt=0,zoom=1;
+function paint(){
+ raf=0;
+ const margin=Math.min(innerHeight<520?48:figure&&innerWidth<=660?108:innerWidth<780?72:86,innerHeight*.23);
+ // Keep the figure clear of the fine adjustments, including a bottom
+ // sheet on narrow screens. Pointer rays and rendering use one camera.
+ let right=0,bottom=margin;
+ if(figure&&!$('panel').hidden){
+   const panel=$('panel').getBoundingClientRect();
+   if(innerWidth<=660&&innerHeight>540)bottom=innerHeight-panel.top+4;
+   else right=innerWidth-panel.left+4
+ }
+ const height=Math.max(80,innerHeight-margin-bottom);
+ scene.view.aspect=Math.max(64,innerWidth-right)/height;
+ scene.camera.zoom=zoom*height/innerHeight;
+ scene.camera.setViewOffset(innerWidth,innerHeight,right/2,(bottom-margin)/2,innerWidth,innerHeight);
+ let beat=0;
+ if(playing){
+   beat=Math.max(0,(audio.currentTime-startAt)/.32);
+   if(beat>=64)stop()
+ }
+ if(!figure){
+   Object.assign(scene.state,{beat,playing,notes:scores[$('song').selectedIndex]});
+   scene.sync(scene.state);
+ }
+ scene.draw(0,0);
+ gl.render(scene.scene,scene.camera);
+ if(figure)editor.overlay();
+ if(playing)request()
+}
+function request(){if(!raf)raf=requestAnimationFrame(paint)}
+function resize(){
+ const scale=Math.min(2,devicePixelRatio*1.32,Math.sqrt(3600000/innerWidth/innerHeight));
+ gl.setPixelRatio(scale);gl.setSize(innerWidth,innerHeight);request()
+}
+function stop(){
+ if(source){source.stop();source=null}playing=false;
+ $('action').textContent=figure?'下一姿势':'上弦播放';request()
+}
+function play(){
+ stop();
+ if(!audio)audio=new AudioContext();
+ audio.resume();
+ const score=scores[$('song').selectedIndex],rate=24000;
+ const clip=audio.createBuffer(1,Math.round(rate*(.32*63+1.36)),rate),out=clip.getChannelData(0);
+ for(let i=0;i<64;i++){
+   const h=[261.63,293.66,329.63,349.23,392,440,493.88,523.25][score[i%16]]*2;
+   const step=2*Math.PI*h/rate;
+   for(let n=0;n<32640;n++){
+     const a=n*step,p=n/32640;
+     const metal=Math.sin(a)+.33*Math.sin(2.006*a)+.21*Math.exp(-9*p)*Math.sin(a*5.43);
+     out[7680*i+n]+=metal*Math.min(1,(n+1)/24)*Math.exp(-4.2*p)*(1-p)*.29
+   }
+ }
+ source=audio.createBufferSource();source.buffer=clip;source.connect(audio.destination);
+ startAt=audio.currentTime+.04;source.start(startAt);playing=true;$('action').textContent='停止播放';request()
+}
+__EDITOR__
+const editor=poseEditor();
+function reset(){zoom=1;scene.view.yaw=scene.view.pitch=0;scene.fit?.();request()}
+function openModel(isFigure){
+ if(isFigure===figure)return;
+ editor.leave();figure=isFigure;stop();scene=get(figure?125:124);
+ document.body.classList.toggle('day',figure);
+ for(const id of ['box','man']){
+   const active=figure===(id==='man');
+   $(id).classList.toggle('active',active);$(id).setAttribute('aria-pressed',String(active))
+ }
+ $('pose').hidden=!figure;$('song').hidden=figure;
+ $('hint').textContent=figure?'拖动身体摆姿势　点按微调　拖空白处旋转':'拖动旋转　滚轮缩放';
+ if(figure)editor.open();
+ reset()
+}
+$('box').onclick=()=>openModel(false);$('man').onclick=()=>openModel(true);
+$('pose').onchange=()=>editor.preset(+$('pose').value);
+$('song').onchange=()=>playing?play():request();
+$('reset').onclick=reset;
+function action(){
+ if(figure)editor.next();
+ else if(playing)stop();else play()
+}
+$('action').onclick=action;
+function magnify(s){zoom=Math.min(2.8,Math.max(.64,zoom*s));request()}
+$('plus').onclick=()=>magnify(1.17);$('minus').onclick=()=>magnify(1/1.17);
+canvas.onwheel=e=>{e.preventDefault();magnify(Math.exp(-.0012*e.deltaY))};
+onkeydown=e=>{
+ if(figure&&editor.key(e))return;
+ if(e.target!==document.body)return;
+ if(e.key===' ')action();
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){scene.view.yaw+=e.key==='ArrowLeft'?-.2:.2;request()}
+ if(e.key==='Escape')reset()
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden){editor.finish(true);stop()}});
+if(location.pathname.endsWith('Islets-Pose.html')||location.hash==='#pose')openModel(true);
+onresize=resize;resize();
+</script></body></html>

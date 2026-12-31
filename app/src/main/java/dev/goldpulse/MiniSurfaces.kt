@@ -132,6 +132,30 @@ internal class MiniSurfaces(
                     }
                 }
             }
+            124->{
+                bind("",Clockwork,0,box(3.09f,.69f,2.02f,y=.397f),
+                    box(2.99f,.78f,.29f,y=1.12f,z=-1.008f),
+                    box(2.96f,.833f,.29f,y=1.925f,z=-1.164f),
+                    sphere(.566f,-.72f,1.19f,.045f),sphere(.317f,-.72f,1.724f,.045f),
+                    box(1.27f,.561f,.629f,.65f,1.077f,.042f))
+                bind("Winder",Clockwork,1,sphere(.267f,.433f))
+            }
+            125->{
+                PoseRig.joints.forEachIndexed { i,name->
+                    val shape=when(i){
+                        0->box(1.24f,.16f,1.24f,y=.075f)
+                        1->box(.42f,.644f,.36f,y=.296f)
+                        2->sphere(.199f,y=.209f)
+                        3,5->box(.215f,.47f,.215f,y=-.19f)
+                        4,6->box(.182f,.397f,.18f,y=-.164f)
+                        7,9->box(.25f,.63f,.26f,y=-.294f)
+                        8,10->box(.217f,.567f,.21f,y=-.24f)
+                        11,12->box(.159f,.29f,.193f,y=-.103f)
+                        else->box(.208f,.19f,.424f,y=-.048f,z=.102f)
+                    }
+                    bind(name,Joint,i,shape)
+                }
+            }
             118->{
                 bind("Puffin",Puffin,0,sphere(.156f,y=.193f,z=.016f),
                     sphere(.134f,y=.28f,z=.076f),box(.279f,.121f,.262f,y=.061f,z=.009f))
