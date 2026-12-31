@@ -204,6 +204,7 @@ class IsletsApp : Application() {
         Log.i("Islets","Restoring $selected")
         external.reload()
         launch {
+            Stage(id="Measure"){PicoTheme { MeasureStage(this@IsletsApp) }}
             DefaultWindowContainer { PicoTheme { Hub(this@IsletsApp,fixed(900,568)) } }
             WindowContainer(
                 id=MINI,form=Form.Volumetric,defaultSize=WindowContainerSize(width=620.dp,height=584.dp,depth=550.dp),
@@ -217,7 +218,7 @@ class IsletsApp : Application() {
                 }
             ) {
                 val id=bundle?.getInt("miniature",0)?:0
-                if(id in 111..118) PicoTheme {
+                if(widgetsById[id]?.volume==true) PicoTheme {
                     MiniatureWindow(this@IsletsApp,id,Modifier.windowConstraints(
                         minWidth=620.dp,maxWidth=620.dp,minHeight=584.dp,maxHeight=584.dp,
                         minDepth=550.dp,maxDepth=550.dp))

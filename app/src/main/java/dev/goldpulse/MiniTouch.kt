@@ -5,7 +5,7 @@ import kotlin.math.*
 // Coordinates below are in the GLB root's space (Y up, +Z toward the viewer).
 // A hit belongs to the part touched on entry, even while its joint moves.
 internal enum class TouchPart {
-    Coals, Skewer, Glass, Leaves, Pond, Earth, Moon, Bottle, Vane, Beacon, Water, Planet, Pet, Belly, Paw, Tail, Wing, Sails, Falls, Island, Puffin, Citrus, Basket, Aircraft
+    Coals, Skewer, Glass, Leaves, Pond, Earth, Moon, Bottle, Vane, Beacon, Water, Planet, Pet, Belly, Paw, Tail, Wing, Sails, Falls, Island, Puffin, Citrus, Basket, Aircraft, Joint, Clockwork
 }
 internal data class TouchZone(val part:TouchPart,val index:Int=0)
 internal data class Tip(val x:Float,val y:Float,val z:Float) {
@@ -80,7 +80,9 @@ internal class MiniTouch(val metersPerUnit:Float) {
     val dial=Flywheel(2.31f,226f)
     private var selected:Flywheel?=null
     private var moving=false
-    val running get()=pressed || release<4.5f || moving
+    // Pose edits and winding have no trailing contact effects. Music drives its own clock.
+    val running get()=pressed || moving ||
+        (zone.part!=TouchPart.Joint && zone.part!=TouchPart.Clockwork && release<4.5f)
 
     fun owns(pointer:Long)=pointer==owner
     fun begin(pointer:Long,hit:TouchZone,p:Tip,time:Long,zoom:Boolean=false,surface:Tip?=null):Boolean {

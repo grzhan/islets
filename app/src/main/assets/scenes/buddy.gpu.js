@@ -5,8 +5,10 @@ gpuPipelines[82]=s=>({
    const hue=[0x8fd2da,0xffb7a1,0x9caaec,0xeab8ed][s.state.skin??[0,3,1,2,0][s.state.species||0]];
    extra.set(s.color(hue).convertLinearToSRGB().toArray());
    extra[3]=s.buddy.position.y-.254;
+   extra[4]=s.state.skyStyle||0;
+   extra[5]=s.hatching?.age??-1;
  },
- geometry:`
+ geometry:homeSky(true)+(s.hatching?hatchSky(true):'')+`
    fn seed2(st:vec2f)->f32{
      var p=fract(st.xyx*vec3f(.1031,.1030,.0973));
      p+=dot(p,p.yzx+33.33);
@@ -89,6 +91,8 @@ gpuPipelines[82]=s=>({
    let shadows=vec2f(p.x*f.clock.y*.814,uv.y-.089);
    col=mix(ground*(1.-.58*exp(-34.*dot(shadows,shadows))),col,hill);
    col-=.066*dot(p,p);
+   col=homeSky(col,uv,f.clock.y,f.clock.x,f.extra[1].x);
+   ${s.hatching?'col=hatchSky(col,uv,f.clock.y,f.extra[1].y);':''}
    return vec4f(col,1.);
  `
 });

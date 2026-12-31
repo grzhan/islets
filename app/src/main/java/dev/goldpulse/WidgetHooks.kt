@@ -16,9 +16,11 @@ internal fun Pad.onVisible() {
         pause={synth.stop();v.set("playing" to false,"recording" to false)}
         release={synth.stop()}
     }
+    if(id==123){pause={stopChime()};release={stopChime()}}
+    if(id==82 || id==109)pause={stopFlowers(includeChime=true)}
 }
 internal fun Pad.advance(ms:Long):Long {
-    if(id in listOf(1,10,82,83))syncTomato(ms)
+    if(id in listOf(1,10,82,83,109))syncTomato(ms)
     if(id==6 && d.l("end")>0 && ms>=d.l("end") && d.l("warn")!=d.l("end")) {
         d.set("warn" to d.l("end"));beep()
     }
@@ -39,9 +41,10 @@ internal fun Pad.advance(ms:Long):Long {
         71->if(d.count("files")>1 && !d.b("locked"))1000 else 30000
         72,76,78,79->if(v.b("playing") || v.b("recording") || ms-v.l("pressed") in 0..300)75 else 30000
         73->5000
-        74,75,109,110->30000
+        123->if(v.b("playing"))100 else 30000
+        74,75,110->30000
         81->if(ms-v.l("toss")<520)48 else 30000
-        82->if(ms-v.l("happy") in 0..2700)2800-(ms-v.l("happy")) else 30000
+        82,109->if(ms-v.l("happy") in 0..2700)2800-(ms-v.l("happy")) else 30000
         84->if(d.l("until")>=ms)1000 else 30000
         85->if(ms-v.l("last")<2000)65 else 30000
         87->if(ms-v.l("spin")<2250)46 else 30000

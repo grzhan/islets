@@ -1,6 +1,114 @@
 // Coordinates are right handed, Y up. Named pivots survive both the WebGL
 // draw-call merge and the offline glTF bake for the native spatial containers.
 const scenes = Object.create(null);
+// Matching sky shaders for the two home cards. Preserve the original terrain
+// and floor in the lower part of the frame, even with a theme equipped.
+function homeSky(wgsl){
+ const body=`
+   if(style<.5){return base;}
+   vec2 st=vec2((uv.x-.5)*ratio,uv.y);
+   float y=uv.y;
+   vec3 night=mix(vec3(.19,.26,.52),vec3(.035,.052,.186),smoothstep(.24,1.,y));
+   vec2 field=st*29.;
+   vec2 cell=floor(field);
+   float noise=fract(sin(dot(cell,vec2(35.71,93.567)))*315.43);
+   float shine=.5+.5*cos(1.23*t+79.*noise);
+   float radius=length(fract(field)-vec2(.5));
+   float stars=step(.886,noise)*(.37+.63*shine)*(1.-smoothstep(.0,.09+.053*noise,radius));
+   night+=stars*vec3(.99,.91,.73);
+   if(style<1.5){
+     vec2 offset=vec2((uv.x-.232)*ratio,y-.789);
+     float r=length(offset);
+     float crescent=smoothstep(.071,.076,length(offset-vec2(.032,.017)))*(1.-smoothstep(.069,.074,r));
+     vec3 sky=night+vec3(.23,.15,.08)*exp(-14.*r)+vec3(.98,.83,.56)*crescent;
+     return mix(base*vec3(.54,.64,.84),sky,smoothstep(.18,.51,y));
+   }
+   if(style<2.5){
+     vec3 pink=mix(vec3(1.,.899,.789),vec3(.987,.64,.747),smoothstep(.34,.96,y));
+     float light=exp(-8.*length(st-vec2(-.284,.766)));
+     return mix(base*vec3(1.,.97,.924),pink+vec3(.11,.34,.28)*light,smoothstep(.27,.81,y));
+   }
+   float x=st.x;
+   float arc=y-.647-.093*sin(6.*x+.38*t)-.045*sin(11.3*x-.227*t);
+   float ray=.626+.197*sin(119.*x+1.55*t)+.13*sin(211.*x+.95*t);
+   float glow=exp(-abs(arc)*7.4)*(.23+.77*smoothstep(-.051,.01,arc));
+   float wave=.5+.5*sin(5.63*x+.88*t+2.36*y);
+   vec3 aurora=mix(vec3(.483,.23,.994),vec3(.059,.977,.756),wave);
+   vec3 polar=night*vec3(.571,.72,.881)+aurora*glow*ray;
+   return mix(base*vec3(.52,.63,.777),polar,smoothstep(.13,.493,y));
+ `;
+ if(!wgsl)return 'vec3 homeSky(vec3 base,vec2 uv,float ratio,float t,float style){'+body+'}';
+ return 'fn homeSky(base:vec3f,uv:vec2f,ratio:f32,t:f32,style:f32)->vec3f{'+body
+   .replace(/\b(float|vec2|vec3) (\w+)=/g,'var $2=').replace(/\bvec([23])\(/g,'vec$1f(')+'}';
+}
+
+// This small lantern stays beside the main model as the player turns it.
+// The written wish never leaves native storage or enters the scene page.
+function homeAtmosphere(k,tree){
+ const {camera,root,state,view,group,oval,ring,turn,stick,sin,cos,PI,tau,rgb,patch,smoothJoin,pow,max}=k;
+ const lamp=group(root,'WishLantern');
+ lamp.userData.skipShadow=true;
+ const silk=0xf14622,brass=0xffbc45;
+ stick(lamp,[0,.18,0],[0,.947,0],.009,.009,brass,3);
+ // A single fluted silk shell. Its ribs and gilded trim follow the profile
+ // exactly, so swaying never exposes gaps or intersections.
+ const radius=q=>.091+.107*pow(max(0,1-q*q),.727);
+ const paper=patch(lamp,80,28,(u,v)=>{
+   const a=u*tau,q=2*v-1,rib=.5+.5*cos(10*a);
+   const r=radius(q)-.009*pow(rib,3)*(1-q*q);
+   const w=pow(1-q*q,1.48)*(.175+.49*(1-rib)+.31*max(0,cos(a+.426)));
+   const col=rgb(0x991021,0xff5c20,.16+.82*(1-q*q));
+   col.lerp(k.color(0xffdd6a),w*w*.85);
+   return [r*sin(a),q*.153,r*cos(a),col]
+ },0xffffff,2);
+ smoothJoin(paper,80,28);
+ for(const j of [-1,1]){
+   const cap=turn(lamp,0,.153*j,0,[[.107,-.005],[.114,.002],[.11,.014],[.083,.019],[.072,.034],[0,.038]],brass,3,28);
+   if(j<0)cap.rotation.x=PI;
+   ring(lamp,0,.099*j,0,radius(.099/.153),.006,0xffdb74,3,48);
+   ring(lamp,0,.117*j,0,radius(.117/.153),.004,brass,3,48)
+ }
+ oval(lamp,0,-.213,0,.036,.035,.036,brass,3,14);
+ for(let i=0;i<8;i++){
+   const a=i*PI/4;
+   stick(lamp,[.014*sin(a),-.228,.014*cos(a)],[.036*sin(a),-.365+.012*cos(3*a),.036*cos(a)],.012,.009,i%2?silk:0xd9232c,1,7)
+ }
+ ring(lamp,0,-.253,0,.025,.007,brass,3,14);
+ const petals=Array.from({length:17},(_,i)=>{
+   const p=group(root,'Blossom'+i);
+   p.userData.skipShadow=true;
+   for(const j of [-1,1]){
+     oval(p,.013*j,0,0,.024,.047,.009,i%3?0xff95ac:0xffd1de,1,9).rotation.z=-.371*j
+   }
+   return p
+ });
+ const scale=tree?1.37:1;
+ const horizon=state.horizon?isleHorizon(k,state.horizon):null;
+ function place(p,x,y,depth){
+   const span=Math.tan(camera.fov*PI/360)*depth;
+   p.position.set(x*span*view.aspect,y*span,-depth).applyQuaternion(camera.quaternion).add(camera.position);
+   p.quaternion.copy(camera.quaternion)
+ }
+ return t=>{
+   horizon?.(t);
+   lamp.visible=!!state.lantern;
+   if(lamp.visible){
+     place(lamp,.768+.027*sin(t*1.3),.644+.026*cos(t*1.63),tree?6.47:3.99);
+     lamp.scale.setScalar(scale);
+     lamp.rotateZ(.095*sin(t*1.27))
+   }
+   for(const [i,p] of petals.entries()){
+     p.visible=state.skyStyle===2;
+     if(!p.visible)continue;
+     const drift=(t*(.087+.011*(i%4))+i*.618034)%1;
+     const x=-.97+1.94*(i*.381966%1)+.12*sin(i+t*.916)+.21*drift;
+     place(p,x,1.1-2.2*drift,tree?7+i%5:4+i%4);
+     p.scale.setScalar(scale*(.67+.151*(i%5)));
+     p.rotateZ(t*1.84+i);p.rotateX(t*3.281+i*.98)
+   }
+ }
+}
+
 function studio(T,id,volume,initial={}) {
   let seed=id*4591+523;
   const rnd=()=>{ seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296 };
@@ -11,6 +119,8 @@ function studio(T,id,volume,initial={}) {
   const scene=new T.Scene(), root=new T.Group();
   scene.add(root);
   const camera=new T.PerspectiveCamera(36,2,.025,130);
+  // Some interactive scenes use the same engraved surface charts as the native bake.
+  const useCharts=volume||scenes[id].engraved;
   const state={...initial}, view={yaw:0,pitch:0,zoom:1,aspect:2,drag:0,time:0};
   function group(parent=root,name='',x=0,y=0,z=0){
     const g=new T.Group();g.name=name;parent.add(g);g.position.set(x,y,z);return g
@@ -155,7 +265,7 @@ function studio(T,id,volume,initial={}) {
     const g=new T.BufferGeometry();
     g.setIndex(new T.BufferAttribute(idx,1));
     g.setAttribute('position',new T.BufferAttribute(xyz,3));
-    if(volume)g.userData.grid=[J+1,I+1];
+    if(useCharts)g.userData.grid=[J+1,I+1];
     g.setAttribute('uv',new T.BufferAttribute(uv,2));
     g.computeVertexNormals();
     const m=mesh(parent,g,c,k);
@@ -413,13 +523,13 @@ function studio(T,id,volume,initial={}) {
       const paint=new Float32Array(xyz.length),indices=b.vertices>65535?new Uint32Array(b.indices):new Uint16Array(b.indices);
       const uv=k===7||k===10||k===11||k===12?new Float32Array(b.vertices*2):null;
       const geo=new T.BufferGeometry();
-      if(volume)geo.userData.charts=[];
+      if(useCharts)geo.userData.charts=[];
       let base=0,offset=0;
       for(const m of b.meshes){
         const g=m.geometry,attr=g.attributes,{position,color:colors}=attr;
         const col=m.material.color,idx=g.index;
         mat.multiplyMatrices(inv,m.matrixWorld);norm.getNormalMatrix(mat);
-        if(volume)charts(g,base,geo.userData.charts);
+        if(useCharts)charts(g,base,geo.userData.charts);
         for(let i=0;i<position.count;i++){
           const j=(base+i)*3;
           if(uv&&attr.uv){
@@ -450,7 +560,7 @@ function studio(T,id,volume,initial={}) {
       if(uv)geo.setAttribute('uv',new T.BufferAttribute(uv,2));
       const materialCopy=material(0xffffff,k).clone();
       materialCopy.vertexColors=true;
-      if(volume&&typeof window!=='undefined')emboss(geo,materialCopy,geo.userData.charts);
+      if(useCharts&&typeof window!=='undefined')emboss(geo,materialCopy,geo.userData.charts);
       const merged=mesh(node,geo,materialCopy);
       merged.userData.baked=true
     }

@@ -8,6 +8,23 @@ class MiniTouchTest {
     private val p=Tip(0f,0f,1.26f)
     private val input=MiniTouch(.1f)
 
+    @Test fun deskContactsStopOnReleaseOrTrackingLoss() {
+        for(part in listOf(TouchPart.Joint,TouchPart.Clockwork)){
+            val zone=TouchZone(part)
+            assertTrue(input.begin(7L,zone,p,10))
+            assertTrue(input.running)
+            assertTrue(input.move(7L,p.copy(x=.10f),60))
+            assertFalse(input.end(7L,70))
+            assertFalse(input.running)
+            assertTrue(input.begin(7L,zone,p,90))
+            input.step(.02f,1400)
+            assertFalse(input.running)
+        }
+        assertTrue(input.begin(7L,TouchZone(TouchPart.Pond),p,1500))
+        assertTrue(input.end(7L,1510))
+        assertTrue(input.running)
+    }
+
     @Test fun tapUsesPhysicalDistanceAndMonotonicDuration() {
         for(scale in listOf(.033f,.04f,.08f,.114f)){
             val h=MiniTouch(scale)

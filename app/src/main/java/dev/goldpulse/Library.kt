@@ -42,7 +42,7 @@ private fun Art.libraryTile(shop:Workshop,w:WidgetSpec,x:Int,y:Int,showPreview:B
             g.drawBitmap(legacy(),Rect(left*2,top*2,(left+THUMB_W)*2,(top+THUMB_H)*2),RectF(10f,18f,160f,127f),Paint(Paint.FILTER_BITMAP_FLAG))
             g.restore()
         }else demo(shop,w,10,16,150)
-        fitText(if(w.volume)"立体窗口" else if(w.id in sceneIds)"3D" else w.requirement,171f,37f,60f,14f,accent,610)
+        fitText(if(w.remoteModel)"按需下载" else if(w.volume)"立体窗口" else if(w.id in sceneIds)"3D" else w.requirement,171f,37f,60f,14f,accent,610)
         val name=wrapLines(w.title,100,17)
         name.take(2).forEachIndexed { i,s->fitText(s,170f,if(name.size==1)76f else 64f+i*21,102f,17.5f,colors.primaryText,660) }
     }else {
@@ -51,7 +51,11 @@ private fun Art.libraryTile(shop:Workshop,w:WidgetSpec,x:Int,y:Int,showPreview:B
         fitText(w.title,66f,41f,157f,20f,colors.primaryText,670)
         val lines=wrapLines(w.description.trimEnd('。'),242,15)
         for((j,s)in lines.take(2).withIndex())fitText(s,17f,77f+j*20,246f,15f,colors.secondaryText,510)
-        val kind=if(w.requirement=="离线")shelves[w.category] else w.requirement
+        val kind=when{
+            w.remoteModel->"按需下载"
+            w.requirement=="离线"->shelves[w.category]
+            else->w.requirement
+        }
         fitText(w.id.toString().padStart(2,'0')+"   /   "+kind,17f,127f,147f,14f,accent,610)
     }
     val saved=w.key in shop.favorites
@@ -120,13 +124,19 @@ internal fun libraryArt(shop:Workshop,theme:Palette=shop.app.colors,gr:Groups=sh
         rect(588f,100f,67f,67f,22f,fade(accent,32))
         glyph(w.id,621.5f,133.5f,38f,accent)
         fitText(w.title,588f,213f,286f,27f,colors.primaryText,740)
-        text(w.requirement+"    /    "+if(w.volume)"立体窗口" else mode,588f,248f,16f,accent,610)
+        val requirement=if(w.remoteModel)"首次联网" else w.requirement
+        text(requirement+"    /    "+if(w.volume)"立体窗口" else mode,588f,248f,16f,accent,610)
         wrapLines(w.description,279,19).take(4).forEachIndexed { i,s->
             fitText(s,588f,292f+i*28,282f,19f,colors.secondaryText)
         }
         if(w.volume){
             val placed=shop.inUse(w)
-            text("独立摆放，不占分组位置",588f,429f,16f,colors.secondaryText,540)
+            val tip=when {
+                !w.remoteModel->"独立摆放，不占分组位置"
+                w.id==113 || w.id==117->"每款单独下载，缓存后可离线用"
+                else->"首次摆放时下载，缓存后可离线用"
+            }
+            text(tip,588f,429f,16f,colors.secondaryText,540)
             libraryButton("use/$detail",if(placed)"收起摆件" else "＋  摆放到空间",582,450,293,!placed,57,19)
         }else if(gr.enabled) {
             val owner=gr.owner(w.key)

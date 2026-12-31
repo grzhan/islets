@@ -34,8 +34,8 @@ class WidgetCheck:android.app.Instrumentation() {
             var last="starting"
             try {
                 val s=Workshop(app,true)
-                check(widgets.size==117 && widgetsByKey.size==widgets.size)
-                check(widgets.map{it.id}==(1..121).filterNot{it in setOf(17,95,97,100)})
+                check(widgets.size==121 && widgetsByKey.size==widgets.size)
+                check(widgets.map{it.id}==(1..125).filterNot{it in setOf(17,95,97,100)})
                 widgets.forEach { w->check(spec(w.id)==w && w.matches(w.title)) }
                 check(spec(2).matches("Todo"))
                 check(widgets.count{it.requirement=="电脑配合"}==4)
@@ -90,10 +90,15 @@ class WidgetCheck:android.app.Instrumentation() {
                     "railChecks"->railChecks(app,folder)
                     "railWindows"->checkRailWindows(app,folder)
                     "sound"->soundChecks(app,folder)
+                    "home"->homeChecks(app,palette){name,art->validate(art);write(name,art)}
+                    "homeReopen"->homeReopenChecks(app)
+                    "homeLife"->File(folder,"homeLife.txt").writeText(homeLifeChecks(app))
                     "scenes"->sceneChecks(app,folder,start,palette)
                     "renderBench"->sceneChecks(app,folder,start,palette,true)
                     "miniPrepare"->miniPrepare(app,start,end,dark)
                     "mini"->miniCheck(app,folder,start,end)
+                    "miniRecovery"->miniCheck(app,folder,start,end,recovery=true)
+                    "miniCache"->miniCacheChecks(app,folder)
                     "library"->{
                         write("home",hubArt(app,now,true,palette))
                         write("library",libraryArt(s,palette))
@@ -139,6 +144,7 @@ class WidgetCheck:android.app.Instrumentation() {
                         }
                     }
                     "audio"->withContext(Dispatchers.Default){
+                        homeAudioChecks(folder)
                         for(plan in listOf(SoundPlan(ocean=88),SoundPlan(rain=68),SoundPlan(wind=85),SoundPlan(crackle=60),SoundPlan(bpm=120),SoundPlan(notes=listOf(0 to 1,420 to 4),length=950))){
                             val gen=Generator()
                             val sound=ShortArray(48000)

@@ -9,7 +9,7 @@ import kotlinx.coroutines.*
 import java.io.File
 
 internal fun miniPrepare(app:IsletsApp,start:Int,end:Int,grouped:Boolean){
-    check(app.packageName.endsWith(".qa") && start in 111..118 && end in start..118)
+    check(app.packageName.endsWith(".qa") && start<=end && (start..end).all {widgetsById[it]?.volume==true})
     check(app.getSharedPreferences("groups",0).edit().clear().putBoolean("mode",grouped)
         .putBoolean("initialized",true).putBoolean("showTop",false).commit())
     check(app.getSharedPreferences("islands",0).edit().putStringSet("open",emptySet()).commit())
@@ -18,8 +18,9 @@ internal fun miniPrepare(app:IsletsApp,start:Int,end:Int,grouped:Boolean){
         .putStringSet("open",(start..end).map{it.toString()}.toSet()).commit())
 }
 
-internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
-    check(app.packageName.endsWith(".qa") && start in 111..118 && end in start..118)
+internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int,recovery:Boolean=false) {
+    check(app.packageName.endsWith(".qa") && start<=end && (start..end).all {widgetsById[it]?.volume==true})
+    if(recovery)check(BuildConfig.REMOTE_MODELS && start in setOf(113,117))
     val ids=start..end
     val report=File(folder,"mini$start.txt").apply {writeText("")}
     fun log(msg:String){report.appendText(msg+"\n");Log.i("WidgetCheck",msg)}
@@ -56,6 +57,7 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
             val session=checkNotNull(toys.sessions[i])
             // Model decoding can complete before the first choreographer
             // callback after standby. Check a real tick, not just load().
+            if(i>=124)repeat(3){session.draw(session.clock)}
             withTimeout(7400){
                 while(toys.active(i) && session.frames<3)delay(42)
             }
@@ -63,7 +65,7 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
             val rig=checkNotNull(session.rig)
             val part=when(i){
                 111->"Flame0";112->"Swimmer0";113->"Crown0";114->"Globe"
-                115->"Bottle";116->"Orbit3";117->"Body";else->"Mill"
+                115->"Bottle";116->"Orbit3";117->"Body";124->"Drum";125->"Plinth";else->"Mill"
             }
             val node=rig.findEntity(part)
             if(node==null)log("missing $part, got "+rig.getChildren().map{it.getName()})
@@ -271,11 +273,36 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
                     part("StarTip0")
                 }
             }
-            verifyContacts(toy,::log)
+            when(i){
+                124->{
+                    val player=checkNotNull(toy.sound)
+                    check(player.v.b("playing"))
+                    part("Winder");part("Turntable");part("Tine7");part("Pin15")
+                    part("GearPinion");part("GearCrown");part("GearSmall");part("Sailboat")
+                    check(toy.surfaces?.count==2)
+                    player.stopChime()
+                }
+                125->{
+                    PoseRig.joints.forEach {part(it)}
+                    check(toy.surfaces?.count==PoseRig.joints.size)
+                    val hand=checkNotNull(toy.surfaces)
+                    val arm=part("LArm")
+                    val p=Tip(-.4f,2.1f,0f)
+                    check(toy.sample(7,arm,hand.view(p),1000L,true))
+                    check(toy.sample(7,arm,hand.view(p.copy(x=-.7f)),1060L,false))
+                    toy.letGo(7,1070L)
+                    check(!toy.touching)
+                    check(checkNotNull(toy.pose).z[3]<-16f)
+                    check(toy.d.s("joints")==toy.pose.encode())
+                    toy.nextPose(0)
+                }
+                else->verifyContacts(toy,::log)
+            }
             toy.clock=old+4f
             if(i==117 || i==113) {
                 val count=if(i==117)5 else 4
                 toy.playing=false
+                if(recovery)verifyVariantRecovery(app,toy,::log)
                 val first=toy.variant
                 val rounds=when{
                     start!=end->1
@@ -299,7 +326,12 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
                     val cycle=if(i==113)listOf(2,0,1,3) else (0 until count).toList()
                     val next=cycle[(cycle.indexOf(toy.variant)+1)%count]
                     toy.nextVariant()
-                    withTimeout(34000){while(!toy.ready || toy.rig===oldRig || toy.variantLoaded!=next)delay(86)}
+                    withTimeout(if(BuildConfig.REMOTE_MODELS)76000L else 34000L){
+                        while(!toy.ready || toy.rig===oldRig || toy.variantLoaded!=next){
+                            check(!toy.failed){toy.summary}
+                            delay(86)
+                        }
+                    }
                     delay(120)
                     check(toy.attachment!=null && toy.rig!=null)
                     val name=if(i==117)"Body" else "Crown0"
@@ -346,7 +378,8 @@ internal suspend fun miniCheck(app:IsletsApp,folder:File,start:Int,end:Int) {
                         repeat(6){part("Drift$it")}
                     }
                     if(j<count)verifyContacts(toy,::log)
-                    log("$i switched to $next, previous rig valid=${oldRig.valid}")
+                    check(!toy.switching && toy.d.n(if(i==113)"season" else "species")==next)
+                    log("$i switched to $next, ${toy.summary.substringBefore(' ')}, previous rig valid=${oldRig.valid}")
                     check(!oldRig.valid){"retired model still active"}
                     check(!oldTouch.valid){"retired touch layer still active"}
                     if((j+1)%count==0){

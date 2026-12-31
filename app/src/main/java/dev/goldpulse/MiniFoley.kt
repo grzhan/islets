@@ -95,6 +95,8 @@ internal class MiniFoley(val id:Int,private val emit:(Accent)->Unit) {
                 tone(ColorVoice.Hum,hz*.507f,348,.063f)
             }
             Belly->tone(ColorVoice.Round,186f*pitch,269,.162f,0,1.972f)
+            Joint->sound(SurfaceSound.Wood,pitch,.15f)
+            Clockwork->sound(SurfaceSound.Ratchet,pitch,.16f)
             Paw->{sound(SurfaceSound.Leather,1.577f,.27f);tone(ColorVoice.Round,527f,217,.111f,43,1.118f)}
             Tail->{rustle();tone(ColorVoice.Chirp,478f,222,.089f,41,1.66f)}
             Wing->{sound(SurfaceSound.Swish,1.29f,.14f);sound(SurfaceSound.Cloth,1.17f,.096f,124)}
@@ -133,6 +135,8 @@ internal class MiniFoley(val id:Int,private val emit:(Accent)->Unit) {
             115->{sound(SurfaceSound.Glass,.77f,.13f);wave(.49f)}
             116->body(index)
             117->{sound(SurfaceSound.Clasp,1.26f,.122f);call(508f,.614f)}
+            124->sound(SurfaceSound.Ratchet,1f,.15f)
+            125->sound(SurfaceSound.Wood,1f,.15f)
             118->{pearl(586f,.079f);pearl(878f,.055f,136)}
         }
     }
@@ -225,7 +229,7 @@ internal class MiniFoley(val id:Int,private val emit:(Accent)->Unit) {
             Vane->sound(SurfaceSound.Ratchet,v,.077f)
             Paw,Pet,Belly->{tone(ColorVoice.Round,petKey[species.coerceIn(0,4)]*.53f*v,252,.073f,0,1.17f);wait=.25f}
             Tail,Wing,Puffin->{sound(SurfaceSound.Swish,v*1.566f,.105f);wait=.23f}
-            Citrus,Basket,Moon,Earth,Planet,Sails->Unit
+            Citrus,Basket,Moon,Earth,Planet,Sails,Joint,Clockwork->Unit
         }
     }
     companion object {

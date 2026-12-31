@@ -1,5 +1,6 @@
 package dev.goldpulse
 
+import android.content.SharedPreferences
 import android.graphics.*
 import java.time.*
 import java.time.temporal.ChronoUnit
@@ -111,11 +112,13 @@ internal data class Creature(val food:Int,val play:Int,val sleep:Int)
 internal fun petNeeds(r:Record,ms:Long):Creature {
     val hours=(ms-r.l("at",ms)).coerceAtLeast(0)/3600000.0
     val rest=r.b("asleep")
-    return Creature((r.n("food",75)-(hours*4).toInt()).coerceIn(0,100),
-        (r.n("play",72)-(hours*2).toInt()).coerceIn(0,100),
-        (r.n("sleep",80)+(hours*if(rest)16 else -3).toInt()).coerceIn(0,100))
+    // After a few hours the companion finds a snack and takes a nap.
+    // Short breaks still retain the immediate effects of playing together.
+    val selfCare=(hours/6.0).coerceIn(0.0,1.0)
+    return Creature((r.n("food",75)-(hours*2).toInt()).coerceIn((54*selfCare).toInt(),100),
+        (r.n("play",72)-hours.toInt()).coerceIn((46*selfCare).toInt(),100),
+        (r.n("sleep",80)+(hours*if(rest)16 else -2).toInt()).coerceIn((62*selfCare).toInt(),100))
 }
-internal val pets=listOf("潮芽","云团兔","柑橘猫","星点鸮","糯糯龙")
 internal val coat=listOf(0,3,1,2,0)
 private val greetings=listOf("在等海风","在听云说话","想晒太阳","在数星星","想去探险")
 private val petAbout=listOf(
@@ -128,95 +131,278 @@ private val petAbout=listOf(
 
 // w82 remains the active pet. Existing installations already have this slot.
 // Focus rewards are shared. Care clocks, adopted names and outfits are not.
-internal fun Record.switchPet(next:Int) {
+internal fun Record.switchPet(next:Int,editor:SharedPreferences.Editor?=null) {
     val old=n("species").coerceIn(pets.indices)
-    if(old==next || next !in pets.indices)return
+    if(next !in pets.indices)return
+    if(old==next){
+        if(n("species",-1)!=next)setIn(editor,"species" to next)
+        return
+    }
     val previous=obj("name" to s("name"),"skin" to n("skin",coat[old]),"hat" to n("hat"),
         "asleep" to b("asleep"),"at" to l("at"),"birth" to l("birth"),"food" to n("food",75),
         "play" to n("play",72),"sleep" to n("sleep",80))
     val target=sub("pet$next")
     val fields=previous.keys().asSequence().map { key->key to target?.opt(key) }.toList().toTypedArray()
-    set("pet$old" to previous,"pet$next" to null,"species" to next,*fields)
+    setIn(editor,"pet$old" to previous,"pet$next" to null,"species" to next,*fields)
 }
 
-private fun Face.selectPet(current:Int) {
+private fun Face.selectPet(current:Int,home:Homestead) {
     btn("返回",270,12,81,42,0,16){v.set("selectPet" to false)}
     for((i,kind) in pets.withIndex()){
         val x=20+i%3*149
         val y=63+i/3*142
-        val name=if(i==current)d.s("name") else d.sub("pet$i")?.optString("name").orEmpty()
+        val name=d.petName(i)
         box(x,y,141,133,if(i==current)fade(accent,46) else soft,19)
+        if(home.bond(i)==null){
+            middle("?",y+71,39,colors.quietText,126,x+70)
+            middle("还未相遇",y+113,15,muted,126,x+70)
+            continue
+        }
         sceneImage(pad.app,82,i,x+5,y+5,131,94,15)
-        middle(name.ifBlank{kind},y+122,16,if(i==current)accent else ink,124,x+70,650)
+        middle(name.ifBlank{"待起名 · $kind"},y+122,16,if(i==current)accent else ink,124,x+70,650)
         if(i==current){
             dot(x+121f,y+19f,9f,accent)
             dot(x+121f,y+19f,4f,colors.onAccent)
         }
         action(kind,x,y,141,133){
+            pad.hatch=null
             d.switchPet(i)
-            v.set("selectPet" to false,"happy" to null,"meal" to null)
+            v.set("selectPet" to false,"happy" to null,"eventKind" to null)
         }
     }
-    box(318,205,141,133,soft,19)
-    middle("伙伴小屋",244,18,ink,120,388)
-    middle("每只都可以领养",278,15,muted,129,388)
-    middle("分别保存进度",305,15,muted,129,388)
+    val full=home.crew.size==pets.size
+    val waiting=pad.store.home.unnamed
+    box(318,205,141,133,fade(colors.goldTint,28),19)
+    middle("伙伴小屋 ${home.crew.size}/5",236,16,ink,129,388)
+    if(full)middle("全员到齐",289,17,colors.rising,129,388)
+    else {
+        val saving=home.goal==InviteGoal
+        val price=when {
+            waiting!=null->"还有伙伴等你"
+            saving->"取消攒币目标 ›"
+            else->"${Homestead.INVITE} 金币"
+        }
+        middle(price,265,16,colors.goldTint,129,388)
+        if(saving && waiting==null)action("取消攒币目标",318,237,141,42){
+            if(pad.store.home.save(home,home.aim(InviteGoal)))pad.toast("已取消目标，金币保留")
+        }
+        btn(if(waiting==null)"邀请新伙伴" else "去起名",327,280,123,46,1,16){
+            if(waiting!=null){
+                d.switchPet(waiting)
+                v.set("selectPet" to false,"happy" to null)
+            }else if(home.balance<Homestead.INVITE){
+                if(saving)pad.goHome()
+                else pad.ask("还差 ${Homestead.INVITE-home.balance} 金币",
+                    "攒够 ${Homestead.INVITE} 金币，就能从还没见过的伙伴里随机邀请一只。可以在家园「今日」看进度，攒够后由你确认邀请。",
+                    "设为攒币目标"){
+                    if(pad.store.home.save(home,home.aim(InviteGoal)))pad.goHome()
+                    else pad.toast("家园已更新，请重新查看进度")
+                }
+            }else pad.ask("邀请新伙伴？",
+                "花 ${Homestead.INVITE} 金币，从剩下 ${pets.size-home.crew.size} 种伙伴中随机邀请一只，不会重复。\n余额 ${home.balance} → ${home.balance-Homestead.INVITE}","确认邀请"){
+                if(!pad.receivePet(home))pad.toast("家园已更新，本次未扣款")
+            }
+        }
+    }
+}
+
+private fun Pad.careNews(before:Homestead,after:Homestead,day:LocalDate) {
+    val delta=after.balance-before.balance
+    if(delta<=0)return
+    val text=when{
+        after.album.size>before.album.size->"带回了${after.album.first().title} · 见纪念册"
+        after.ripe.size>before.ripe.size->"纪念钱熟了，点「摇钱」"
+        after.visited==day && after.watered==day->"发财树送来一颗金果"
+        after.visited==day->"花历开出一朵陪伴花"
+        else->"花历开出一朵浇灌花"
+    }
+    toast("$text  +$delta 金币")
+}
+
+private fun Record.resting(ms:Long) = b("asleep") && ms-l("at")<6*3600000L
+
+private fun Face.petTalents(bond:CompanionBond,waiting:Boolean,reply:String?,record:()->Unit,perform:(PetTrick)->Unit) {
+    val next=PetTrick.entries.firstOrNull{!bond.knows(it)}
+    val title=when {
+        waiting->"点画面和我击掌！"
+        reply!=null->reply
+        next!=null->"再 ${next.days-bond.days} 天学${next.title}"
+        else->"四个本领都学会啦"
+    }
+    middle(title,88,17,ink,210,353,650)
+    PetTrick.entries.forEachIndexed { index,trick->
+        val x=245+index%2*111
+        val y=103+index/2*72
+        val known=bond.knows(trick)
+        val ready=waiting && trick==PetTrick.HighFive
+        box(x,y,104,64,if(known)fade(accent,if(ready)59 else 29) else soft,17)
+        middle(trick.title,y+26,17,if(known)accent else muted,96,x+52,660)
+        middle(when{ready->"等待击掌";known->"点我试试";else->"相伴 ${trick.days} 天"},
+            y+49,14,if(ready)accent else muted,96,x+52)
+        action(trick.title,x,y,104,64) { perform(trick) }
+    }
+    middle("相伴 ${bond.days} 天",272,16,ink,203,126)
+    middle("再陪 ${7-pad.store.home.state.petDays%7} 天收挂饰",272,15,muted,212,353)
+    buttons("相伴记录" to record,"重看破壳" to {pad.watchHatch(bond.species,true)},
+        "返回照料" to {v.set("talents" to null,"palm" to null)})
 }
 
 private fun Face.pet() {
+    val book=pad.store.home
+    val home=book.state
+    if(home.crew.isEmpty()){
+        hatchArt(tall=true)
+        middle("五种伙伴中，会有谁来和你见面？",275,18,ink)
+        fun hatch(){pad.receivePet(home)}
+        action("孵化",20,63,440,180){hatch()}
+        btn("免费领养 · 随机相遇",20,293,440,kind=1){hatch()}
+        return
+    }
     val species=d.n("species").coerceIn(pets.indices)
-    if(v.b("selectPet")){selectPet(species);return}
+    if(v.b("selectPet") || home.bond(species)==null){selectPet(species,home);return}
+    val bond=checkNotNull(home.bond(species))
     val name=d.s("name")
     val needs=petNeeds(d,now)
-    val rest=d.b("asleep")
+    val rest=d.resting(now)
     val age=ChronoUnit.DAYS.between(localDate(d.l("birth",now)),today).coerceAtLeast(0)
     val focused=pad.store.record(1).count("log")
     val unlocked=max(d.n("earned"),focused)
-    val happy=now-v.l("happy") in 0..2700
+    val happy=now-v.l("happy") in 0..2700 && v.n("performer",species)==species
     val skin=d.n("skin",coat[species]).coerceIn(0,3)
     val hat=d.n("hat").coerceIn(0,4)
-    btn("换伙伴",171,12,93,42,0,16){v.set("selectPet" to true,"enlarged" to false)}
-    val state=obj("species" to species,"skin" to skin,"hat" to hat,"asleep" to rest,
-        "event" to v.l("happy"),"eventKind" to if(v.b("meal"))1 else 2)
-    view3D("互动",state,species,"$species-$skin-$hat",20,62,213,184){_,_->
-        if(rest)pad.toast("它正在休息")else v.set("happy" to System.currentTimeMillis(),"meal" to false)
+    val talents=name.isNotBlank() && v.n("talents",-1)==species
+    val palm=talents && !rest && v.n("palm",-1)==species && bond.knows(PetTrick.HighFive)
+    // Another window may have switched or renamed the active companion while
+    // this one had its keyboard or wardrobe open.
+    fun stillHere():Boolean {
+        if(d.n("species")==species && d.s("name")==name && book.state.bond(species)!=null)return true
+        pad.toast("伙伴已切换，请重新操作")
+        return false
     }
-    middle(if(name.isEmpty())pets[species] else "$name · 第 ${age+1} 天",273,16,ink,201,126)
-    fun color(){pad.choose("外观",listOf("海盐青","柑橘橙","天空蓝","丁香紫")){d.set("skin" to it)}}
-    if(name.isEmpty()){
-        label(pets[species],254,102,194,25,ink,670)
-        lines(petAbout[species],140,193,17,4,255)
-        label("轻点互动 · 拖动转身",255,260,196,15,muted)
-        buttons("换个颜色" to {color()},"领养" to {
+    fun react(ms:Long,kind:Int){
+        v.set("happy" to ms,"eventKind" to kind,"performer" to species,"palm" to null)
+    }
+    fun accompany(ms:Long,activity:PetGreeting,side:Int=0,golden:Boolean=false,
+                  update:((SharedPreferences.Editor?)->Unit)?=null){
+        val before=book.state
+        val date=localDate(ms)
+        val after=before.accompany(date,species,side,golden,activity)
+        if(book.save(before,after,update))pad.careNews(before,after,date)
+    }
+    fun color(){pad.choose("外观",listOf("海盐青","柑橘橙","天空蓝","丁香紫")){if(stillHere())d.set("skin" to it)}}
+    val arrival=pad.hatch?.takeIf{it.species==species && it.replay==name.isNotBlank()}
+    if(name.isEmpty() || arrival!=null){
+        meetPet(species,skin,arrival,name,petAbout[species],home.crew.size>1,::color){
+            if(!stillHere())return@meetPet
             pad.input("给它一个名字",listOf("团团","绵绵","橘子","点点","小糯")[species],10){t->
-                val ms=System.currentTimeMillis()
-                d.set("name" to t,"at" to ms,"birth" to ms,"earned" to unlocked)
-                v.set("happy" to ms,"meal" to false)
+                if(!stillHere())return@input
+                val ms=pad.store.wallTime()
+                accompany(ms,PetGreeting.Named){editor->
+                    d.setIn(editor,"name" to t,"at" to ms,"birth" to ms,"earned" to unlocked)
+                }
+                pad.hatch=null
+                react(ms,2)
             }
-        })
+        }
         return
     }
-    label(when{rest->"嘘，睡着了";happy->"好开心！";needs.food<30->"有点饿";needs.sleep<30->"打了个哈欠";needs.play<30->"来陪我玩";else->greetings[species]},255,91,197,19,ink,630)
+    val welcome=bond.welcome(today)?.takeUnless{rest || talents}
+    val state=obj("species" to species,"skin" to skin,"hat" to hat,"asleep" to rest,
+        "event" to (if(v.n("performer",species)==species)v.l("happy") else 0L),
+        "eventKind" to v.n("eventKind"),"bond" to bond.days,"palm" to palm,
+        "welcome" to (welcome?.motion?:0),
+        "together" to (home.visited==today && home.watered==today))
+    home.sceneProps(state,species)
+    view3D("互动",state,species,"$species-$skin-$hat",20,62,213,180){x,_->
+        if(!stillHere())return@view3D
+        val ms=pad.store.wallTime()
+        val sleeping=d.resting(ms)
+        val side=if(sleeping || palm || book.state.style(HomeSlot.Toy)==0)0 else if(x<.5f)-1 else 1
+        if(sleeping)pad.toast("它正在休息")
+        else react(ms,when{palm->PetTrick.HighFive.event;side==0->2;else->4})
+        val activity=when{palm->PetGreeting.Trick;side!=0->PetGreeting.Play;else->PetGreeting.Pat}
+        accompany(ms,activity,side)
+    }
+    val reply=PetTrick.entries.find{happy && it.event==v.n("eventKind")}?.reply
+    if(talents){
+        petTalents(bond,palm,reply,{
+            val memories=bond.memories.joinToString("、"){it.activity}
+            val recent=if(memories.isBlank())"" else "最近的相伴  $memories\n"
+            pad.read("$name · 领养第 ${age+1} 天","相伴 ${bond.days} 天 · 番茄 $focused 轮 · 装饰 ${rewards.count{it<=unlocked}}/5\n${recent}每只伙伴分别学习本领，漏一天也没关系。每七个陪伴日，家园收到挂饰和 14 金币，五位伙伴共享。")
+        }){trick->
+            if(!stillHere())return@petTalents
+            val ms=pad.store.wallTime()
+            when {
+                !bond.knows(trick)->pad.toast("再陪 $name ${trick.days-bond.days} 天就会${trick.title}了")
+                d.resting(ms)->pad.toast("它睡着了，先回去叫醒它吧")
+                trick==PetTrick.HighFive->v.set("palm" to species)
+                else->{ react(ms,trick.event); accompany(ms,PetGreeting.Trick) }
+            }
+        }
+        return
+    }
+    box(20,246,213,40,soft,19)
+    label(name,32,272,114,16,ink,650)
+    label("换伙伴 ›",220,272,71,15,accent,620,right)
+    action("换伙伴",20,244,213,44){v.set("selectPet" to true,"enlarged" to false)}
+    label(when{
+        rest->"嘘，睡着了"
+        reply!=null->reply
+        happy && v.n("eventKind")==3->"金果甜甜的！"
+        happy->"好开心！"
+        welcome==PetGreeting.Play && bond.side!=0 && home.style(HomeSlot.Toy)>0->
+            if(bond.side<0)"还记得，左边！" else "还记得，右边！"
+        welcome!=null->welcome.line
+        home.fruit->"树送来一颗金果"
+        needs.food<30->"有点饿"
+        needs.sleep<30->"打了个哈欠"
+        needs.play<30->"来陪我玩"
+        home.style(HomeSlot.Toy)>0 && bond.side!=0->if(bond.side<0)"还想玩左边！" else "还想玩右边！"
+        bond.days>=7->"又见到你啦！"
+        else->greetings[species]
+    },255,91,197,19,ink,630)
     listOf("饱腹" to needs.food,"快乐" to needs.play,"精力" to needs.sleep).forEachIndexed{i,(title,n)->
         val y=122+i*44
         label(title,256,y,71,16,muted)
         label("$n",449,y,52,16,accent,620,right)
         progressBar(255,y+10,194,n/100.0,if(n<24)colors.alertInk else accent)
     }
-    middle("番茄 $focused  ·  装饰 ${rewards.count{it<=unlocked}}/5",269,15,muted,221,353)
-    fun act(meal:Int=0,game:Int=0,sleeping:Boolean=false) {
-        val ms=System.currentTimeMillis()
-        d.set("food" to (needs.food+meal).coerceIn(0,100),"play" to (needs.play+game).coerceIn(0,100),
-            "sleep" to (needs.sleep-if(game>0)8 else 0).coerceIn(0,100),"at" to ms,"asleep" to sleeping,"earned" to unlocked)
-        if(!sleeping)v.set("happy" to ms,"meal" to (meal>0))
+    val learned=bond.learnedOn(today)
+    box(245,246,215,40,if(learned==null)soft else fade(accent,33),19)
+    label("相伴 ${bond.days} 天",257,272,91,16,ink,650)
+    label(learned?.let{"学会${it.title} ›"}?:"小本领 ›",448,272,98,15,accent,620,right)
+    action("小本领",245,244,215,44){v.set("talents" to species,"palm" to null)}
+    fun act(meal:Int=0,game:Int=0,sleeping:Boolean=false,golden:Boolean=false) {
+        if(!stillHere())return
+        val ms=pad.store.wallTime()
+        val live=book.state
+        if((golden && !live.fruit) || d.resting(ms)!=rest)return
+        val current=petNeeds(d,ms)
+        if(game>0 && !golden && current.sleep<8){pad.toast("让它先休息一会儿");return}
+        val side=if(game>0 && !golden && live.style(HomeSlot.Toy)>0)
+            if(checkNotNull(live.bond(species)).side<=0)1 else -1 else 0
+        val event=when{golden->3;meal>0->1;side!=0->4;else->2}
+        val activity=when{sleeping->PetGreeting.Rest;meal>0->PetGreeting.Meal;else->PetGreeting.Play}
+        fun update(editor:SharedPreferences.Editor?){
+            d.setIn(editor,"food" to (current.food+meal).coerceIn(0,100),"play" to (current.play+game).coerceIn(0,100),
+                "sleep" to (if(golden)100 else current.sleep-if(game>0)8 else 0).coerceIn(0,100),"at" to ms,"asleep" to sleeping,
+                "earned" to max(d.n("earned"),unlocked))
+        }
+        if(rest)update(null) else accompany(ms,activity,side,golden,::update)
+        if(!sleeping)react(ms,event)
     }
-    buttons("喂食" to {if(rest)pad.toast("先叫醒它")else act(meal=24)},"陪玩" to {if(rest || needs.sleep<8)pad.toast("让它先休息一会儿")else act(-4,22)},
+    buttons((if(home.fruit)"喂金果" else "喂食") to {
+        if(rest)pad.toast("先叫醒它")
+        else if(home.fruit)act(100,100,golden=true)
+        else act(meal=100)
+    },"陪玩" to {if(rest || needs.sleep<8)pad.toast("让它先休息一会儿")else act(-4,22)},
         (if(rest)"叫醒" else "哄睡") to {act(sleeping=!rest)},"装扮" to {
             pad.choose("${name}的衣橱",looks.mapIndexed{i,t->if(rewards[i]<=unlocked)t else "$t · ${rewards[i]} 个番茄"}+listOf("换颜色","改名")){
+                if(!stillHere())return@choose
                 when{
                     it==looks.size->color()
-                    it>looks.size->pad.input("改名",name,10){s->d.set("name" to s)}
-                    rewards[it]<=unlocked->d.set("hat" to it,"earned" to unlocked)
+                    it>looks.size->pad.input("改名",name,10){s->if(stillHere())d.set("name" to s)}
+                    rewards[it]<=unlocked->d.set("hat" to it,"earned" to max(d.n("earned"),unlocked))
                     else->pad.toast("再完成 ${rewards[it]-unlocked} 个番茄")
                 }
             }
@@ -228,38 +414,90 @@ internal fun Record.moisture(now:Long):Int {
     return (n("water",62)-((now-l("watered")).coerceAtLeast(0)/3600000.0*1.4).toInt()).coerceIn(0,100)
 }
 
-internal fun Record.waterTree(now:Long) {
+internal fun Record.waterTree(now:Long,editor:SharedPreferences.Editor?=null) {
     val day=localDate(now).toString()
     val next=(moisture(now)+28).coerceAtMost(100)
     val history=strings("days")
     val fresh=day !in history
-    set("watered" to now,"water" to next,"days" to (history+day).distinct().takeLast(40),
+    setIn(editor,"watered" to now,"water" to next,"days" to (history+day).distinct().takeLast(40),
         "growth" to (n("growth")+if(fresh)1 else 0).coerceAtMost(6),
         "total" to (n("total")+1),"care" to (n("care")+if(fresh)1 else 0))
 }
 
 internal fun Face.moneyTree() {
+    val book=pad.store.home
+    val home=book.state
     val pot=d.n("pot").coerceIn(0,3)
-    val growth=d.n("growth")
+    val growth=d.n("growth").coerceIn(0,6)
     val moisture=d.moisture(now)
     fun water(){
-        val ms=System.currentTimeMillis()
-        d.waterTree(ms)
+        val ms=pad.store.wallTime()
+        val date=localDate(ms)
+        val before=book.state
+        val after=before.water(date,d.n("pot"),date.toString() !in d.strings("days"))
+        if(book.save(before,after){d.waterTree(ms,it)})pad.careNews(before,after,date)
         v.set("spray" to ms)
     }
-    view3D("浇水",obj("water" to moisture,"growth" to growth,"pot" to pot,"event" to v.l("spray")),
-        pot,"pachira",20,62,232,218){_,_->water()}
-    label(when{moisture<28->"有点渴了";growth==6->"枝繁叶茂";day in d.strings("days")->"喝饱了水";else->"小树向阳"},272,98,181,23,ink,670)
+    fun shake(){
+        val ms=pad.store.wallTime()
+        val after=home.shake(localDate(ms))
+        if(book.save(home,after)){
+            v.set("shake" to ms)
+            pad.toast("收下 ${home.ripe.size} 枚纪念钱 · +${after.balance-home.balance} 金币")
+        }
+    }
+    val step=home.treeDays%7
+    val ready=home.ripe.isNotEmpty()
+    val together=home.visited==today && home.watered==today
+    val seeking=home.canFindDew(today) && v.s("seek")==day
+    val props=obj("water" to moisture,"growth" to growth,"pot" to pot,"event" to v.l("spray"),
+        "step" to step,"ripe" to ready,"shake" to v.l("shake"),"together" to (together && home.fruit),
+        "seek" to if(seeking)home.treeDays else 0, "hint" to v.l("hint"),"chime" to v.l("chime"))
+    home.sceneProps(props,0)
+    if(seeking){
+        view3D("寻找金露",props,pot,"pachira",20,62,232,218){_,_->pad.toast("转动花盆，点发光的水滴")}
+        scene=scene?.copy(pick={found->
+            val before=book.state
+            if(v.s("seek")==day && localDate(pad.store.wallTime())==today && before.canFindDew(today)){
+                if(!found)pad.toast("转动花盆，点发光的水滴")
+                else if(book.save(before,before.findDew(today))){
+                    v.set("seek" to null)
+                    pad.toast("找到了！纪念钱上的星纹 +1")
+                }
+            }
+        })
+        label("寻找金露",272,98,181,22,ink,670)
+        lines("转动花盆，找找叶子下发光的金色水滴。点中它，为纪念钱刻一颗星。",135,182,16,4,272,muted,23)
+        label("本轮星纹  ${home.stars} / 6",272,254,181,17,colors.goldTint)
+        buttons("稍后再找" to {v.set("seek" to null)},"帮我转过来" to {v.set("hint" to pad.store.wallTime())})
+        return
+    }
+    view3D("浇水",props,pot,"pachira",20,62,232,218){_,_->water()}
+    if(home.chimes.isNotEmpty())scene=scene?.copy(pick={bell->
+        if(bell)pad.playChimes(book.state.chimeNotes()) else water()
+    })
+    label(when{ready->"枝头有喜";together && home.fruit->"给伙伴的金果";moisture<28->"有点渴了";day in d.strings("days")->"喝饱了水";growth==6->"枝繁叶茂";else->"小树向阳"},272,98,181,23,ink,670)
     label("土壤湿度  $moisture%",272,137,181,17,muted)
     progressBar(272,148,173,moisture/100.0,colors.tone("097F76","73E3BC"),8)
-    label("新芽  $growth / 6",272,191,181,17,ink)
-    for(i in 0..5)box(272+i*30,204,23,8,if(i<growth)accent else soft,4)
-    label(if(growth==6)"累计照料 ${d.n("care")} 天" else "每天首次浇水长新芽",272,254,185,15,muted)
-    buttons("换花盆" to {pad.choose("釉色",listOf("翡翠青","暖瓷白","朱砂红","霁蓝")){d.set("pot" to it)}},
-        "照料记录" to {
+    label(if(ready)"已成熟 ${home.ripe.size} 枚" else "下次摇钱还需 ${7-step} 天",272,191,181,17,ink)
+    for(i in 0..6)box(272+i*25,204,20,8,if(ready || i<step)colors.goldTint else colors.divider,4)
+    if(ready)btn("摇钱",266,229,192,48,2,18){shake()}
+    else if(home.canFindDew(today))btn("找金露 · 刻星纹",266,229,192,48,2,16){v.set("seek" to day)}
+    else if(home.dewDay==today)label("已找到金露 · ${home.stars} 颗星",270,254,187,16,colors.goldTint)
+    else label(if(growth==6)"${potMotifs[pot]}纹 · 七天一收" else "新芽 $growth / 6 · 每日长一颗",272,254,185,15,muted)
+    val controls=buildList<Pair<String,()->Unit>> {
+        add("换花盆" to {pad.choose("釉色",potNames.mapIndexed { i,title->
+            "$title · ${potMotifs[i]}纹"
+        }){d.set("pot" to it)}})
+        add("照料记录" to {
             val stamp=if(d.l("watered")==0L)"还没有浇过水" else "上次浇水  ${localDate(d.l("watered"))}  ${hhmm(d.l("watered"))}"
-            pad.toast("$stamp  ·  共 ${d.n("total")} 次")
-        },"浇水" to {water()})
+            pad.read("照料 ${d.n("care")} 天 · 浇水 ${d.n("total")} 次",
+                "$stamp\n每浇七天可摇下一枚纪念钱。成熟时的花盆决定钱纹。去家园纪念册，把它送给伙伴，或挂上风铃。四种纹样，四个音。")
+        })
+        if(home.chimes.isNotEmpty())add("拨风铃" to {pad.playChimes(book.state.chimeNotes())})
+        add("浇水" to {water()})
+    }
+    buttons(*controls.toTypedArray())
 }
 
 private val flora=listOf("FFE17B","FF9E99","CFB0FF","8AD7FC","EAF5E5","FFA56F","B7EDA2")

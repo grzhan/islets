@@ -1,8 +1,8 @@
 gpuPipelines[109]=s=>({
  shadow:1024,softShadow:64,focus:[0,1.473,0],sun:[-4.46,5.64,2.478],radius:4.126,bias:'0.0103',
  ao:{radius:.371,power:2.93,size:860},
- update(a){a.set([s.state.water??68,s.state.pot||0,s.view.pitch,0])},
- bindings:plantPigments(true)+plantLandscape(true)+`
+ update(a){a.set([s.state.water??68,s.state.pot||0,s.view.pitch,s.state.skyStyle||0])},
+ bindings:plantPigments(true)+plantLandscape(true)+homeSky(true)+`
    fn grain(p:vec2f)->f32{
      var v=fract(vec3f(p.xyx)*vec3f(.1031,.103,.0973));
      v+=dot(v,v.yzx+33.33);
@@ -113,7 +113,7 @@ gpuPipelines[109]=s=>({
    return vec4f(encode(select(mapped*ao,albedo,gloss==2.))*vignette,1.);
  `,
  sky:`
-   return vec4f(riverValley(uv,f.clock.y,f.clock.x,f.extra[0].z),1.);
+   return vec4f(homeSky(riverValley(uv,f.clock.y,f.clock.x,f.extra[0].z),uv,f.clock.y,f.clock.x,f.extra[0].w),1.);
 
  `
 });

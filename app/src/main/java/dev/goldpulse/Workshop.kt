@@ -31,7 +31,10 @@ internal class Record(private val prefs:SharedPreferences?=null,private val key:
         val a=data.optJSONArray(k)?:return emptyList()
         return List(a.length()){ a.optJSONObject(it)?:JSONObject() }
     }
-    fun set(vararg entries:Pair<String,Any?>) {
+    fun set(vararg entries:Pair<String,Any?>) = write(null,entries)
+    // A widget and the shared home can advance in the same preferences edit.
+    fun setIn(editor:SharedPreferences.Editor?,vararg entries:Pair<String,Any?>) = write(editor,entries)
+    private fun write(editor:SharedPreferences.Editor?,entries:Array<out Pair<String,Any?>>) {
         val next=JSONObject(data.toString())
         for((k,v) in entries)when(v) {
             null->next.remove(k)
@@ -39,7 +42,8 @@ internal class Record(private val prefs:SharedPreferences?=null,private val key:
             else->next.put(k,v)
         }
         data=next
-        prefs?.edit()?.putString(key,next.toString())?.apply()
+        if(editor!=null && prefs!=null)editor.putString(key,next.toString())
+        else prefs?.edit()?.putString(key,next.toString())?.apply()
     }
     fun toggle(k:String)=set(k to !b(k))
     fun add(k:String,delta:Int=1)=set(k to n(k)+delta)
@@ -51,14 +55,16 @@ internal fun JSONObject.changed(vararg fields:Pair<String,Any?>)=JSONObject(toSt
 internal fun <T> List<T>.replacing(i:Int,v:T)=mapIndexed { j,t-> if(i==j)v else t }
 internal fun <T> List<T>.removed(i:Int)=filterIndexed { j,_->j!=i }
 
-internal class Workshop(val app:IsletsApp,val sandbox:Boolean=false) {
+internal class Workshop(val app:IsletsApp,val sandbox:Boolean=false,val wallTime:()->Long=System::currentTimeMillis) {
     private val prefs=if(sandbox)null else app.getSharedPreferences("workshop",0)
     private val records=mutableMapOf<Int,Record>()
     fun record(id:Int)=records.getOrPut(id){ Record(prefs,"w$id") }
     val memory=Record(prefs,"library")
+    val home by lazy { HomeBook(prefs,record(82),record(109)) }
     val newsPreferences by lazy { Record(prefs,"newsPreferences") }
     // A workspace can move its own switcher into another window. Keep undo across that move.
     val previousSpaces=mutableMapOf<Boolean,JSONObject>()
+    var activeChime:Pad?=null
     val pc by lazy { PcLink(this) }
     val songs by lazy {
         val settings=record(26)

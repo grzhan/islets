@@ -1,4 +1,4 @@
-# 浮岛 4.4 验证方式
+# 浮岛 4.5 验证方式
 
 ## 两个独立的安装包
 
@@ -131,6 +131,65 @@ foreach ($span in @(@(111,113),@(114,116),@(117,118))) {
 - `node tools/check-lunar.cjs` 检查月食、放大和拖动。`node tools/check-sky.cjs` 也检查两种窗口的标注位置与点选。完成一次调试编译后，可用 JDK 17 或更新版本执行 `java -cp CLASSPATH tools/SkyDirections.java`，类路径含 `app/build/tmp/kotlin-classes/debug` 和 Kotlin 标准库。它对照当日赤道坐标与 J2000 投影。`tools/LunarSeries.java` 使用同一类路径，文件开头列出了全年抽样和图鉴食相数据的生成命令。
 - 运行 `node tools/check-hearth.cjs` 检查三档火势与反复拨火的 9,600 帧，覆盖 2,240 个烤串姿势，检查棉花糖与木柴、火尖与窗口、余烬与控制条的间距，以及场景退出时的纹理释放。运行 `node tools/check-pets.cjs` 检查五只宠物在摆件和卡片中的动作与底座装饰是否相交。运行 `node tools/check-reef.cjs --long` 检查鱼群在常态与连续投喂时是否穿过玻璃、礁石与邻近鱼身。
 - 在 PICO Space Pro 和 TTWebView 138 上实际运行时，七个平面场景均选用了 WebGPU。桌面另行检查 WebGL 2 回退、图形上下文恢复和拖动后保持视角。头显设备的固件、同时打开的窗口数量和是否佩戴都会影响结果。建议佩戴时确认立体窗口的相对大小、遮挡、可点击范围和长期舒适度。
+
+### 按需下载测试
+
+按[模型发布与缓存](model-delivery.md)检查生产清单。执行 `.\gradlew.bat :app:testDebugUnitTest`，其中 `MiniModelStoreTest` 覆盖并发去重、并发下载的空间检查、缓存重用、损坏恢复、取消、重定向、下载长度及两组摘要。头显测试使用上面的 `Invoke-IsletsSceneCheck` 函数和独立测试包。首次完整下载约 193 MB。
+
+```powershell
+.\gradlew.bat -PisletsQa=true -PisletsModels=cdn :app:assembleDebug
+adb -s $serial install -r app/build/outputs/apk/debug/app-debug.apk
+Invoke-IsletsSceneCheck library 117 117
+Invoke-IsletsSceneCheck library 124 124
+Invoke-IsletsSceneCheck library 125 125
+foreach ($span in @(@(111,113),@(114,116),@(117,118),@(124,124),@(125,125),@(124,125))) {
+    Invoke-IsletsSceneCheck miniPrepare $span[0] $span[1] $true
+    Invoke-IsletsSceneCheck mini $span[0] $span[1] $true
+}
+Invoke-IsletsSceneCheck miniCache 1 1
+foreach ($start in @(113,117)) {
+    Invoke-IsletsSceneCheck miniPrepare $start ($start+1) $true
+    Invoke-IsletsSceneCheck miniRecovery $start ($start+1) $true
+}
+```
+
+- 在全新测试包中查看 117、124 和 125 的详情页，确认 `cache/mini-models-v1` 尚无模型。初次摆放及切换的日志应为 `source=cdn`。分别摆放 124、125 时应各下载一份，最后一次一起打开应都显示 `source=cache`。其余摆件同样可以重复运行 `miniPrepare` 和 `mini` 验证缓存。离线包则显示 `source=asset`。
+- `miniCache` 禁止测试下载器访问网络，确认 17 份缓存均可读取，并在独立临时目录检查离线缺失、下载取消和重新下载。报告位于测试包 `files/qa/miniCache.txt`。
+- `miniRecovery` 在测试包中暂时阻止写入下一款缓存，核对换款失败时保存的选择、返回上一款和重试。结束后恢复测试文件。先跑完整的 `mini` 再测恢复。
+
+### 浮岛家园
+
+普通构建下执行 `.\gradlew.bat :app:testDebugUnitTest :app:lintDebug`。`HomesteadTest` 覆盖随机相遇、重复确认、单养与双养、跨日与漏天、多个伙伴、本领、延期摇钱、风铃、专注奖励、商店和攒币目标。`HomeMusicTest` 检查风铃、星纹、花曲的音符与节拍。`FlowerIsleTest` 检查满页建岛、跨页展示、免费装修以及三种 365 天预算。再执行 `node tools/check-home.cjs`、`node tools/check-pets.cjs`、`node tools/check-tree.cjs`，检查关节、投影点按、星纹、摇钱落点、四种花盆以及装扮与玩具的组合。
+
+用 `node tools/check-hatch.cjs` 检查五种伙伴在不同加载时长下的破壳动画。测试会检查探头前的可见性、跳跃时耳朵和芽的留白、跳过及重放后的模型复位。
+
+在独立 QA 包中使用上面的 `Invoke-IsletsSceneCheck`，按顺序运行下列检查。测试通过模拟存档推进日期，无需修改头显时钟。
+
+```powershell
+Invoke-IsletsSceneCheck home 1 1
+Invoke-IsletsSceneCheck home 1 1 $true
+Invoke-IsletsSceneCheck homeReopen 1 1
+Invoke-IsletsSceneCheck homeLife 1 1
+Invoke-IsletsSceneCheck audio 1 1
+Invoke-IsletsSceneCheck scenes 820 820
+Invoke-IsletsSceneCheck scenes 821 821 $true
+Invoke-IsletsSceneCheck scenes 822 822 $true
+Invoke-IsletsSceneCheck scenes 823 823 $true
+Invoke-IsletsSceneCheck scenes 824 824
+Invoke-IsletsSceneCheck scenes 82 82 $true
+Invoke-IsletsSceneCheck scenes 109 109 $true
+Invoke-IsletsSceneCheck scenes 2 2 $true
+```
+
+- `home` 走真实卡片的按钮和对话框，检查热区、未起名重开、旧档继承、跨窗口互访、领取与扣款、收支、重复点击及偏好重读。持久化用测试包的 `home-test` 偏好。
+- `homeReopen` 紧跟 `home` 单独启动，在新进程读取上一轮未起名的相遇记录，核对伙伴、零余额与空账本，并确认不能重复领取。
+- `homeLife` 构造 260 周、1,820 朵花和 780 件收藏，检查旧格式迁移、玩具位置、收支和重读。再玩一天，检查先留影再浇水时当天的花变成金色，旧合影仍保留粉花和原来的风铃。测试包的 `files/qa/homeLife.txt` 记录提交耗时，单位为微秒。计时包含主线程的存档序列化和异步提交，不包含后台磁盘写入。
+- `audio` 让游戏的合成器向缓冲区输出单声道 PCM，检查峰值、播放结束与尾部静音。可从测试包 `files/qa/` 导出 `home-chimes.wav`、`home-flowers-1.wav`、`home-flowers-7.wav`、`home-flowers.wav` 以及五种伙伴各自的 `hatch-0.wav` 至 `hatch-4.wav`。花曲使用固定的云团兔和星点鸮组合，不经过头显扬声器。
+- `820` 验证 WebGPU，`821` 强制 WebGL2。检查两个组件的真实渲染、投影命中、模拟触摸和商店试用。截图保存在 QA 包 `files/qa/`，可看 `findDew.png`、`bigKoi.png`、`highFive.png` 和 `shooting.png`。测试存档有额外余额，音频输出在沙盒中关闭。
+- `822` 从零余额随机孵化，走 34 个模拟日的实际卡片交互。只改变该次测试的时间输入，不预发金币。预期第一周余 128，第 8 天邀请后余 4，第 28 天合计收入 560、消费 368、结余 192。检查花曲随换页或暂停停止、合影里的风铃和攒币目标。第 34 天从目标回到第一页，建一座风车花岛，合计收入 656、消费 648、结余 8。两张卡片都要显示新岛，旧灯要保留建岛前的景色。日志与截图在测试包的 `files/qa/scenes822.txt`、`files/qa/m01egg.png` 至 `files/qa/m34pet.png`。伙伴种类会随运行变化。
+- `823` 和 `824` 分别走 WebGPU 和 WebGL2。检查随机领取、破壳前隐藏伙伴、落地后在同一场景起名、跳过、暂停、重看和第二次付费邀请。第一只起名后才有 12 金币。邀请前把隔离测试存档余额设为 140，确认邀请后归零，第二只种类不得重复。
+- 如需录制一段独立测试卡片，执行 `Invoke-IsletsSceneCheck renderBench 823 823 $true`。从测试包的 `files/qa/` 导出 `birth823.mp4`、`birth823.wav` 和 `scenes823.txt`。视频仅包含应用自己的虚拟显示屏，声音按记录的动画节拍由合成器生成，不录制麦克风或系统声音。替换为 `824` 可检查 WebGL2。
+- 其余三组分别检查宠物、发财树和四组件同屏。结束后按文首说明重新构建普通包。
 
 ### 手势回放
 

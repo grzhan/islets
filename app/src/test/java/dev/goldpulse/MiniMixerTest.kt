@@ -71,7 +71,7 @@ class MiniMixerTest {
             assertFalse(label,mixer.playing)
             assertTrue(label,block.all{it==0.toShort()})
         }
-        for(id in 111..118){
+        for(id in (111..118)+listOf(124,125)){
             MiniFoley(id,mixer::submit).action()
             checkSound("action $id")
         }

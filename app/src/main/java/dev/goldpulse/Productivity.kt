@@ -38,9 +38,19 @@ internal fun Pad.syncTomato(ms:Long) {
         val log=t.focusLog()+obj("end" to end,"mins" to t.workMins(),"task" to t.s("task"))
         val rest=if(round%4==0)t.n("long",15) else t.n("rest",5)
         val until=end+rest*MINUTE
-        t.set("log" to log.takeLast(2000),"round" to round,"break" to (until>ms),
-            "end" to if(until>ms)until else 0L,"left" to 0L)
-        if(ms-end<5000 && (id==1 || store.active(spec(1)))) {beep();if(id==1)toast("完成一轮，休息 $rest 分钟")}
+        val date=localDate(end)
+        val home=store.home
+        val before=home.state
+        val next=if(before.focused==date)before else before.focus(date,
+            log.filter{localDate(it.optLong("end"))==date}.sumOf{it.optInt("mins")})
+        val bonus=home.save(before,next){editor->
+            t.setIn(editor,"log" to log.takeLast(2000),"round" to round,"break" to (until>ms),
+                "end" to if(until>ms)until else 0L,"left" to 0L)
+        }
+        if(ms-end<5000 && (id==1 || store.active(spec(1)))) {
+            beep()
+            if(id==1)toast("完成一轮，休息 $rest 分钟"+if(bonus)" · 家园 +${Homestead.FOCUS} 金币" else "")
+        }
     } else {
         t.set("break" to false,"end" to 0L,"left" to 0L)
         if(ms-end<5000 && (id==1 || store.active(spec(1)))){beep();if(id==1)toast("休息结束，可以开始下一轮")}

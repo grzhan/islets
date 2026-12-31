@@ -1,5 +1,5 @@
 // Rebuild with node tools/bake-volumes.cjs [111 112 ...]. The runtime has
-// no dependency on Node, a web service, an asset pipeline or a desktop PC.
+// no dependency on Node or this build pipeline.
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib');
 const assert=require('node:assert/strict');
@@ -7,9 +7,11 @@ const assets=path.resolve(__dirname,'../app/src/main/assets');
 const dest=process.env.ISLETS_DEST||path.join(assets,'models');
 const read=n=>fs.readFileSync(path.join(assets,'scenes',n+'.js'),'utf8');
 const T=new Function(read('three.min')+';return THREE')();
-const scenes={111:'fire',112:'water',113:'plant',114:'orbit',115:'cloud',116:'orbit',117:'buddy',118:'isle'};
+const scenes={111:'fire',112:'water',113:'plant',114:'orbit',115:'cloud',116:'orbit',117:'buddy',118:'isle',124:'musicbox',125:'mannequin'};
 const args=process.argv.slice(2).map(Number);
 const tasks=args.length?args:Object.keys(scenes).map(Number);
+// The ruler is local in every build. Only bake it when requested explicitly.
+scenes[122]='atelier';
 const write32=n=>{const b=Buffer.alloc(4);b.writeUInt32BE(n>>>0);return b};
 const crcTable=Array.from({length:256},(_,j)=>{
  for(let i=0;i<8;i++)j=(j&1)?0xedb88320^(j>>>1):j>>>1;
@@ -33,7 +35,8 @@ function png(w,h,pixels,channels=3){
 const swatches=require('./miniature-atlas.cjs');
 const bakeContact=require('./bake-contact.cjs');
 function bake(id,variant){
- const make=new Function(read('kit')+'\n'+read(scenes[id])+'\nreturn studio;')();
+ const layers=id===124||id===125?['kit','atelier',scenes[id]]:['kit',scenes[id]];
+ const make=new Function(layers.map(read).join('\n')+'\nreturn studio;')();
  const lunarHeight=id===114||id===116?fs.readFileSync(path.join(assets,'scenes/luna.bin')):null;
  const earthHeight=lunarHeight?fs.readFileSync(path.join(__dirname,'planet-maps/height.bin')):null;
  const worlds=id===116?['mercury','mars','ring']:[];
@@ -172,6 +175,13 @@ function bake(id,variant){
        pbrMetallicRoughness:{baseColorFactor:[1,1,1,a],baseColorTexture:{index:tex},
          metallicFactor:k===3?.59:k===6?.19:k===11?.071:0,roughnessFactor:transparent?.224:[.82,.394,.91,.266,.742,.64,.328,.917,.842,.448,.737,.38][k]},
        emissiveTexture:{index:tex},emissiveFactor:[power,power,power]};
+     // Leave diffuse headroom for the pale maple and sailcloth in a
+     // bright room. Specular metal and luminous inlays keep their range.
+     if((id===124||id===125)&&k===5){
+       const albedo=id===125?.765:.846;
+       mat.pbrMetallicRoughness.baseColorFactor=[albedo,albedo,albedo,a];
+       mat.emissiveFactor=[.118,.118,.118]
+     }
      if(optical){
        const [diffuse,emission,oneSide]=optical;
        const tint=m.material.color.toArray(),brdf=mat.pbrMetallicRoughness;
@@ -250,8 +260,10 @@ function bake(id,variant){
  const header=Buffer.alloc(20),bin=Buffer.alloc(8);
  header.write('glTF');header.writeUInt32LE(2,4);header.writeUInt32LE(total+text.length+28,8);
  header.writeUInt32LE(text.length,12);header.write('JSON',16);bin.writeUInt32LE(total,0);bin.write('BIN\0',4);
- const name=id+'_'+variant+'.glb';
- fs.writeFileSync(path.join(dest,name),Buffer.concat([header,text,bin,...pieces]));
+ const name=id===122?'ruler.glb':id+'_'+variant+'.glb';
+ const out=id===122&&!process.env.ISLETS_DEST?path.join(assets,'desk'):dest;
+ fs.mkdirSync(out,{recursive:true});
+ fs.writeFileSync(path.join(out,name),Buffer.concat([header,text,bin,...pieces]));
  const show=v=>v.toArray().map(n=>n.toFixed(2)).join(',');
  console.log(name,total>>10,'KiB',atlas.w+'x'+atlas.h,tris,'triangles',names.size,'nodes',show(bounds.min),'→',show(bounds.max))
 }

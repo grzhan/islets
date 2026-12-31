@@ -210,17 +210,19 @@ scenes[109]=scenes[113]=function(k){
  let bird,head,tail,beak,nectar;
  const lids=[],mantle=[],dew=[],nodes=[],tassels=[];
  const garden=group(root,'Garden'),base=group(garden,'Planter'),foliage=[],coins=[],drops=[],shoots=[],stemsOfBuds=[];
- const u={uT:{value:0},aspect:{value:2},tilt:{value:0}};
+ const u={uT:{value:0},aspect:{value:2},tilt:{value:0},theme:{value:0}};
+ const atmosphere=volume||k.islandRoot?null:homeAtmosphere(k,true);
  const point=(a,r,y)=>[r*sin(a),y,r*cos(a)];
  const dip=(v,p=.7)=>pow(max(0,sin(PI*clamp(v))),p);
  lights(volume?.932:.821,0xfff9e9,0xae8c95);
  dir(0xffe299,1.39,-3,2,-2);
  scene.background=color(volume?0xc6cebf:0xffedc8);
- if(!volume){
-   backdrop(plantPigments(false)+plantLandscape(false)+`
+ if(!volume&&!k.islandRoot){
+   backdrop(plantPigments(false)+plantLandscape(false)+homeSky(false)+`
      uniform float tilt;
+     uniform float theme;
      void main(){
-       gl_FragColor=vec4(riverValley(vUv,aspect,uT,tilt),1.);
+       gl_FragColor=vec4(homeSky(riverValley(vUv,aspect,uT,tilt),vUv,aspect,uT,theme),1.);
      }
    `,u);
 
@@ -2069,6 +2071,276 @@ scenes[109]=scenes[113]=function(k){
 
  if(volume)bonsai();else pachira();
 
+ // The first six watering days fill the existing branch tips. Later weeks
+ // mark the same six pendants in gold without removing any living shoots.
+ function homeGarden(){
+   const beads=tassels.map((tassel,i)=>{
+     const bead=group(tassel,'GoldBud'+i,0,-.093,0);
+     oval(bead,0,0,0,.078,.096,.078,0xffac1a,3,16);
+     ring(bead,0,0,0,.077,.009,0xffefa6,2,21);
+     return bead
+   });
+   const gift=group(tassels[0],'VisitorGift',0,-.246,0);
+   ring(gift,0,-.042,0,.044,.013,gold,3,18).rotation.x=0;
+   const charms=Array.from({length:5},(_,i)=>{
+     const p=group(gift,'Gift'+i,0,-.205,0);
+     const enamel=[0x36bc81,0xff822b,0xff969e,0xffcc45,0x72e4d3][i];
+     oval(p,0,0,0,.187,.187,.046,0x6c2d0c,1,22);
+     ring(p,0,0,0,.182,.021,0xffcf58,3,27).rotation.x=0;
+     for(const side of [-1,1]){
+       const face=group(p,'',0,0,.043*side);
+       face.rotation.y=side===1?0:PI;
+       if(i===0){
+         stick(face,[0,-.119,0],[0,.037,0],.012,.012,0xe1eea1,1);
+         for(const d of [-1,1])oval(face,.053*d,.041,.011,.045,.092,.021,enamel,1,14).rotation.z=-d*.92
+       }else if(i===1){
+         cyl(face,0,-.031,.022,.083,.011,.183,enamel,1,17);
+         for(const d of [-1,1])oval(face,d*.026,.085,.014,.022,.059,.011,0x92e776,1,11).rotation.z=-d*.58
+       }else if(i===2){
+         oval(face,0,-.046,.012,.086,.069,.02,enamel,1,18);
+         for(let j=0;j<4;j++){
+           const a=(j-1.5)*.768;
+           oval(face,.119*sin(a),.104*cos(a),.009,.032,.044,.016,enamel,1,11).rotation.z=-a
+         }
+       }else if(i===3){
+         for(let j=0;j<5;j++){
+           const a=j*tau/5;
+           oval(face,.054*sin(a),.054*cos(a),.012,.042,.092,.022,enamel,2,11).rotation.z=-a
+         }
+       }else for(const d of [-1,1])for(let j=0;j<3;j++){
+         oval(face,d*(.065-j*.009),.041-.046*j,.012,.028,.111-.021*j,.014,enamel,1,13).rotation.z=-d*(.789+j*.21)
+       }
+     }
+     return p
+   });
+
+   const flies=Array.from({length:14},(_,i)=>{
+     const p=group(root,'Firefly'+i);
+     p.userData.skipShadow=true;
+     oval(p,0,0,0,.034,.039,.034,0xfff991,2,9);
+     for(const d of [-1,1])oval(p,d*.031,.026,0,.014,.031,.011,0xcae977,2,7).rotation.z=-.86*d;
+     return p
+   });
+   // A short strand on the window frame. Each coin has its own suspended
+   // joint. The delayed swing follows the order of the notes played by Pad.
+   const chime=group(k.islandRoot||root,'WindChime');
+   chime.userData.skipShadow=true;
+   stick(chime,[0,.016,0],[0,.88,0],.011,.011,0x873c1d,1,9);
+   turn(chime,0,0,0,[[0,-.101],[.252,-.065],[.269,-.049],[.181,-.026],[.13,.014],
+     [.104,.068],[.066,.094],[0,.106]],0x087c78,1,44);
+   for(const [r,y] of [[.067,.094],[.261,-.057],[.159,-.008]])ring(chime,0,y,0,r,.013,0xffc559,3,32);
+   oval(chime,0,.148,0,.049,.051,.049,silk,1,14);
+   const strands=[];
+   let joint=chime;
+   for(let i=0;i<4;i++){
+     const link=group(joint,'ChimeLink'+i,0,i?-.331:-.066,0);
+     stick(link,[0,0,0],[0,-.168,0],.009,.009,0xdd4825,1,9);
+     oval(link,0,-.061,0,.024,.031,.024,gold,3,10);
+     const disc=group(link,'ChimeCoin'+i,0,-.201,0);
+     oval(disc,0,0,0,.126,.126,.029,0xb46423,3,21);
+     ring(disc,0,0,.02,.111,.015,0xffce5e,3,28).rotation.x=0;
+     const types=[0x068271,0x287fbe,0xc52b36,0x21295f].map((c,n)=>{
+       const p=group(disc,'ChimePattern'+i+'_'+n);
+       oval(p,0,0,.026,.096,.096,.011,c,1,16);
+       const emblem=0xffec98;
+       if(n===0){
+         for(const j of [-1,0,1])oval(p,j*.035,.002,.041,.021,.061,.009,emblem,1,8).rotation.z=-j*.608
+       }else if(n===1){
+         for(let j=0;j<3;j++)oval(p,0,0,.041,.017,.077,.009,emblem,1,9).rotation.z=PI*j/3
+       }else if(n===2){
+         oval(p,-.021,0,.041,.045,.035,.008,emblem,1,10);
+         for(const j of [-1,1])oval(p,.042,j*.017,.041,.037,.016,.009,emblem,1,8).rotation.z=.57*j
+       }else{
+         oval(p,-.009,0,.042,.062,.071,.008,emblem,1,16);
+         oval(p,.017,.018,.053,.054,.061,.007,c,1,16)
+       }
+       return p
+     });
+     const tassel=group(link,'BellFringe'+i,0,-.341,0);
+     oval(tassel,0,-.013,0,.029,.044,.029,gold,3,9);
+     cyl(tassel,0,-.111,0,.021,.052,.135,silk,1,11);
+     strands.push({link,types,disc,tassel});
+     joint=link
+   }
+   let chimed=-30;
+   function swing(t){
+     chime.visible=!!s.bell0&&!s.seek;
+     if(!chime.visible)return;
+     const depth=5.981,span=Math.tan(k.camera.fov*PI/360)*depth;
+     chime.position.set(-.78*span*view.aspect,.732*span,-depth)
+       .applyQuaternion(k.camera.quaternion).add(k.camera.position);
+     chime.quaternion.copy(k.camera.quaternion);
+     for(const [i,{link,types,disc,tassel}] of strands.entries()){
+       const style=s['bell'+i];
+       link.visible=!!style;
+       if(!link.visible)break;
+       const phase=max(0,t-chimed-.186*i);
+       const bump=sin(11.31*phase)*Math.exp(-2.31*phase);
+       link.rotation.z=.035*sin(2.09*t-.42*i)+bump*(i===0?.493:.113);
+       disc.rotation.y=.2*sin(1.75*t-i)+.74*bump;
+       tassel.visible=!s['bell'+(i+1)];
+       types.forEach((p,n)=>p.visible=n+1===style)
+     }
+   }
+   const pond=group(root,'KoiPond');
+   const surface=patch(pond,96,17,(u,v)=>{
+     const a=u*tau,r=.684+.538*v;
+     const light=sin(PI*v)*(.62+.17*sin(a*3.0+v*5)+.132*cos(4*a-21*v)+.098*sin(16*a+29*v));
+     return [r*sin(a),.049+.002*cos(a*11+v*14),r*cos(a),rgb(0x10516f,0x5fd6cb,light)]
+   },0xffffff,1,true);
+   smoothJoin(surface,96,17);
+   for(const r of [.694,1.219])ring(pond,0,.052,0,r,.016,0xefbd61,3,73);
+   const ripples=Array.from({length:6},(_,i)=>{
+     const a=1.031*i-.03,r=i%2?.895:.973;
+     const p=ring(pond,r*sin(a),.056,r*cos(a),.157,.006,0x84e2d8,1,22);
+     return p
+   });
+   for(const a of [-1.059,.846,2.48]){
+     const p=group(pond,'',1.087*sin(a),.061,1.087*cos(a));
+     p.rotation.y=a;
+     for(const j of [-1,0,1])oval(p,.081*j,.003*j,-.046*abs(j),.056,.011,.061,
+       j===0?0x77b338:0x3b9651,1,11);
+     for(let i=0;i<6;i++){
+       const b=tau*i/6;
+       oval(p,.031*sin(b),.032,.031*cos(b),.024,.022,.037,0xffc6ca,1,9).rotation.y=b
+     }
+     oval(p,0,.052,0,.024,.019,.024,0xffc436,1,8)
+   }
+   const fish=[0,1].map(i=>{
+     const p=group(pond,'Koi'+i);
+     const head=i?0xfa4213:0xffedcb,body=i?0xfff3d9:0xe43312;
+     oval(p,0,0,0,.167,.037,.079,body,1,20);
+     oval(p,.119,.003,0,.071,.035,.066,head,1,14);
+     oval(p,-.042,.026,0,.046,.019,.039,head,1,12);
+     const tail=group(p,'KoiTail'+i,-.146,0,0);
+     for(const d of [-1,1]){
+       oval(p,.141,.023,.038*d,.011,.009,.01,0x281629,1,8);
+       oval(p,.015,0,d*.079,.061,.012,.025,head,1,11).rotation.y=d*.57;
+       oval(tail,-.061,0,.028*d,.082,.011,.033,head,1,12).rotation.y=d*.429;
+     }
+     return {p,tail}
+   });
+   const harvest=group(root,'GoldHarvest');
+   const token=group(harvest,'HarvestCoin');
+   cyl(token,0,0,0,.172,.172,.033,0xe69b21,3,34);
+   for(const d of [-1,1]){
+     ring(token,0,.015*d,0,.164,.017,0xffdc65,3,33);
+     box(token,0,.017*d,0,.102,.011,.102,0x713318,1)
+   }
+   const sparks=Array.from({length:12},(_,i)=>{
+     const p=group(harvest,'Confetti'+i);
+     oval(p,0,0,0,.017,.083,.017,0xffda56,2,9);
+     oval(p,0,0,0,.054,.018,.014,0xfffcec,2,9);
+     return p
+   });
+   const dew=group(root,'PartnerDew',-.93,1.353,.796);
+   oval(dew,0,0,0,.113,.129,.107,0xffb216,3,19);
+   oval(dew,-.035,.051,.084,.026,.032,.022,0xfffdd6,2,10);
+   oval(dew,.049,.136,0,.043,.094,.028,0x58b940,1,11).rotation.z=-1.18;
+   // An optional find-and-tap. The target is attached to the rotating
+   // tree. Only its projected hit result goes back to the Android card.
+   const drop=group(garden,'HiddenDew');
+   turn(drop,0,0,0,[[0,-.154],[.085,-.132],[.141,-.092],[.155,-.053],
+     [.149,.017],[.089,.106],[.027,.195],[0,.256]],0xffb615,3,28);
+   const rays=group(drop,'DewRays');
+   for(let i=0;i<8;i++){
+     const a=i*PI/4;
+     oval(rays,.269*sin(a),.269*cos(a),0,.017,.057,.016,0xffec75,2,9).rotation.z=-a
+   }
+   oval(drop,-.041,.019,.13,.034,.058,.022,0xfffae4,2,10).rotation.z=-.37;
+   const angle=()=>s.seek*2.39996;
+   let guide=-30,origin=0,delta=0;
+   function hint(){
+     guide=view.time;origin=view.yaw;
+     const turn=angle()-origin-.38;
+     delta=Math.atan2(sin(turn),cos(turn))
+   }
+   function guideView(t){
+     if(!s.seek||t-guide>1.2)return;
+     view.yaw=origin+delta*fade(0,.81,t-guide);
+     if(t-guide>=.81)guide=-30
+   }
+   function pick(x,y){
+     if(!drop.visible)return false;
+     const p=drop.getWorldPosition(vec()).project(k.camera);
+     const dx=(x-.5-.5*p.x)*view.aspect,dy=y-.5+.5*p.y;
+     return Math.hypot(dx,dy)<=.116
+   }
+   const start=vec(),end=vec(-.39,.079,1.001);
+   let shook=-30;
+   function shake(){
+     shook=view.time;
+     // Detach from the nearest hanging branch, including after rotation.
+     for(const p of tassels){
+       const v=p.localToWorld(vec(0,.076,0));
+       root.worldToLocal(v);
+       if(p===tassels[0]||v.z>start.z)start.copy(v)
+     }
+   }
+   function draw(t,water){
+     swing(t);
+     const age=t-shook;
+     const kick=sin(18*age)*Math.exp(-2.63*age);
+     for(const [i,bead] of beads.entries()){
+       bead.visible=s.ripe||i<(s.step||0);
+       bead.scale.setScalar(s.ripe?1.34+.21*sin(4*t+i):1);
+       coins[i].rotation.z+=kick*.636;
+       tassels[i].rotation.z-=kick*.394
+     }
+     for(const p of foliage)p.rotation.z+=kick*.115;
+     const a=angle()||0;
+     drop.visible=!!s.seek&&cos(a-view.yaw)>.31;
+     if(drop.visible){
+       drop.position.set(1.524*sin(a),2.241+.065*sin(3.09*t),1.524*cos(a));
+       drop.rotation.y=view.yaw;
+       rays.rotation.z=.58*t;
+       rays.scale.setScalar(1+.127*sin(5.47*t))
+     }
+     dew.visible=!!s.together&&!s.seek;
+     if(dew.visible)dew.position.y=1.284+.08*sin(t*1.97);
+     gift.visible=!!s.charm;
+     if(gift.visible){
+       charms.forEach((p,i)=>p.visible=i+1===s.charm);
+       gift.rotation.z=.074*sin(t*2.71)-.24*kick
+     }
+     for(const [i,p] of flies.entries()){
+       p.visible=s.gardenStyle===1;
+       if(!p.visible)continue;
+       const a=i*2.41+t*.331,r=1.564+.169*sin(t*1.21+i)+.476*water;
+       p.position.set(sin(a)*r,1.841+.717*sin(i*1.49)+.295*sin(t*1.336+i)+.496*water,cos(a)*r);
+       p.scale.setScalar(.48+.841*(.5+.5*sin(t*3.119+2.73*i)))
+     }
+     pond.visible=s.gardenStyle===2;
+     if(pond.visible)ripples.forEach((p,i)=>{
+       const phase=(t*.41+i*.347)%1;
+       p.scale.set(.07+phase,.07+phase,.24+.84*sin(phase*PI));
+       p.visible=phase>.035&&phase<.893
+     });
+     if(pond.visible)fish.forEach(({p,tail},i)=>{
+       const a=.667*t+i*PI,r=.952+.082*sin(t*1.7+i);
+       p.position.set(r*sin(a),.087,r*cos(a));
+       p.rotation.y=a+.093*sin(t*7.9+i);
+       tail.rotation.y=.527*sin(t*8.21+i)
+     });
+     harvest.visible=age>=0&&age<2.79;
+     if(!harvest.visible)return;
+     const q=clamp((age-.138)/.864),fall=q*q;
+     const landed=max(0,age-1.002),decay=Math.exp(-7.37*landed);
+     token.position.lerpVectors(start,end,fade(0,1,q));
+     token.position.z+=.49*sin(PI*q);
+     token.position.y=start.y+(end.y-start.y)*fall+.18*sin(PI*q)+.195*abs(sin(19*landed))*decay;
+     token.rotation.set((1-q)*PI*2.5,4.72*q,decay*.235*sin(21*age));
+     token.scale.setScalar(fade(0,.164,age)*(1-fade(2.21,2.79,age)));
+     for(const [i,p] of sparks.entries()){
+       const u=clamp((age-.862-.032*i)/.82),r=.098+.894*u,a=i*2.394;
+       p.position.set(end.x+sin(a)*r,end.y+.139+(.67+.176*(i%4))*sin(u*PI),end.z+.421*r*cos(a));
+       p.scale.setScalar(sin(PI*u));p.rotation.z=t+i
+     }
+   }
+   return {draw,shake,pick,hint,guideView,stopGuide(){guide=-30},ring(){chimed=view.time}}
+ }
+ const home=volume?null:homeGarden();
+
  const can=group(root,'WateringCan');
  const apertures=[],paths=[],landings=[];
  // The same pose takes the sprinkler from the shelf to the tree, and
@@ -2269,22 +2541,40 @@ scenes[109]=scenes[113]=function(k){
    last=view.time;
    flushed=true
  }
+ // The strand stays fixed in camera space on both the tree and the island.
+ // Extend the touch target only as far as the last suspended coin.
+ function hitsChime(x,y){
+   if(!home||s.seek||!s.bell0||abs(x-.11)>=max(.061,.105/view.aspect))return false;
+   const count=[s.bell0,s.bell1,s.bell2,s.bell3].filter(Boolean).length;
+   return y<.25+.094*count
+ }
  return {
-   fps:20,prepareGL,softShadow:{target:[0,1.24,0],span:4.31},
+   fps:20,prepareGL,hitsChime,softShadow:{target:[0,1.24,0],span:4.31},
    sync(st,old){
      if(st.event&&st.event!==old.event)water();
+     if(st.shake&&st.shake!==old.shake)home?.shake();
+     if(st.chime&&st.chime!==old.chime)home?.ring();
+     if(st.hint&&st.hint!==old.hint&&st.seek)home?.hint();
+     if(st.seek!==old.seek)home?.stopGuide();
      const n=st.growth||0;
      if(n===(old.growth||0)+1&&view.time-last<.263){
        born=view.time;sprouting=n-1
      }else if(n!==old.growth)sprouting=-1
    },
-   tap:water,
+   tap(x,y){
+     if(home&&s.seek)return home.pick(x,y);
+     if(hitsChime(x,y))return true;
+     water()
+   },
    drag(x,y){
+     home?.stopGuide();
      view.yaw+=x*4.1;
      view.pitch=clamp(view.pitch+y*1.57,volume?-.91:-.29,volume?.85:.711)
    },
    draw(t){
+     home?.guideView(t);
      u.uT.value=t;u.aspect.value=view.aspect;u.tilt.value=view.pitch;
+     u.theme.value=s.skyStyle||0;
      const age=t-last,burst=clamp(1.-age/3.14)*fade(0,.154,age);
      const thirst=clamp((47-(s.water??68))/47);
      moisture.value=clamp((s.water??68)/70);
@@ -2394,8 +2684,10 @@ scenes[109]=scenes[113]=function(k){
        p.position.y=level-.004+.011*dip(u,.46)
      }
      if(volume)seasons(t,age);
-     else garden.rotation.y=-view.yaw;
-     frameGarden()
+     else if(!k.islandRoot)garden.rotation.y=-view.yaw;
+     if(!k.islandRoot)frameGarden();
+     home?.draw(t,burst);
+     atmosphere?.(t)
    }
  }
 };

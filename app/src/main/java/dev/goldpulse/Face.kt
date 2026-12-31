@@ -14,9 +14,12 @@ import java.time.LocalDate
 import kotlin.math.*
 
 internal class Face(val pad:Pad,val now:Long,palette:Palette,record:Boolean=true):Art(WW,WH,palette,record) {
-    val item=pad.item
+    // A visit reuses the other card's render path and real data in this
+    // window. Navigation is transient and never changes the workspace tile.
+    private val visiting=(pad.id==82 || pad.id==109) && pad.v.b("homeVisit")
+    val item=if(visiting)spec(if(pad.id==82)109 else 82) else pad.item
     val id=item.id
-    val d=pad.d
+    val d=if(visiting)pad.store.record(id) else pad.d
     val v=pad.v
     val ink=colors.primaryText
     val muted=colors.secondaryText
@@ -149,14 +152,20 @@ internal class Face(val pad:Pad,val now:Long,palette:Palette,record:Boolean=true
         panelSurface()
         glow(55f,0f,260f,fade(accent,if(colors.dark)21 else 16))
         glyph(id,35f,33f,25f,accent)
-        val title=when(id){41->pad.currentPlace().name+" · 降雨";73->"窗外的"+pad.currentPlace().name;else->item.title}
+        val homeCard=id==82 || id==109
+        val atHome=homeCard && v.n("home")!=0
+        val title=if(atHome)"浮岛家园" else when(id){41->pad.currentPlace().name+" · 降雨";73->"窗外的"+pad.currentPlace().name;else->item.title}
         label(title,57,40,if(id==73)203 else 243,21,ink,680)
         if(id==73)btn("城市",268,12,82,42,0,17){pad.pickCity()}
-        val favorite=item.key in pad.store.favorites
-        star(385f,33f,11.5f,favorite)
-        hit("star",if(favorite)"取消收藏" else "收藏",359,6,52,52)
+        if(visiting)btn("回家",358,12,54,42,0,15){pad.goHome(0)}
+        else{
+            val favorite=item.key in pad.store.favorites
+            star(385f,33f,11.5f,favorite)
+            hit("star",if(favorite)"取消收藏" else "收藏",359,6,52,52)
+        }
         grid(444,33)
-        when(id) {
+        if(homeCard)homeShortcut(atHome)
+        if(atHome)homePage() else when(id) {
             in 1..10->productivity()
             in 11..20->capture()
             in 21..30->desktop()
@@ -171,8 +180,10 @@ internal class Face(val pad:Pad,val now:Long,palette:Palette,record:Boolean=true
             110->fishTank()
             120->resetRadar()
             121->computer()
+            122->measureCard()
+            123->chimeCard()
         }
-        finalize3D()
+        if(!atHome)finalize3D()
         overlay()
         frame()
         picture?.endRecording()

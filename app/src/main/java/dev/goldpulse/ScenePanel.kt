@@ -39,10 +39,11 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.Color as ComposeColor
 
-internal val sceneIds=setOf(36,37,74,75,82,109,110)
+internal val sceneIds=setOf(36,37,74,75,82,109,110,123)
 internal data class SceneCard(
     val id:Int,val x:Int,val y:Int,val width:Int,val height:Int,
-    val label:String,val props:JSONObject,val rig:String,val tap:(Float,Float)->Unit
+    val label:String,val props:JSONObject,val rig:String,
+    val pick:((Boolean)->Unit)?=null,val hatch:PetHatch?=null,val tap:(Float,Float)->Unit
 )
 
 private object ScenePictures {
@@ -75,11 +76,16 @@ internal fun Face.view3D(
     x:Int=20,y:Int=62,width:Int=440,height:Int=220,tap:(Float,Float)->Unit={_,_->}
 ) {
     if(id!=36 && id!=37)sceneImage(pad.app,id,variant,x,y,width,height)
-    scene=SceneCard(id,x,y,width,height,label,props,rig,tap)
+    scene=SceneCard(id,x,y,width,height,label,props,rig,tap=tap)
 }
 
 internal fun Face.finalize3D() {
     val original=scene?:return
+    val hatch=original.hatch
+    if(hatch!=null && hatch.playing){
+        btn("跳过",271,12,80,42,0,16){if(pad.hatch===hatch)hatch.phase=5}
+        return
+    }
     val large=v.b("enlarged")
     btn(if(large)"还原" else "放大",271,12,80,42,if(large)2 else 0,16){v.toggle("enlarged")}
     if(large){
@@ -123,11 +129,13 @@ private object SceneFiles {
             75->"fire"
             82->"buddy"
             109->"plant"
+            123->"musicbox"
+            ISLAND_SCENE->"island"
             else->error("No renderer")
         }
         // Only numeric/boolean state is used in the page. The fixed placeholder
         // origin provides a secure context without WebView file or network access.
-        val config=obj("id" to card.id,"initial" to card.props,"gpu" to !glOnly)
+        val config=obj("id" to card.id,"initial" to card.props,"gpu" to (!glOnly && card.id!=123))
         if(card.id==37)config.put("catalog",data(context,"hip.bin")).put("galaxy",data(context,"milkyway.jpg")).put("hills",data(context,"ridge.webp"))
         if(card.id==36){
             config.put("map",org.json.JSONArray(listOf(data(context,"lroc.jpg"),data(context,"lola.png"))))
@@ -139,7 +147,16 @@ private object SceneFiles {
                 append("window.CONFIG.stars="+text(context,"stars.json")+";\n")
                 append("window.CONFIG.labels="+text(context,"scenes/labels.json")+";\n")
             }
-            for(n in listOf("three.min","kit",file,"gpu","$file.gpu","viewer")){
+            val landmark=card.props.optInt("landmark")!=0
+            val layers=if(landmark || card.props.optInt("horizon")!=0) listOf("landmarks") else emptyList()
+            val models=layers + when {
+                card.id==ISLAND_SCENE -> listOf("buddy","plant",file)
+                card.id==123 -> listOf("atelier",file)
+                card.id==82 && card.props.has("hatch") -> listOf("hatch",file)
+                else -> listOf(file)
+            }
+            val runtime=if(card.id==123)listOf("viewer") else listOf("gpu","$file.gpu","viewer")
+            for(n in listOf("three.min","kit")+models+runtime){
                 append(text(context,"scenes/$n.js"));append("\n;\n")
             }
         }
@@ -157,11 +174,12 @@ private object SceneBudget {
 }
 
 @SuppressLint("SetJavaScriptEnabled","ViewConstructor")
-private class SceneBrowser(context:Context,val instance:Int,val onGone:()->Unit):WebView(context) {
+internal class SceneBrowser(context:Context,val instance:Int,val onGone:()->Unit):WebView(context) {
     var gone=false
     var shown3D=false
     var lastState=""
     var lastActive=false
+    val acceptsInput get() = !gone && shown3D && lastActive
     var complete by mutableStateOf(false)
     init {
         setBackgroundColor(Color.TRANSPARENT)
@@ -193,9 +211,10 @@ private class SceneBrowser(context:Context,val instance:Int,val onGone:()->Unit)
             }
         }
     }
-    fun input(op:Int,x:Float,y:Float) {
-        if(!gone && shown3D && lastActive && x.isFinite() && y.isFinite())
-            evaluateJavascript("window.interact&&interact($op,$x,$y)",null)
+    fun input(op:Int,x:Float,y:Float,pick:((Boolean)->Unit)?=null) {
+        if(acceptsInput && x.isFinite() && y.isFinite())
+            evaluateJavascript("window.interact&&interact($op,$x,$y)",if(pick==null)null else
+                android.webkit.ValueCallback { response -> if(!gone && lastActive)pick(response=="true") })
     }
     fun push(props:String,active:Boolean) {
         if(gone||!complete||lastState==props)return
@@ -226,14 +245,15 @@ private class SceneBrowser(context:Context,val instance:Int,val onGone:()->Unit)
 }
 
 @Composable
-internal fun ScenePanel(pad:Pad,card:SceneCard,active:Boolean) {
+internal fun ScenePanel(pad:Pad,card:SceneCard,active:Boolean,glOnly:Boolean=false) {
     val visible=active && pad.edit==null && pad.pick==null && pad.question==null
     DisposableEffect(pad,visible){
         if(visible)SceneBudget.visible[pad]=true
         onDispose {SceneBudget.visible.remove(pad)}
     }
-    var attempt by remember(pad,card.rig){mutableIntStateOf(0)}
-    var failed by remember(pad,card.rig){mutableStateOf(false)}
+    val horizon=card.props.optInt("horizon")
+    var attempt by remember(pad,card.rig,horizon){mutableIntStateOf(0)}
+    var failed by remember(pad,card.rig,horizon){mutableStateOf(false)}
     val current by rememberUpdatedState(card)
     val state=remember(card.props.toString(),visible,SceneBudget.level) {
         JSONObject(card.props.toString()).put("active",visible).put("level",SceneBudget.level).toString()
@@ -241,6 +261,7 @@ internal fun ScenePanel(pad:Pad,card:SceneCard,active:Boolean) {
     val region=Modifier.offset(card.x.dp,card.y.dp).size(card.width.dp,card.height.dp)
         .clip(RoundedCornerShape(20.dp))
     if(failed){
+        card.hatch?.let{hatch->LaunchedEffect(hatch){hatch.phase=5}}
         if(visible)Box(region,contentAlignment=Alignment.BottomCenter) {
             BasicText("重新加载 3D",Modifier.padding(10.dp).clip(RoundedCornerShape(18.dp))
                 .background(ComposeColor(0xdd182431)).clickable {attempt=0;failed=false}
@@ -249,7 +270,7 @@ internal fun ScenePanel(pad:Pad,card:SceneCard,active:Boolean) {
         }
         return
     }
-    key(pad,card.rig,attempt) {
+    key(pad,card.rig,horizon,attempt) {
         val index=attempt
         var browser by remember{mutableStateOf<SceneBrowser?>(null)}
         var ready by remember{mutableStateOf(false)}
@@ -260,16 +281,25 @@ internal fun ScenePanel(pad:Pad,card:SceneCard,active:Boolean) {
         Box(region){
             AndroidView(
                 factory={ctx->SceneBrowser(ctx,index){recover()}.also{browser=it}},
-                modifier=Modifier.fillMaxSize().graphicsLayer {alpha=if(visible&&ready)1f else 0f},
+                modifier=Modifier.fillMaxSize().graphicsLayer {
+                    val birth=current.hatch
+                    alpha=when{
+                        !visible || !ready -> 0f
+                        birth?.phase==0 -> birth.opacity
+                        else -> 1f
+                    }
+                },
                 onReset=null,
                 onRelease={it.dispose()},
                 update={w->w.push(state,visible)}
             )
             val v=browser
+            val hatching=card.hatch?.takeIf{it.playing}
+            if(hatching!=null)WaitForHatch(pad,hatching,v,visible,ready)
             LaunchedEffect(v) {
                 if(v==null)return@LaunchedEffect
                 val page=try {
-                    withContext(Dispatchers.IO){SceneFiles.page(pad.app,card,index!=0)}
+                    withContext(Dispatchers.IO){SceneFiles.page(pad.app,card,glOnly || index!=0)}
                 }catch(e:CancellationException){throw e}
                 catch(_:Exception){recover();return@LaunchedEffect}
                 if(!v.gone)v.loadDataWithBaseURL("https://islets.invalid/",page,"text/html","utf-8",null)
@@ -295,7 +325,7 @@ internal fun ScenePanel(pad:Pad,card:SceneCard,active:Boolean) {
             }
             // Compose already maps these coordinates through Board.inTile. Sending
             // normalized deltas avoids dispatching unscaled MotionEvents to WebView.
-            if(visible)Box(Modifier.fillMaxSize().pointerInput(pad,index) {
+            if(visible && hatching==null)Box(Modifier.fillMaxSize().pointerInput(pad,index) {
                 awaitEachGesture {
                     val down=awaitFirstDown(requireUnconsumed=false)
                     down.consume()
@@ -315,8 +345,9 @@ internal fun ScenePanel(pad:Pad,card:SceneCard,active:Boolean) {
                             prev=pos
                         } else if(!e.pressed && pos.x in 0f..w && pos.y in 0f..h){
                             val x=pos.x/w;val y=pos.y/h
-                            browser?.input(0,x,y)
-                            current.tap(x,y)
+                            val pick=current.pick
+                            browser?.input(0,x,y,pick)
+                            if(pick==null)current.tap(x,y)
                             pad.wake.trySend(Unit)
                         }
                         e.consume()

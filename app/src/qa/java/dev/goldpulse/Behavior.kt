@@ -235,7 +235,7 @@ internal fun fullBehavior(app:IsletsApp) {
             check(hexagram(toss,false)==i && hexagram(toss,true)==63-i)
         }
     }
-    test(82){tap("领养");type("芽芽");tap("装扮");select(2);check(d.n("hat")==2);tap("哄睡");check(petNeeds(d,now+3*3600000L).sleep==100);tap("叫醒");tap("喂食")}
+    test(82){tap("孵化");tap("跳过");tap("起名字");type("芽芽");tap("装扮");select(2);check(d.n("hat")==2);tap("哄睡");check(petNeeds(d,now+3*3600000L).sleep==100);tap("叫醒");tap("喂食")}
     test(84){tap("让邮差出发");select(0);d.set("until" to now-1);tap("拆开信件");check(d.rows().size==1)}
     test(85){tap("敲一下");tap("敲一下");check(d.n("total")==2 && v.n("chain")==2)}
     test(86){tap("抽三张");check(d.strings("hand").toSet().size==3);tap("写故事");type("一次落潮");check(d.rows().size==1)}

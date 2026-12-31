@@ -12,15 +12,21 @@ scenes[82]=scenes[117]=function(k){
  
  lights(1.06,0xfffaff,0xffcfce);
  const sky=[0x74cbd4,0xf0a89c,0x9aa2e6,0xe5a8cf][skin];
- const uniforms={uT:{value:0},sky:{value:new T.Color(sky).convertLinearToSRGB()},aspect:{value:1}};
- backdrop(`
+ const intro=!volume&&!k.islandRoot&&s.hatch!=null;
+ const uniforms={uT:{value:0},sky:{value:new T.Color(sky).convertLinearToSRGB()},aspect:{value:1},theme:{value:0},uHatch:{value:-1}};
+ const atmosphere=volume||k.islandRoot?null:homeAtmosphere(k,false);
+ backdrop(homeSky(false)+(intro?hatchSky(false):'')+`
  uniform vec3 sky;
+ uniform float theme;
+ uniform float uHatch;
  void main(){
    vec2 p=vUv-.5;
    vec3 col=mix(vec3(1.,.87,.68),sky,smoothstep(.08,.98,vUv.y));
    col+=.17*exp(-3.*dot(p+vec2(.2,-.15),p+vec2(.2,-.15)));
    float curve=vUv.y-.23+.17*p.x*p.x;
    col=mix(mix(sky*.99,vec3(1.,.94,.8),.32),col,smoothstep(-.006,0.,curve));
+   col=homeSky(col,vUv,aspect,uT,theme);
+   ${intro?'col=hatchSky(col,vUv,aspect,uHatch);':''}
    gl_FragColor=vec4(col,1.);
  }`,uniforms);
  function star(parent,x,y,z,size,c,tips=5){
@@ -401,7 +407,8 @@ scenes[82]=scenes[117]=function(k){
      }
    }
  }
- if(sprout)meadow();else if(bunny)clouds();else if(kitten)orchard();else if(owl)observatory();else grotto();
+ if(k.islandRoot)root.remove(island);
+ else if(sprout)meadow();else if(bunny)clouds();else if(kitten)orchard();else if(owl)observatory();else grotto();
 
  const pet=group(root,'Buddy',0,.255,0),body=group(pet,'Body',0,.926,0);
  const bodyScale=padScale;
@@ -1271,7 +1278,7 @@ scenes[82]=scenes[117]=function(k){
      const p=group(fx,'Wish'+i);
      star(p,0,0,0,.085+(.01*i),i%2?gold:0xff86aa,4);hearts.push(p)
    }
-   if(!volume)for(const i of [-1,1])for(let j=0;j<3;j++){
+   if(!volume&&!k.islandRoot)for(const i of [-1,1])for(let j=0;j<3;j++){
      const b=group(root,'Air'+i+j);
      air.push([b,i,j]);
      star(b,0,0,0,j%2?.115:.063,0xffedbd,4);
@@ -1348,18 +1355,221 @@ scenes[82]=scenes[117]=function(k){
    for(const [a,b] of [[[0,0],[.16,0]],[[.16,0],[0,-.172]],[[0,-.172],[.16,-.172]]])
      stick(sleep,[x+a[0],y+a[1],z],[x+b[0],y+b[1],z],.024,.024,0xfff2d7,0,7)
  }
- let delight=-100,bite=-100,attention=0;
+ // The native desk toy uses the same rig. Only the care card owns these
+ // joints, so an offline export of #117 keeps its original hierarchy.
+ function homeToys(){
+   const collar=group(body,'TreePendant');
+   const neck=owl?-.351:-.383;
+   const cx=hat===1?(owl?.226:-.212):0;
+   const extra=hat===1?.236:.042;
+   const band=Array.from({length:61},(_,i)=>{
+     const a=tau*i/60,y=neck-.041*cos(a),f=y/h,r=profile(f);
+     return [(w0(f)*r+.024)*sin(a),y,(depth0(f)*r+.056)*cos(a)]
+   });
+   if(hat!==1)sweep(collar,band,.023,0xbc2030,8,80,7);
+   const pin=group(collar,'Medallion',cx,neck-.074,front(cx,neck-.074)+extra);
+   pin.rotation.y=cx;
+   ring(pin,0,.109,0,.036,.01,gold,3,16).rotation.x=0;
+   oval(pin,0,.109,.019,.026,.026,.026,0xff5528,1,10);
+   oval(pin,0,0,0,.139,.139,.034,0xbb6628,3,27);
+   ring(pin,0,0,.024,.123,.018,honey,3,36).rotation.x=0;
+   const marks=Array.from({length:6},(_,j)=>{
+     const a=j*PI/3;
+     const p=group(pin,'DewStar'+j,.127*sin(a),.127*cos(a),.045);
+     star(p,0,0,0,.025,0xfffabb,4);
+     return p
+   });
+   const emblems=[0x047960,0x247bcb,0xc92a20,0x24346e].map((dye,i)=>{
+     const p=group(pin,'Enamel'+i,0,0,.032);
+     oval(p,0,0,0,.112,.112,.014,dye,1,20);
+     if(i===0)flower(p,0,0,.019,.081,champagne);
+     if(i===1)star(p,0,0,.019,.087,cream,6);
+     if(i===2){
+       oval(p,-.023,0,.022,.054,.041,.011,honey,3,13);
+       for(const dir of [-1,1])oval(p,.046,.018*dir,.022,.042,.019,.01,cream,1,10).rotation.z=.5*dir;
+       oval(p,-.04,.009,.034,.009,.009,.005,ink,1,7)
+     }
+     if(i===3)moon(p,0,0,.034,.095,honey,-.4);
+     return p
+   });
+   const fruit=group(root,'GoldenFruit');
+   oval(fruit,0,0,0,.191,.176,.185,0xffad11,3,24);
+   oval(fruit,-.051,.054,.17,.036,.021,.013,0xfff1aa,2,12);
+   leaf(fruit,0,.141,0,.174,.064,0x7ad644,-1.1,.052);
+   star(fruit,.075,.019,.162,.058,cream,4);
+   const ball=group(root,'YarnBall');
+   const radius=.186;
+   oval(ball,0,0,0,radius,radius,radius,0xdb4036,10,25);
+   for(let i=0;i<14;i++){
+     const a=PI*(i+.5)/14;
+     ring(ball,0,radius*cos(a),0,radius*sin(a),.008,i%5<2?0xffbe68:0xff6555,10,26)
+   }
+   for(let j=0;j<3;j++){
+     const band=ring(ball,0,0,0,.196,.008,0xffe69d,10,28);
+     band.rotation.set(.839,.146,.457+j*.165)
+   }
+   const butterfly=group(root,'PlayButterfly');
+   const wings=[-1,1].map(dir=>{
+     const p=group(butterfly,'ToyWing'+dir);
+     oval(p,dir*.089,.037,0,.099,.119,.02,0x642ba7,1,15).rotation.z=-.52*dir;
+     oval(p,dir*.091,-.077,0,.075,.065,.019,0x206899,1,16);
+     for(const side of [-1,1]){
+       oval(p,dir*.092,.049,side*.013,.064,.09,.012,0xa286ff,1,14).rotation.z=-.52*dir;
+       oval(p,dir*.104,-.078,side*.016,.049,.045,.011,0x47e6cf,1,12);
+       oval(p,dir*.127,.086,side*.022,.022,.023,.009,cream,2,11)
+     }
+     stick(butterfly,[0,.077,0],[dir*.051,.154,.012],.006,.004,ink);
+     return [dir,p]
+   });
+   oval(butterfly,0,0,0,.022,.105,.022,ink,1,14);
+   // The high five follows the articulated wrist (or the owl's wing), so
+   // the point of contact stays on the palm even if the player turns it.
+   const right=append.find(part=>part.i===1);
+   const contact=right.wrist||right.fin;
+   const flash=group(contact,'HighFive',...(right.wrist?[0,0,.168]:[.182,-.222,.21]));
+   flash.userData.skipShadow=true;
+   const halo=ring(flash,0,0,0,.284,.012,0xffdf74,2);
+   halo.rotation.x=0;
+   const beams=Array.from({length:8},(_,i)=>{
+     const a=i*PI/4;
+     const p=group(flash,'Ray'+i,.333*sin(a),.333*cos(a),0);
+     star(p,0,0,0,i%2?.058:.081,i%2?champagne:gold,4);
+     return p
+   });
+   const heart=group(root,'HeartGift');
+   const shape=new T.Shape();
+   shape.moveTo(0,-.198);
+   shape.bezierCurveTo(-.049,-.141,-.213,-.041,-.213,.078);
+   shape.bezierCurveTo(-.213,.196,-.078,.212,0,.106);
+   shape.bezierCurveTo(.078,.212,.213,.196,.213,.078);
+   shape.bezierCurveTo(.213,-.041,.049,-.141,0,-.198);
+   shape.closePath();
+   mesh(heart,new T.ExtrudeGeometry(shape,{depth:.043,bevelThickness:.051,bevelSize:.032,bevelSegments:5,steps:1,curveSegments:12}),0xff345e,1);
+   oval(heart,-.133,.099,.095,.044,.021,.009,0xffd6d0,1,10).rotation.z=.741;
+   star(heart,.138,.079,.096,.048,0xfff4c1,4);
+   const shower=group(root,'StarShower');
+   shower.userData.skipShadow=true;
+   const meteors=Array.from({length:7},(_,i)=>{
+     const p=group(shower,'Meteor'+i);
+     sweep(p,[[0,0,0],[.123,.076,0],[.305,.201,0],[.423,.329,0]],
+       q=>.029*(1-q)+.0005,q=>rgb(cream,i%2?0xffa732:0xff7179,q),2,11,6);
+     star(p,0,0,0,i%2?.096:.121,i%2?0xffc442:0xff98ad);
+     star(p,0,0,.044,.056,0xfff9cf,4);
+     return p
+   });
+   function perform(t,move,age){
+     const ready=s.palm&&!s.asleep;
+     flash.visible=ready||move===6&&age<.96;
+     if(flash.visible){
+       const burst=ready?0:fade(.043,.96,age);
+       flash.scale.setScalar(.915+.036*sin(5*t)+burst*.563);
+       const strength=1-fade(.47,.88,burst);
+       halo.visible=ready||burst<.719;
+       for(const [i,p] of beams.entries()){
+         p.rotation.z=t*2.88+i;
+         p.scale.setScalar((.79+.231*sin(i+t*5))*strength)
+       }
+     }
+     heart.visible=move===7;
+     if(heart.visible){
+       const lift=fade(.524,1.97,age);
+       heart.position.set(.048+.96*lift,.814+.129*sin(1.4*age)+1.183*lift,1.031+.326*lift);
+       heart.rotation.set(-.131,.219+.372*sin(age*3.21),-.14*sin(6.4*age));
+       heart.scale.setScalar(.002+fade(0,.382,age)*(1-fade(1.835,2.359,age))*(1.216+.062*sin(15*age)))
+     }
+     shower.visible=move===8;
+     if(shower.visible)for(const [i,p] of meteors.entries()){
+       const q=clamp((age-.216*i)/1.037);
+       const a=(.163+i*.617)%1;
+       p.position.set(2.314-2.878*a-2.464*q,3.328-.418*a-1.854*q-.182*q*q,-.52-.23*(i%3));
+       p.scale.setScalar(.001+sin(q*PI)*1.29);
+       p.rotation.z=.201*cos(5*q+i)
+     }
+   }
+   let x=.91*(s.side||1),from=x,to=x,start=-100;
+   function send(dir){
+     from=x;to=.91*dir;start=view.time
+   }
+   function draw(t,rest,excited,reach,move,age){
+     perform(t,move,age);
+     collar.visible=!!s.pendant;
+     if(collar.visible){
+       pin.rotation.z=.071*sin(2.15*t)+.215*excited*sin(11*t);
+       emblems.forEach((p,i)=>p.visible=i+1===s.pendant)
+       marks.forEach((p,i)=>p.visible=i<(s.stars||0))
+     }
+     ball.visible=s.toy===1;
+     butterfly.visible=s.toy===2&&!rest&&!move&&!s.palm;
+     const q=clamp((t-start)/1.12),arc=sin(PI*q),ease=q*q*(3-2*q);
+     x=from+(to-from)*ease;
+     const sameSide=abs(to-from)<.02;
+     const across=x-(sameSide?.411*Math.sign(to)*arc:0);
+     if(ball.visible){
+       // The ball rolls outside the pedestal lip. The second bounce
+       // has less height and a shorter flight than the first.
+       const bounce=(begin,length)=>max(0,1-((q-begin)*2/length-1)**2);
+       // The shared island has no pedestal and flowers grow along its rim.
+       const level=k.islandRoot ? .452 : .205, path=k.islandRoot ? .84 : 1;
+       ball.position.set(across*path,level+.469*bounce(0,.584)+.174*bounce(.584,.342),path*sqrt(2.145-across*across));
+       ball.rotation.set(.36+.75*arc,.3,-across/.197,'ZXY')
+     }
+     if(butterfly.visible){
+       butterfly.position.set(1.27*across+.127*sin(2.49*t),1.62+.179*sin(t*3.3)+.517*arc,.91+.319*arc);
+       butterfly.rotation.z=.213*sin(t*4.75)-.183*across;
+       for(const [dir,wing] of wings)wing.rotation.y=dir*(.375+.726*sin(24.46*t));
+     }
+     if(!rest&&(ball.visible||butterfly.visible)&&!reach&&!move&&!s.palm){
+       const follow=.169+.177*arc;
+       body.rotation.y+=across*follow;
+       body.rotation.x+=(ball.visible?.129:-.075)*(.421+.579*arc)
+     }
+   }
+   return {send,draw,fruit}
+ }
+ const toys=volume?null:homeToys();
+ const hatching=intro?hatchRig(k,{pet,body,island,bodyScale,species,star,append,ears,wings,
+   tuft,tail,closed,smile,pupils,eyes,mouth,joy,air}):null;
+ let delight=-100,bite=-100,attention=0,golden=false,trick=0;
+ let greeting=0,arrived=-100;
  return {
-   fps:25,buddy:pet,prepareGL,
+   fps:25,buddy:pet,prepareGL,hatching,
    release(){fleece?.dispose()},
    softShadow:{target:[0,1.13,0],span:2.02},
    sync(st,prev){
-     if(st.event&&st.event!==prev.event){delight=view.time;if(st.eventKind===1)bite=delight}
+     if(st.event&&st.event!==prev.event){
+       delight=view.time;
+       trick=toys&&st.eventKind>=5?st.eventKind:0;
+       golden=st.eventKind===3;
+       bite=st.eventKind===1||golden?delight:-100;
+       if(st.eventKind===4)toys?.send(st.side||1)
+     }
    },
-   tap(x=.5){if(!s.asleep){delight=view.time;attention=clamp((x-.5)*1.32,-.44,.44)}},
+   tap(x=.5){
+     if(!s.asleep&&!s.palm&&!s.hatch){
+       trick=0;
+       delight=view.time;attention=clamp((x-.5)*1.32,-.44,.44);
+       if(s.toy)toys?.send(x<.5?-1:1)
+     }
+   },
    draw(t) {
      uniforms.uT.value=t;
-     const rest=!!s.asleep,el=t-delight,eat=t-bite,excited=!rest&&el>=0&&el<2.38;
+     uniforms.theme.value=s.skyStyle||0;
+     const rest=!!s.asleep,el=t-delight,eat=t-bite,excited=!rest&&!s.palm&&el>=0&&el<2.38;
+     // Wait for the first drawn frame, not page load. A returning player
+     // sees a short response, with no synthetic tap or change to the book.
+     const hello=toys&&!rest&&!excited&&!s.palm?s.welcome||0:0;
+     if(hello!==greeting){
+       greeting=hello;arrived=t;
+       if(hello===3&&s.toy)toys.send(s.side||1)
+     }
+     const dt=t-arrived,soft=hello?fade(.138,.629,dt)*fade(2.615,1.788,dt):0;
+     const nuzzle=hello===1?soft:0,nod=hello===2?soft:0;
+     const bounce=hello===3?soft:0,stretchArms=hello===4?soft:0;
+     const move=excited?trick:0;
+     const greet=move===5?fade(0,.29,el)*fade(2.09,1.68,el):hello===5?.92*soft:0;
+     const reachOut=rest?0:s.palm?1:move===6?fade(.96,.465,el):0;
+     const present=move===7?fade(0,.263,el)*fade(1.598,.617,el):0;
+     const watch=move===8?fade(0,.423,el)*fade(2.37,1.931,el):0;
      const eating=excited&&bite===delight,feeding=eating&&eat<1.26;
      const reach=eating?fade(0,.221,eat)*fade(1.331,1.036,eat):0;
      const tg=excited?1-el/2.38:0,pre=tg*fade(0,.132,el);
@@ -1369,7 +1579,7 @@ scenes[82]=scenes[117]=function(k){
      const period=bunny?.539:.487,land=.164+period,land2=land+.121+.719*period;
      const flight=(start,len)=>max(0,1-(2*(phaseTime-start)/len-1)**2);
      const press=(peak,w)=>fade(peak-w,peak,phaseTime)*fade(peak+w,peak,phaseTime);
-     const gain=eating?.544:1;
+     const gain=eating?.544:move===6?.426:move?.133:1;
      const hop=gain*(flight(.164,period)+.517*flight(land+.121,.719*period)+
        (eating?0:.155*flight(land2+.088,.394*period)));
      const squash=gain*(.076*press(.103,.102)+.084*press(land+.046,.102)+
@@ -1384,15 +1594,22 @@ scenes[82]=scenes[117]=function(k){
        (eating?.247*reach*(1-fade(.469,.936,eat)):pre*attention);
      body.rotation.set(tilt+(rest?.118:.019*sin(t*2.17)),look,
        (rest?.127:sin(t*1.23)*.041)+pre*(1-.87*reach)*.182*sin(el*8.54));
+     body.rotation.z+=.092*greet-.06*reachOut+.183*nuzzle+.113*bounce*cos(7*dt);
+     body.rotation.x+=.091*present-.238*watch+.173*nod*(.52+.764*sin(9*dt))-.169*stretchArms;
+     body.rotation.y+=.39*watch*cos(el*2.755)-.234*reachOut+.134*nuzzle*sin(4*dt);
+     body.position.y+=.046*stretchArms+.052*bounce*sin(9*dt);
+     toys?.draw(t,rest,pre,reach,move,el);
      for(const {i,fin,foot,wrist} of append){
-       const wave=pre*(1.02+.416*sin(el*9.+i*.35));
+       const wave=move?0:pre*(1.02+.416*sin(el*9.+i*.35));
        const base=.105+sin(t*2.3+i*.37)*.112+wave+(owl?.11*sin(4.1*t):0);
        fin.rotation.z=i*(rest?-.497:base*(1-reach)-.174*reach);
-       fin.rotation.y=i*(rest?-.28:-.618*reach);
-       fin.rotation.x=-.169*reach;
+       const lift=i===1?greet*(1.502+.452*sin(12.31*(move?el:dt)))+reachOut*1.455:0;
+       fin.rotation.z+=lift+i*(watch*1.29-.416*present+stretchArms*1.58+.564*bounce+.212*nod);
+       fin.rotation.y=i*(rest?-.28:-.618*reach-.96*present)-(i===1?.481*reachOut:0);
+       fin.rotation.x=-.169*reach-.251*present;
        if(wrist){
-         const curl=rest?.972:.338+.079*cos(2.87*t+i*.431)-.117*reach-.451*pre;
-         wrist.rotation.set(curl,-i*(rest?.436:.203+.258*reach),-.173*i*hop)
+         const curl=rest?.972:.338+.079*cos(2.87*t+i*.431)-.117*reach-.451*pre-.256*lift;
+         wrist.rotation.set(curl,-i*(rest?.436:.203+.258*reach),-.173*i*hop-.991*lift)
        }
        foot.rotation.set(.326*hop+.032*hop*sin(8*el+i),i*.124*hop,-i*.143*hop);
        foot.scale.set(1+squash*.52,1-1.34*squash,1+squash*.52);
@@ -1417,7 +1634,8 @@ scenes[82]=scenes[117]=function(k){
        eye.scale.set(1,shutter,.45+.55*shutter);
        eye.position.set(glance,gazeY,0)
      }
-     const smileNow=excited&&((!feeding&&el>.16&&el<.765)||(el>.867&&el<1.324));
+     const smileNow=(excited&&((!feeding&&el>.16&&el<.765)||(el>.867&&el<1.324)))||
+       (nuzzle+stretchArms>.8&&dt<1.547);
      const blink=rest||shutter<.177;
      pupils.visible=!blink&&!smileNow;closed.visible=blink&&!smileNow;smile.visible=smileNow;
      mouth.visible=!excited;joy.visible=excited;
@@ -1425,26 +1643,30 @@ scenes[82]=scenes[117]=function(k){
      tuft.rotation.z=sin(2.8*t)*.121+pre*sin(12.*el)*.426-(rest?.34:0);
      tail.rotation.z=sin((kitten?3.17:2.68)*t)*(rest?.073:(drake?.115:.187)+.389*pre);
      tail.rotation.y=.152*sin(t*2.26);
-     fx.visible=excited;sleep.visible=rest;
+     fx.visible=excited&&!move;sleep.visible=rest;
      sleep.position.y=.043*sin(2.91*t);
      for(let i=0;i<hearts.length;i++){
        const q=(el*.75+i*.162)%1,a=.89+i*2.4,r=1.02+.49*q;
        const p=hearts[i];p.position.set(r*sin(a),1.14+q*1.49,.44+.3*cos(a));p.rotation.z=q*2;p.scale.setScalar(max(.001,tg*1.2*sin(PI*q)))
      }
-     berry.visible=feeding&&eat<1.06;
-     if(berry.visible){
+     const snack=golden&&toys?toys.fruit:berry;
+     berry.visible=false;
+     if(toys)toys.fruit.visible=false;
+     snack.visible=feeding&&eat<1.06;
+     if(snack.visible){
        const v=fade(0,.91,eat);
        const target=joy.localToWorld(vec(0,0,.035));root.worldToLocal(target);
-       berry.position.set(.782,.632,1.32).lerp(target,v);
-       berry.position.y+=.223*sin(v*PI);
-       berry.position.z+=.182*sin(v*PI)+.109*fade(.991,.693,eat)*v;
-       berry.scale.setScalar(max(.01,1-fade(.68,1.06,eat)));berry.rotation.z=3.78*(1-v)
+       snack.position.set(.782,.632,1.32).lerp(target,v);
+       snack.position.y+=.223*sin(v*PI);
+       snack.position.z+=.182*sin(v*PI)+.109*fade(.991,.693,eat)*v;
+       snack.scale.setScalar(max(.01,1-fade(.68,1.06,eat)));snack.rotation.z=3.78*(1-v)
      }
 
      const distance=(bunny?5.52:5.29)+.21*abs(sin(view.yaw))+.36*abs(view.pitch)+pre*(bunny?.475:.248);
      uniforms.aspect.value=view.aspect;
      const aim=(bunny?1.248:1.151)+.099*pre;
      orbit([0,aim,0],distance/min(1,view.aspect*1.09)/view.zoom,view.yaw+.115,.132+view.pitch*.78,36);
+     atmosphere?.(t);
      // Keep the decorative twinkles behind the figure through a full
      // camera orbit. They are part of the panel background only.
      for(const [spark,side,j] of air){
@@ -1455,6 +1677,10 @@ scenes[82]=scenes[117]=function(k){
        spark.quaternion.copy(k.camera.quaternion);
        spark.rotateZ(.164*sin(q));
        spark.scale.setScalar(.837+.224*sin(2.13*q))
+     }
+     if(hatching){
+       hatching.draw(t);
+       uniforms.uHatch.value=hatching.age
      }
    }
  }
